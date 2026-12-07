@@ -4526,7 +4526,13 @@
                 const addA4CanvasToDoc = (cnv) => {
                     if (!isFirstDocPage) doc.addPage([595, 842], 'p');
                     isFirstDocPage = false;
-                    doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
+                    // Her marka lazer yazıcının basamadığı 4-6mm kenar payına karşı %96 orantılı güvenli yerleştirme (OMR perspektif oranını %100 korur)
+                    const safeScale = 0.96;
+                    const drawW = 595 * safeScale;
+                    const drawH = 842 * safeScale;
+                    const offX = (595 - drawW) / 2;
+                    const offY = (842 - drawH) / 2;
+                    doc.addImage(cnv.toDataURL('image/png'), 'PNG', offX, offY, drawW, drawH, undefined, 'FAST');
                 };
 
                 const createExtraPageCanvas = (overrideStudentName) => {
@@ -4611,7 +4617,13 @@
                 const addA4CanvasToDoc = (cnv) => {
                     if (!isFirstDocPage) doc.addPage([595, 842], 'p');
                     isFirstDocPage = false;
-                    doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
+                    // Her marka lazer yazıcının basamadığı 4-6mm kenar payına karşı %96 orantılı güvenli yerleştirme (OMR perspektif oranını %100 korur)
+                    const safeScale = 0.96;
+                    const drawW = 595 * safeScale;
+                    const drawH = 842 * safeScale;
+                    const offX = (595 - drawW) / 2;
+                    const offY = (842 - drawH) / 2;
+                    doc.addImage(cnv.toDataURL('image/png'), 'PNG', offX, offY, drawW, drawH, undefined, 'FAST');
                 };
 
                 const createBookletAnswerKeyCanvases = (overrideStudentName) =>
@@ -4633,15 +4645,21 @@
                     const N = pages.length;
                     const halfW = 421; // 842 / 2
                     const fullH = 595;
+                    // Yazıcı güvenli baskı çerçevesi: üst/alt ~5.3mm, dış kenar ~4.6mm, orta katlama/zımba sırtı ~3.2mm (en-boy oranı %100 korunur)
+                    const padY = 15;
+                    const drawH = fullH - padY * 2; // 565 pt
+                    const drawW = Math.round(drawH * (595 / 842)); // 399 pt
+                    const gutterPad = 9;
+                    const outerPad = halfW - drawW - gutterPad; // 13 pt
                     const drawSpread = (leftIdx, rightIdx) => {
                         if (!isFirstDocPage) doc.addPage([842, 595], 'l');
                         isFirstDocPage = false;
-                        doc.addImage(pages[leftIdx].toDataURL('image/png'), 'PNG', 0, 0, halfW, fullH, undefined, 'FAST');
-                        doc.addImage(pages[rightIdx].toDataURL('image/png'), 'PNG', halfW, 0, halfW, fullH, undefined, 'FAST');
+                        doc.addImage(pages[leftIdx].toDataURL('image/png'), 'PNG', outerPad, padY, drawW, drawH, undefined, 'FAST');
+                        doc.addImage(pages[rightIdx].toDataURL('image/png'), 'PNG', halfW + gutterPad, padY, drawW, drawH, undefined, 'FAST');
                         // Ortaya çok ince katlama kılavuz çizgisi
                         doc.setDrawColor(220, 226, 232);
                         doc.setLineWidth(0.5);
-                        doc.line(halfW, 12, halfW, fullH - 12);
+                        doc.line(halfW, 18, halfW, fullH - 18);
                     };
                     for (let s = 0; s < N / 4; s++) {
                         // Ön yüz: Sol = N - 2*s (0-based: N - 1 - 2*s), Sağ = 2*s
@@ -4770,7 +4788,12 @@
             const addA4CanvasToDoc = (cnv) => {
                 if (!isFirstDocPage) doc.addPage([595, 842], 'p');
                 isFirstDocPage = false;
-                doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
+                const safeScale = 0.96;
+                const drawW = 595 * safeScale;
+                const drawH = 842 * safeScale;
+                const offX = (595 - drawW) / 2;
+                const offY = (842 - drawH) / 2;
+                doc.addImage(cnv.toDataURL('image/png'), 'PNG', offX, offY, drawW, drawH, undefined, 'FAST');
             };
 
             const createExtraPageCanvas = (overrideStudentName) => {
