@@ -1,10 +1,22 @@
-const CACHE_NAME = 'selcuklu-akademi-aol-v1';
+const CACHE_NAME = 'selcuklu-akademi-aol-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './logo.png',
   './logo-outline.png',
   './manifest.json'
+];
+const PRECACHE_CDN_URLS = [
+  'https://cdn.tailwindcss.com',
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+  'https://unpkg.com/lucide@latest',
+  'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
+  'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
+  'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'
 ];
 const CDN_HOSTS = [
   'cdn.tailwindcss.com',
@@ -15,10 +27,28 @@ const CDN_HOSTS = [
   'fonts.gstatic.com'
 ];
 
+async function precacheExternal(cache, url) {
+  try {
+    const res = await fetch(url);
+    if (res && (res.status === 200 || res.type === 'opaque')) {
+      await cache.put(url, res.clone());
+      return;
+    }
+  } catch (_) {}
+  try {
+    const opaqueRes = await fetch(new Request(url, { mode: 'no-cors' }));
+    if (opaqueRes) await cache.put(url, opaqueRes);
+  } catch (_) {}
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL);
+        // İlk ziyarette tüm PDF/QR/Excel/Tailwind kütüphanelerini hemen çevrimdışı önbelleğe al
+        await Promise.allSettled(PRECACHE_CDN_URLS.map((u) => precacheExternal(cache, u)));
+      })
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );
@@ -27,7 +57,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('selcuklu-akademi-aol-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys
+          .filter((k) => k.startsWith('selcuklu-akademi-aol-') && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });
@@ -71,7 +105,7 @@ self.addEventListener('fetch', (event) => {
             caches.open(CACHE_NAME).then((c) => c.put(req, copy));
           }
           return res;
-        });
+        }).catch(() => caches.match(req, { ignoreSearch: true }));
       })
     );
   }
