@@ -479,6 +479,11 @@
                             </select>
                         </div>
 
+                        <label class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 cursor-pointer text-[11px] text-slate-600 select-none">
+                            <span>İndirirken Paylaş / Önizle penceresini aç</span>
+                            <input type="checkbox" id="chk-show-share-sheet" checked class="w-3.5 h-3.5 accent-blue-600 rounded">
+                        </label>
+
                         <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                             <div class="flex items-center gap-1.5">
                                 <span class="text-[11px] font-medium text-slate-500">Manuel Sayfa:</span>
@@ -908,6 +913,72 @@
         </div>
     </div>
 
+    <!-- Akıllı Dosya Paylaşım & İndirme Penceresi (Android WhatsApp / PNG / Önizle / Yazdır / İndir) -->
+    <div id="share-action-modal" class="hidden fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="file-check-2" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="share-modal-title" class="font-bold text-sm text-slate-900 truncate">Dosya Hazır</h3>
+                        <p id="share-modal-meta" class="text-[11px] text-slate-500 truncate mt-0.5">PDF hazırlandı</p>
+                    </div>
+                </div>
+                <button type="button" id="btn-share-modal-close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0" title="Kapat (Esc)">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-4 space-y-2.5">
+                <!-- 1. Yerel Paylaşım Menüsü (Android/iOS/Windows WhatsApp, Telegram, Drive, Mail) -->
+                <button type="button" id="btn-share-native-file" class="hidden w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span id="btn-share-native-label">Paylaş (WhatsApp, Telegram, Drive...)</span>
+                </button>
+
+                <!-- 2. Görsel (PNG) Olarak Paylaş / İndir (Karne & Sıralama için - WhatsApp'ta direkt resim olarak görünür) -->
+                <button type="button" id="btn-share-as-png" class="hidden w-full py-2.5 px-4 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold text-xs transition flex items-center justify-center gap-2">
+                    <i data-lucide="image" class="w-4 h-4"></i>
+                    <span id="btn-share-png-label">Görsel (PNG) Olarak Paylaş (WhatsApp'ta Direkt Görünür)</span>
+                </button>
+
+                <!-- 3. Cihaza İndir -->
+                <button type="button" id="btn-share-download" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-2">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span id="btn-share-download-label">Cihaza İndir</span>
+                </button>
+
+                <!-- 4. Aç / Önizle + Yazdır (Yalnızca PDF'lerde görünür) -->
+                <div id="share-pdf-secondary-row" class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btn-share-preview" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        <span>Aç / Önizle</span>
+                    </button>
+                    <button type="button" id="btn-share-print" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>Yazdır</span>
+                    </button>
+                </div>
+
+                <!-- 5. WhatsApp Yazılı Özet Gönder (Karne & Sıralama için) -->
+                <button type="button" id="btn-share-whatsapp-text" class="hidden w-full py-2 px-3 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                    <span>WhatsApp'ta Yazılı Özet Gönder</span>
+                </button>
+            </div>
+
+            <div class="px-5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" id="chk-skip-share-sheet" class="w-3.5 h-3.5 accent-blue-600 rounded">
+                    <span>Bir daha sorma, doğrudan indir</span>
+                </label>
+                <button type="button" id="btn-share-modal-done" class="font-semibold text-slate-600 hover:text-slate-900">Kapat</button>
+            </div>
+        </div>
+    </div>
+
     <!-- PDF Oluşturma İlerleme Modalı -->
     <div id="export-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center">
@@ -982,6 +1053,281 @@
             exportScale: 3.0,
             downloaded: { questions: false, optic: false, answers: false }
         };
+
+        // =========================================================================
+        // AKILLI DOSYA PAYLAŞIM & İNDİRME MOTORU (Android Web Share / PNG / Önizle / Yazdır)
+        // =========================================================================
+        const DIRECT_DOWNLOAD_PREF_KEY = 'selcuklu_direct_download';
+        let activeSharePayload = null;
+        let activeShareBlobUrls = [];
+
+        function shouldDirectDownload() {
+            try { return localStorage.getItem(DIRECT_DOWNLOAD_PREF_KEY) === '1'; } catch (_) { return false; }
+        }
+
+        function setDirectDownloadPref(direct) {
+            try {
+                if (direct) localStorage.setItem(DIRECT_DOWNLOAD_PREF_KEY, '1');
+                else localStorage.removeItem(DIRECT_DOWNLOAD_PREF_KEY);
+            } catch (_) {}
+            const advChk = document.getElementById('chk-show-share-sheet');
+            const modChk = document.getElementById('chk-skip-share-sheet');
+            if (advChk) advChk.checked = !direct;
+            if (modChk) modChk.checked = direct;
+        }
+
+        function formatBytesHuman(bytes) {
+            if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+            if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+        }
+
+        function triggerBlobDownload(blob, fileName) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+
+        function downloadAllPayloadFiles(payload) {
+            if (!payload || !payload.files || payload.files.length === 0) return;
+            payload.files.forEach((f, idx) => {
+                setTimeout(() => triggerBlobDownload(f.blob, f.name), idx * 280);
+            });
+            if (payload.toastMessage) showToast(payload.toastMessage, 'success');
+        }
+
+        function closeShareActionModal() {
+            document.getElementById('share-action-modal')?.classList.add('hidden');
+            activeShareBlobUrls.forEach(u => setTimeout(() => URL.revokeObjectURL(u), 15000));
+            activeShareBlobUrls = [];
+            activeSharePayload = null;
+        }
+
+        function presentExportOutput(payload) {
+            if (!payload || !payload.files || payload.files.length === 0) return;
+            if (shouldDirectDownload()) {
+                downloadAllPayloadFiles(payload);
+                return;
+            }
+
+            activeSharePayload = payload;
+            const modal = document.getElementById('share-action-modal');
+            if (!modal) {
+                downloadAllPayloadFiles(payload);
+                return;
+            }
+
+            const totalBytes = payload.files.reduce((s, f) => s + (f.blob?.size || 0), 0);
+            const isPdf = payload.files.every(f => (f.mime || f.blob?.type || '').includes('pdf'));
+            const multi = payload.files.length > 1;
+
+            document.getElementById('share-modal-title').textContent = payload.title || payload.files[0].name;
+            document.getElementById('share-modal-meta').textContent = multi
+                ? `${payload.files.length} PDF dosyası • Toplam ${formatBytesHuman(totalBytes)}`
+                : `${payload.files[0].name} • ${formatBytesHuman(totalBytes)}`;
+
+            // 1. Yerel Dosya Paylaşımı (Android Chrome / iOS Safari / Windows Share Sheet)
+            const nativeBtn = document.getElementById('btn-share-native-file');
+            let canNativeShareFiles = false;
+            try {
+                if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+                    const testFiles = payload.files.map(f => new File([f.blob], f.name, { type: f.mime || f.blob.type || 'application/octet-stream' }));
+                    canNativeShareFiles = navigator.canShare({ files: testFiles });
+                }
+            } catch (_) { canNativeShareFiles = false; }
+
+            if (nativeBtn) {
+                nativeBtn.classList.toggle('hidden', !canNativeShareFiles);
+                const lbl = document.getElementById('btn-share-native-label');
+                if (lbl) {
+                    lbl.textContent = multi
+                        ? `${payload.files.length} Dosyayı Paylaş (WhatsApp, Drive...)`
+                        : 'Paylaş (WhatsApp, Telegram, Drive...)';
+                }
+            }
+
+            // 2. Görsel (PNG) Paylaş / İndir (Karne ve Sıralama için)
+            const pngBtn = document.getElementById('btn-share-as-png');
+            if (pngBtn) {
+                pngBtn.classList.toggle('hidden', !payload.previewCanvas);
+                const pngLbl = document.getElementById('btn-share-png-label');
+                if (pngLbl) {
+                    pngLbl.textContent = canNativeShareFiles
+                        ? "Görsel (PNG) Olarak Paylaş (WhatsApp'ta Direkt Görünür)"
+                        : 'Görsel (PNG) Olarak Cihaza İndir';
+                }
+            }
+
+            // 3. Cihaza İndir etiketi
+            const dlLbl = document.getElementById('btn-share-download-label');
+            if (dlLbl) {
+                dlLbl.textContent = multi ? `${payload.files.length} Dosyayı Cihaza İndir` : 'Cihaza İndir';
+            }
+
+            // 4. Aç / Önizle & Yazdır (tekil PDF çıktılarında aktif)
+            const pdfRow = document.getElementById('share-pdf-secondary-row');
+            if (pdfRow) {
+                pdfRow.classList.toggle('hidden', !(isPdf && payload.files.length === 1));
+            }
+
+            // 5. WhatsApp Yazılı Özet Gönder
+            const waBtn = document.getElementById('btn-share-whatsapp-text');
+            if (waBtn) {
+                waBtn.classList.toggle('hidden', !payload.whatsappText);
+            }
+
+            const modChk = document.getElementById('chk-skip-share-sheet');
+            if (modChk) modChk.checked = shouldDirectDownload();
+
+            modal.classList.remove('hidden');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function buildStudentWhatsAppSummary(record) {
+            if (!record) return '';
+            const results = record.results || [];
+            const dormPart = record.dormitoryName ? `${record.dormitoryName}\n` : '';
+            const lines = [
+                `${dormPart}📋 *${record.studentName} — AÖL Sınav Sonuçları* (${record.dateStr})`,
+                ...results.map(r =>
+                    `• ${r.courseName}: ${r.correct}D ${r.wrong}Y ${r.empty}B → *${r.score} Puan* (${r.score >= 50 ? 'GEÇTİ ✅' : 'KALDI ❌'})`
+                ),
+                '',
+                `📊 Ortalama: *${record.avgScore} Puan* • Geçilen Ders: *${record.passedCount}/${record.totalCourses}*`
+            ];
+            return lines.join('\n');
+        }
+
+        function buildClassRankingWhatsAppSummary(recs, dormTitle) {
+            if (!recs || recs.length === 0) return '';
+            const head = dormTitle ? `*${dormTitle} — AÖL Sınıf Başarı Sıralaması*` : `*Selçuklu Akademi — AÖL Sınıf Başarı Sıralaması*`;
+            const lines = [
+                `🏆 ${head}`,
+                ...recs.slice(0, 30).map((r, i) =>
+                    `${i + 1}. ${r.studentName} — Ort: *${r.avgScore}* (${r.passedCount}/${r.totalCourses} geçti)`
+                )
+            ];
+            return lines.join('\n');
+        }
+
+        // Paylaşım Modalı Olay Dinleyicileri
+        document.getElementById('btn-share-modal-close')?.addEventListener('click', closeShareActionModal);
+        document.getElementById('btn-share-modal-done')?.addEventListener('click', closeShareActionModal);
+        document.getElementById('share-action-modal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'share-action-modal') closeShareActionModal();
+        });
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !document.getElementById('share-action-modal')?.classList.contains('hidden')) {
+                closeShareActionModal();
+            }
+        });
+
+        document.getElementById('chk-skip-share-sheet')?.addEventListener('change', (e) => {
+            setDirectDownloadPref(e.target.checked);
+        });
+        document.getElementById('chk-show-share-sheet')?.addEventListener('change', (e) => {
+            setDirectDownloadPref(!e.target.checked);
+        });
+        setDirectDownloadPref(shouldDirectDownload());
+
+        document.getElementById('btn-share-native-file')?.addEventListener('click', async () => {
+            if (!activeSharePayload) return;
+            try {
+                const shareFiles = activeSharePayload.files.map(f =>
+                    new File([f.blob], f.name, { type: f.mime || f.blob.type || 'application/octet-stream' })
+                );
+                await navigator.share({
+                    title: activeSharePayload.title || 'Selçuklu Akademi',
+                    files: shareFiles
+                });
+                closeShareActionModal();
+            } catch (err) {
+                if (err && err.name !== 'AbortError') {
+                    showToast('Paylaşım açılamadı, cihaza indiriliyor...', 'warning');
+                    downloadAllPayloadFiles(activeSharePayload);
+                    closeShareActionModal();
+                }
+            }
+        });
+
+        document.getElementById('btn-share-as-png')?.addEventListener('click', async () => {
+            if (!activeSharePayload || !activeSharePayload.previewCanvas) return;
+            const cnv = activeSharePayload.previewCanvas;
+            const baseName = (activeSharePayload.files[0]?.name || 'rapor').replace(/\.pdf$/i, '') + '.png';
+            cnv.toBlob(async (pngBlob) => {
+                if (!pngBlob) return;
+                try {
+                    const pngFile = new File([pngBlob], baseName, { type: 'image/png' });
+                    if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [pngFile] })) {
+                        await navigator.share({
+                            title: activeSharePayload.title || 'Selçuklu Akademi',
+                            files: [pngFile]
+                        });
+                        closeShareActionModal();
+                        return;
+                    }
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+                triggerBlobDownload(pngBlob, baseName);
+                showToast('Görsel (PNG) olarak indirildi!', 'success');
+                closeShareActionModal();
+            }, 'image/png');
+        });
+
+        document.getElementById('btn-share-download')?.addEventListener('click', () => {
+            if (!activeSharePayload) return;
+            downloadAllPayloadFiles(activeSharePayload);
+            closeShareActionModal();
+        });
+
+        document.getElementById('btn-share-preview')?.addEventListener('click', () => {
+            if (!activeSharePayload || !activeSharePayload.files[0]) return;
+            const url = URL.createObjectURL(activeSharePayload.files[0].blob);
+            activeShareBlobUrls.push(url);
+            window.open(url, '_blank', 'noopener');
+        });
+
+        document.getElementById('btn-share-print')?.addEventListener('click', () => {
+            if (!activeSharePayload || !activeSharePayload.files[0]) return;
+            const url = URL.createObjectURL(activeSharePayload.files[0].blob);
+            activeShareBlobUrls.push(url);
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            if (isMobile) {
+                window.open(url, '_blank', 'noopener');
+                showToast('PDF yeni sekmede açıldı; sağ üst menüden "Yazdır" seçebilirsiniz.', 'info');
+                return;
+            }
+            const iframe = document.createElement('iframe');
+            iframe.style.position = 'fixed';
+            iframe.style.right = '0';
+            iframe.style.bottom = '0';
+            iframe.style.width = '0';
+            iframe.style.height = '0';
+            iframe.style.border = '0';
+            iframe.src = url;
+            iframe.onload = () => {
+                try {
+                    iframe.contentWindow.focus();
+                    iframe.contentWindow.print();
+                } catch (_) {
+                    window.open(url, '_blank', 'noopener');
+                }
+                setTimeout(() => iframe.remove(), 60000);
+            };
+            document.body.appendChild(iframe);
+        });
+
+        document.getElementById('btn-share-whatsapp-text')?.addEventListener('click', () => {
+            if (!activeSharePayload || !activeSharePayload.whatsappText) return;
+            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(activeSharePayload.whatsappText)}`;
+            window.open(waUrl, '_blank', 'noopener');
+        });
 
         function resetDownloadTracker() {
             state.downloaded = { questions: false, optic: false, answers: false };
@@ -4154,11 +4500,12 @@
             el.compareHandle.style.left = `${pct}%`;
         });
 
-        async function exportOpticFormsOnlyPDF() {
+        async function exportOpticFormsOnlyPDF(opts = {}) {
+            const collectOnly = !!(opts && opts.collectOnly);
             const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
             if (selectedCourses.length === 0) {
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
-                return;
+                return null;
             }
             const isBatchMode = state.studentMode === 'batch' && state.batchStudents.length > 0;
             const studentList = isBatchMode ? state.batchStudents : [state.studentName];
@@ -4211,14 +4558,22 @@
                     ? sanitize(`${dStr} - ${dormClean} - Optik Formlar A4 (${studentList.length} Talebe, ${selectedCourses.length} Ders).pdf`)
                     : sanitize(`${dStr} - ${formatStudentName(state.studentName) || dormClean} - Optik Form A4 (${selectedCourses.length} Ders).pdf`);
 
-                doc.save(outName);
+                const pdfBlob = doc.output('blob');
                 markDownloaded('optic');
                 trackEvent('optik_a4_indirildi', {
                     ders_sayisi: selectedCourses.length,
                     talebe_sayisi: studentList.length,
                     toplu_mod: isBatchMode ? 'evet' : 'hayir'
                 });
-                showToast(`${studentList.length} adet A4 Optik Form başarıyla indirildi!`, 'success');
+                const fileEntry = { name: outName, blob: pdfBlob, mime: 'application/pdf' };
+                if (collectOnly) return fileEntry;
+                el.exportModal.classList.add('hidden');
+                presentExportOutput({
+                    title: `A4 Optik Formlar (${studentList.length} Talebe)`,
+                    files: [fileEntry],
+                    toastMessage: `${studentList.length} adet A4 Optik Form başarıyla indirildi!`
+                });
+                return fileEntry;
             } catch (err) {
                 console.error(err);
                 showToast('Optik form PDF oluşturulurken hata: ' + err.message, 'error');
@@ -4228,10 +4583,11 @@
         }
 
         document.getElementById('btn-export-pdf')?.addEventListener('click', exportCleanPDF);
-        async function exportQuestionsOnlyPDF() {
+        async function exportQuestionsOnlyPDF(opts = {}) {
+            const collectOnly = !!(opts && opts.collectOnly);
             if (state.pdfDocs.length === 0 || state.selectedPages.length === 0) {
                 showToast('Lütfen önce en az bir ders veya sayfa seçin.', 'warning');
-                return;
+                return null;
             }
             const isBatchMode = state.studentMode === 'batch' && state.batchStudents.length > 0;
             const batchExportMode = document.querySelector('input[name="batch-export-mode"]:checked')?.value || 'full';
@@ -4366,7 +4722,7 @@
                     ? sanitize(`${dStr} - ${dormClean} - A5 Kitapçık (${ansTag}${batchExportMode === 'full' ? state.batchStudents.length + ' Talebe, ' : ''}${selectedCourses.length} Ders).pdf`)
                     : sanitize(`${dStr} - ${stFmt || dormClean} - A5 Kitapçık (${ansTag}${selectedCourses.length} Ders).pdf`);
 
-                doc.save(outName);
+                const pdfBlob = doc.output('blob');
                 markDownloaded('questions');
                 trackEvent('kitapcik_a5_indirildi', {
                     ders_sayisi: selectedCourses.length,
@@ -4375,12 +4731,17 @@
                     cevap_ekli: includeBookletAnswers ? 'evet' : 'hayir',
                     toplu_mod: isBatchMode ? 'evet' : 'hayir'
                 });
-                showToast(
-                    includeBookletAnswers
+                const fileEntry = { name: outName, blob: pdfBlob, mime: 'application/pdf' };
+                if (collectOnly) return fileEntry;
+                el.exportModal.classList.add('hidden');
+                presentExportOutput({
+                    title: includeBookletAnswers ? 'Cevap Anahtarlı A5 Kitapçık' : 'A5 Katlamalı Soru Kitapçığı',
+                    files: [fileEntry],
+                    toastMessage: includeBookletAnswers
                         ? 'Cevap Anahtarlı A5 Katlamalı Kitapçık indirildi! Cevap anahtarı en arka sayfaya yerleştirildi.'
-                        : 'Tarihli Kapaklı A5 Katlamalı Kitapçık indirildi! Yazıcıdan "Önlü-Arkalı (Kısa Kenardan Çevir)" seçerek basabilirsiniz.',
-                    'success'
-                );
+                        : 'Tarihli Kapaklı A5 Katlamalı Kitapçık indirildi! Yazıcıdan "Önlü-Arkalı (Kısa Kenardan Çevir)" seçerek basabilirsiniz.'
+                });
+                return fileEntry;
             } catch (err) {
                 console.error(err);
                 showToast('Soru kitapçığı oluşturulurken hata: ' + err.message, 'error');
@@ -4389,11 +4750,12 @@
             }
         }
 
-        async function exportAnswersOnlyPDF() {
+        async function exportAnswersOnlyPDF(opts = {}) {
+            const collectOnly = !!(opts && opts.collectOnly);
             const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
             if (selectedCourses.length === 0) {
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
-                return;
+                return null;
             }
             const includeFilledOptic = document.getElementById('chk-answer-filled-optic')?.checked ?? false;
             const { jsPDF } = window.jspdf;
@@ -4479,13 +4841,21 @@
             const ansOutName = stFmtAns
                 ? `${dStrAns} - ${stFmtAns} - Cevap Anahtarı (${selectedCourses.length} Ders).pdf`
                 : `${dStrAns} - ${dormClean} - Cevap Anahtarı (${selectedCourses.length} Ders).pdf`;
-            doc.save(sanitize(ansOutName));
+            const ansSafeName = sanitize(ansOutName);
+            const pdfBlob = doc.output('blob');
             markDownloaded('answers');
             trackEvent('cevap_a4_indirildi', {
                 ders_sayisi: selectedCourses.length,
                 cozumlu_optik_ekli: includeFilledOptic ? 'evet' : 'hayir'
             });
-            showToast('Cevap Anahtarı PDF olarak indirildi!', 'success');
+            const fileEntry = { name: ansSafeName, blob: pdfBlob, mime: 'application/pdf' };
+            if (collectOnly) return fileEntry;
+            presentExportOutput({
+                title: `Cevap Anahtarı (${selectedCourses.length} Ders)`,
+                files: [fileEntry],
+                toastMessage: 'Cevap Anahtarı PDF olarak indirildi!'
+            });
+            return fileEntry;
         }
 
         async function exportAllThreePackPDF() {
@@ -4493,18 +4863,22 @@
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
                 return;
             }
-            await exportQuestionsOnlyPDF();
-            await new Promise(r => setTimeout(r, 350));
-            await exportOpticFormsOnlyPDF();
-            await new Promise(r => setTimeout(r, 350));
-            await exportAnswersOnlyPDF();
-            showToast('3 ayrı PDF (Soru Kitapçığı, A4 Optik Formlar ve Cevap Anahtarı) eksiksiz indirildi!', 'success');
+            const f1 = await exportQuestionsOnlyPDF({ collectOnly: true });
+            const f2 = await exportOpticFormsOnlyPDF({ collectOnly: true });
+            const f3 = await exportAnswersOnlyPDF({ collectOnly: true });
+            const files = [f1, f2, f3].filter(Boolean);
+            if (files.length === 0) return;
+            presentExportOutput({
+                title: 'Sınav Paketi (Kitapçık + Optik + Cevap)',
+                files,
+                toastMessage: '3 ayrı PDF (Soru Kitapçığı, A4 Optik Formlar ve Cevap Anahtarı) eksiksiz indirildi!'
+            });
         }
 
         document.getElementById('btn-export-all-3pack').addEventListener('click', exportAllThreePackPDF);
-        document.getElementById('btn-export-questions-only').addEventListener('click', exportQuestionsOnlyPDF);
-        document.getElementById('btn-export-optic-only').addEventListener('click', exportOpticFormsOnlyPDF);
-        document.getElementById('btn-export-answers-only').addEventListener('click', exportAnswersOnlyPDF);
+        document.getElementById('btn-export-questions-only').addEventListener('click', () => exportQuestionsOnlyPDF());
+        document.getElementById('btn-export-optic-only').addEventListener('click', () => exportOpticFormsOnlyPDF());
+        document.getElementById('btn-export-answers-only').addEventListener('click', () => exportAnswersOnlyPDF());
 
         document.querySelectorAll('input[name="batch-export-mode"]').forEach(radio => {
             radio.addEventListener('change', (e) => {
@@ -6835,8 +7209,14 @@
             const cnv = drawStudentKarneCanvas(record, 2.5);
             doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
             const safeName = `${record.studentName} - Sınav Karnesi.pdf`.replace(/[\\/:*?"<>|]/g, '');
-            doc.save(safeName);
-            showToast(`${record.studentName} karnesi PDF olarak indirildi!`, 'success');
+            const pdfBlob = doc.output('blob');
+            presentExportOutput({
+                title: `${record.studentName} — Sınav Karnesi`,
+                files: [{ name: safeName, blob: pdfBlob, mime: 'application/pdf' }],
+                previewCanvas: cnv,
+                whatsappText: buildStudentWhatsAppSummary(record),
+                toastMessage: `${record.studentName} karnesi PDF olarak indirildi!`
+            });
         }
 
         function exportAllStudentKarnelerPDF() {
@@ -6849,8 +7229,13 @@
                 doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
             });
             const dormClean = (state.dormitoryName || 'Sinif').trim().replace(/[\\/:*?"<>|]/g, '');
-            doc.save(`${dormClean} - Tüm Talebe Karneleri (${omrState.classRecords.length} Kişi).pdf`);
-            showToast(`${omrState.classRecords.length} talebenin karnesi tek PDF olarak indirildi!`, 'success');
+            const outName = `${dormClean} - Tüm Talebe Karneleri (${omrState.classRecords.length} Kişi).pdf`;
+            const pdfBlob = doc.output('blob');
+            presentExportOutput({
+                title: `Tüm Talebe Karneleri (${omrState.classRecords.length} Kişi)`,
+                files: [{ name: outName, blob: pdfBlob, mime: 'application/pdf' }],
+                toastMessage: `${omrState.classRecords.length} talebenin karnesi tek PDF olarak indirildi!`
+            });
         }
 
         function exportClassRankingPDF() {
@@ -6866,7 +7251,9 @@
             const dormTitle = (omrState.classRecords[0]?.dormitoryName || state.dormitoryName || '').trim().toLocaleUpperCase('tr-TR');
 
             let doc = null;
+            let firstRankingCanvas = null;
             const addPageCanvas = (cnv, isLandscape) => {
+                if (!firstRankingCanvas) firstRankingCanvas = cnv;
                 const ptW = isLandscape ? 842 : 595;
                 const ptH = isLandscape ? 595 : 842;
                 const ori = isLandscape ? 'l' : 'p';
@@ -7127,10 +7514,18 @@
                 ? ` - ${selectedGroups[0].label}`
                 : (selectedGroups.length > 1 ? ` (${selectedGroups.length} Grup)` : '');
             const filePrefix = dormTitle || 'SELÇUKLU AKADEMİ';
-            doc.save(`${filePrefix} - Sınıf Başarı Sıralaması${fileSuffix}.pdf`.replace(/[\/:*?"<>|]/g, ''));
-            showToast(selectedGroups.length > 1
-                ? `${selectedGroups.length} ders grubu ayrı sayfalarda (6+ dersliler yatay A4) PDF olarak indirildi!`
-                : 'Sınıf Başarı Sıralaması PDF olarak indirildi!', 'success');
+            const outName = `${filePrefix} - Sınıf Başarı Sıralaması${fileSuffix}.pdf`.replace(/[\/:*?"<>|]/g, '');
+            const pdfBlob = doc.output('blob');
+            const flatRecs = selectedGroups.flatMap(g => g.records);
+            presentExportOutput({
+                title: `Sınıf Başarı Sıralaması (${flatRecs.length} Talebe)`,
+                files: [{ name: outName, blob: pdfBlob, mime: 'application/pdf' }],
+                previewCanvas: firstRankingCanvas,
+                whatsappText: buildClassRankingWhatsAppSummary(flatRecs, dormTitle),
+                toastMessage: selectedGroups.length > 1
+                    ? `${selectedGroups.length} ders grubu ayrı sayfalarda (6+ dersliler yatay A4) PDF olarak indirildi!`
+                    : 'Sınıf Başarı Sıralaması PDF olarak indirildi!'
+            });
         }
 
         function exportClassRankingExcel() {
@@ -7522,8 +7917,14 @@
             XLSX.utils.book_append_sheet(wb, ws3, 'Ders Bazlı Detaylar');
 
             const dormClean = (state.dormitoryName || 'Sinif').trim().replace(/[\\/:*?"<>|]/g, '');
-            XLSX.writeFile(wb, `${dormClean} - AÖL Sınıf Başarı Raporu.xlsx`);
-            showToast('Tasarımlı ve formüllü 3 sekmeli Excel (.xlsx) raporu indirildi!', 'success');
+            const xlsxName = `${dormClean} - AÖL Sınıf Başarı Raporu.xlsx`;
+            const xlsxArr = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+            const xlsxBlob = new Blob([xlsxArr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            presentExportOutput({
+                title: `Excel Sınıf Başarı Raporu (${recs.length} Talebe)`,
+                files: [{ name: xlsxName, blob: xlsxBlob, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }],
+                toastMessage: 'Tasarımlı ve formüllü 3 sekmeli Excel (.xlsx) raporu indirildi!'
+            });
         }
 
         function displayStudentRecordInCard(record) {
