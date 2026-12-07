@@ -3064,8 +3064,11 @@
                 if (isActive) activeCardEl = card;
             });
 
-            if (activeCardEl) {
-                activeCardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+            if (activeCardEl && el.selectedPagesBar) {
+                // Yalnızca yatay film şeridinin kendi içini kaydır; ana sayfayı (özellikle mobilde) asla aşağı zıplatma
+                const bar = el.selectedPagesBar;
+                const targetLeft = activeCardEl.offsetLeft - (bar.clientWidth / 2) + (activeCardEl.offsetWidth / 2);
+                bar.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
             }
 
             // Minik sayfa önizlemelerini arka planda hafif çözünürlükle doldur
@@ -3922,7 +3925,15 @@
         el.tabCoursesSelected?.addEventListener('click', () => {
             if (state.showSelectedOnly) return;
             state.showSelectedOnly = true;
-            renderCourseList(el.courseSearch.value);
+            if (el.courseSearch && el.courseSearch.value) {
+                el.courseSearch.value = '';
+                el.btnClearCourseSearch?.classList.add('hidden');
+            }
+            if (state.activeSessionFilter !== 'all') {
+                state.activeSessionFilter = 'all';
+                renderSessionFilterBar();
+            }
+            renderCourseList('');
             renderSelectedCoursesSummary();
         });
 
