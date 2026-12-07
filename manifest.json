@@ -1,0 +1,19 @@
+{
+  "name": "Selçuklu Akademi | AÖL Sınav Atölyesi",
+  "short_name": "AÖL Atölyesi",
+  "description": "Hasbî Eğitim Faaliyetleri — AÖL Sınav Kitapçığı, Optik Form ve Optik Okuyucu Atölyesi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
