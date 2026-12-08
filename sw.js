@@ -1,7 +1,8 @@
-const CACHE_NAME = 'selcuklu-akademi-aol-v2';
+const CACHE_NAME = 'selcuklu-akademi-aol-v3';
 const APP_SHELL = [
   './',
   './index.html',
+  './quiz.js',
   './logo.png',
   './logo-outline.png',
   './manifest.json'
@@ -76,8 +77,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML sayfaları: Ağ öncelikli (güncellemeleri anında alır, internet yoksa önbellekten açar)
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+  // HTML ve yerel JS dosyaları: Ağ öncelikli (güncellemeleri anında alır, internet yoksa önbellekten açar)
+  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/') || (url.origin === self.location.origin && url.pathname.endsWith('.js'))) {
     event.respondWith(
       fetch(req)
         .then((res) => {
