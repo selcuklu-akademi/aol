@@ -2209,8 +2209,8 @@
             ctx.font = `800 ${Math.round(10.5 * scale)}px Inter, sans-serif`;
             ctx.fillText(`KİTAPÇIKTA YER ALAN DERSLER (${selectedCourses.length} Ders • ${totalQ} Soru)`, m + 28 * scale, listY);
 
-            ctx.strokeStyle = '#cbd5e1';
-            ctx.lineWidth = 0.9 * scale;
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.0 * scale;
             ctx.beginPath();
             ctx.moveTo(m + 28 * scale, listY + 12 * scale);
             ctx.lineTo(pageW - m - 28 * scale, listY + 12 * scale);
@@ -2218,18 +2218,24 @@
 
             const cols = selectedCourses.length > 6 ? 2 : 1;
             const colW = (innerW - 56 * scale) / cols;
+            const colGapHalf = cols === 2 ? 12 * scale : 0;
             const rowStep = (selectedCourses.length > 8 ? 20 : 24) * scale;
             const startListY = listY + 30 * scale;
+            const maxListY = pageH - 175 * scale;
+            let lastRenderedY = startListY;
 
             ctx.font = `600 ${Math.round((selectedCourses.length > 8 ? 9.2 : 10.2) * scale)}px Inter, sans-serif`;
             selectedCourses.forEach((c, idx) => {
                 const col = cols === 2 ? Math.floor(idx / Math.ceil(selectedCourses.length / 2)) : 0;
                 const row = cols === 2 ? (idx % Math.ceil(selectedCourses.length / 2)) : idx;
-                const cx = m + 30 * scale + col * colW;
+                const cx = cols === 2
+                    ? (col === 0 ? m + 28 * scale : pageW / 2 + colGapHalf)
+                    : (m + 30 * scale);
                 const cy = startListY + row * rowStep;
-                if (cy < pageH - 175 * scale) {
+                if (cy < maxListY) {
+                    if (cy > lastRenderedY) lastRenderedY = cy;
                     const label = `${idx + 1}. ${c.fullTitle}`;
-                    const maxW = colW - 10 * scale;
+                    const maxW = colW - colGapHalf - 8 * scale;
                     let disp = label;
                     while (disp.length > 8 && ctx.measureText(disp).width > maxW) disp = disp.slice(0, -1);
                     if (disp !== label) disp += '…';
@@ -2237,6 +2243,16 @@
                     ctx.fillText(disp, cx, cy);
                 }
             });
+
+            // 2 sütunlu ders listesinde sütunlar arasına dikey ayırıcı çizgi
+            if (cols === 2 && selectedCourses.length > 0) {
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1.0 * scale;
+                ctx.beginPath();
+                ctx.moveTo(pageW / 2, startListY - 8 * scale);
+                ctx.lineTo(pageW / 2, lastRenderedY + 8 * scale);
+                ctx.stroke();
+            }
 
             // Alt Sınav Yönergesi Kutusu (Toner dostu beyaz zemin)
             const noteH = 92 * scale;
