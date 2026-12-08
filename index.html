@@ -226,7 +226,7 @@
                 <div class="mt-8 pt-6 border-t border-slate-100 grid grid-cols-3 gap-4 text-xs text-slate-500">
                     <div class="flex flex-col items-center gap-1.5">
                         <i data-lucide="eraser" class="w-4 h-4 text-blue-600"></i>
-                        <span>Filigranı İz Bırakmadan Siler</span>
+                        <span>Baskı Okunaklılığını İyileştirir</span>
                     </div>
                     <div class="flex flex-col items-center gap-1.5">
                         <i data-lucide="scissors" class="w-4 h-4 text-amber-600"></i>
@@ -262,6 +262,11 @@
                         <div class="text-[11px] text-slate-500 truncate">A5 Kitapçık, A4 Optik ve Karne</div>
                     </div>
                 </div>
+            </div>
+
+            <!-- Yerel İşlem & Telif Bilgilendirmesi -->
+            <div class="mt-3 px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed text-center">
+                <strong class="text-slate-700">Yasal Bilgilendirme:</strong> Bu araç hiçbir sınav sorusu veya PDF dosyası barındırmaz; tüm işlemler yalnızca kendi cihazınızda yerel olarak gerçekleşir. Yüklenen dokümanların telif ve kullanım hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir; yasal kullanım sorumluluğu kullanıcıya aittir ve ticari amaçla çoğaltılamaz.
             </div>
 
             <!-- Analiz Yükleniyor Durumu -->
@@ -447,13 +452,13 @@
                     </div>
                 </div>
 
-                <!-- 2. Gelişmiş Baskı, Filigran & Temizlik Ayarları (Varsayılan Kapalı Akordeon) -->
+                <!-- 2. Gelişmiş Baskı, Kontrast & Temizlik Ayarları (Varsayılan Kapalı Akordeon) -->
                 <details id="advanced-settings-accordion" class="group bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <summary class="list-none cursor-pointer px-3.5 py-3 bg-slate-50 hover:bg-slate-100/80 flex items-center justify-between gap-2 select-none transition">
                         <div class="flex items-center gap-2 min-w-0">
                             <i data-lucide="sliders-horizontal" class="w-4 h-4 text-blue-600 shrink-0"></i>
                             <div class="min-w-0">
-                                <h2 class="font-bold text-xs text-slate-800 truncate">Baskı, Filigran & Temizlik Ayarları</h2>
+                                <h2 class="font-bold text-xs text-slate-800 truncate">Baskı, Kontrast &amp; Temizlik Ayarları</h2>
                                 <p id="advanced-summary-pill" class="text-[10.5px] text-slate-500 truncate">Akıllı Kesim Açık • 300 DPI • Netlik %120</p>
                             </div>
                         </div>
@@ -530,6 +535,12 @@
 
                 <!-- SADELEŞTİRİLMİŞ İNDİRME PANELİ (Çakışmayan Sabit Alt Bölüm) -->
                 <div class="shrink-0 pt-2.5 mt-1 border-t border-slate-200/90 bg-[#f8fafc] space-y-2">
+                    <!-- Evrensel Telif & Bireysel Kullanım Onayı -->
+                    <label id="legal-consent-box" class="flex items-start gap-2 p-2 rounded-xl bg-amber-50/70 border border-amber-200/90 text-[10.5px] leading-snug text-slate-700 cursor-pointer select-none transition">
+                        <input type="checkbox" id="chk-export-legal-consent" class="mt-0.5 w-3.5 h-3.5 accent-blue-600 rounded shrink-0">
+                        <span>Yüklediğim dokümanların telifinin ilgili hak sahibine ait olduğunu; yalnızca <strong>bireysel/hasbî eğitim</strong> amaçlı kullanacağımı, ticari amaçla çoğaltıp satmayacağımı ve tüm yasal sorumluluğun tarafıma ait olduğunu kabul ediyorum.</span>
+                    </label>
+
                     <!-- 1 Ana Buton: 3'lü Paket -->
                     <button id="btn-export-all-3pack" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2 text-xs sm:text-sm">
                         <i data-lucide="package-check" class="w-4 h-4"></i>
@@ -936,7 +947,7 @@
 
                     <h2 class="text-xl font-extrabold text-slate-900 mb-2">AÖL Online Deneme &amp; Çıkmış Soru Atölyesi</h2>
                     <p class="text-sm text-slate-500 mb-6 max-w-lg mx-auto">
-                        1 veya 15 farklı dönem AÖL oturum PDF'ini sürükleyip bırakın; dersleriniz otomatik gruplanır, filigran temizlenir ve <strong>10 soruda 5 doğru (50 puan)</strong> AÖL kuralıyla anında sınava girersiniz.
+                        1 veya 15 farklı dönem AÖL oturum PDF'ini sürükleyip bırakın; dersleriniz otomatik gruplanır, sayfalar netleştirilir ve <strong>10 soruda 5 doğru (50 puan)</strong> AÖL kuralıyla anında sınava girersiniz.
                     </p>
 
                     <div class="flex flex-wrap items-center justify-center gap-2.5">
@@ -978,6 +989,10 @@
                     </div>
                     <span class="text-xs font-bold text-indigo-600 shrink-0">Detayları Gör ›</span>
                 </button>
+
+                <div class="px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed text-center">
+                    <strong class="text-slate-700">Yasal Bilgilendirme:</strong> Platformda hiçbir soru veya PDF barındırılmaz; tüm dosyalar yalnızca cihazınızda işlenir. Yüklenen dokümanların telif hakları ilgili hak sahiplerine aittir; yalnızca bireysel/hasbî eğitim amaçlıdır.
+                </div>
             </div>
 
             <!-- 4B. ETKİLEŞİMLİ QUİZ STÜDYOSU (PDF veya Paket Yüklüyken) -->
@@ -1273,6 +1288,18 @@
         </div>
     </main>
 
+    <!-- Site Geneli Yasal Bilgilendirme Altbilgisi -->
+    <footer class="border-t border-slate-200/90 bg-white/80 mt-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 text-center space-y-1">
+            <div class="text-[11.5px] font-semibold text-slate-700">
+                Selçuklu Akademi <span class="text-slate-300 mx-1">•</span> Hasbî Eğitim Faaliyetleri <span class="text-slate-300 mx-1">•</span> %100 Tarayıcı İçi Yerel Araç
+            </div>
+            <p class="text-[10.5px] text-slate-500 max-w-4xl mx-auto leading-relaxed">
+                Bu platform herhangi bir sınav sorusu, kitapçık veya PDF dosyası barındırmaz; tüm işlemler yalnızca kullanıcının kendi cihazında gerçekleşir. Yüklenen dokümanların tüm telif ve kullanım hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir. Yasal kullanım sorumluluğu tamamen kullanıcıya aittir; ticari amaçla çoğaltılamaz, dağıtılamaz ve satılamaz.
+            </p>
+        </div>
+    </footer>
+
     <!-- Online Sınav: Soru Büyütme (Lightbox) Modalı -->
     <div id="quiz-lightbox-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-xs z-50 flex flex-col">
         <div class="px-4 py-3 flex items-center justify-end gap-2 bg-slate-900/80 border-b border-slate-800">
@@ -1435,8 +1462,8 @@
             <div class="w-14 h-14 bg-blue-50 border border-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                 <i data-lucide="file-cog" class="w-7 h-7 animate-pulse"></i>
             </div>
-            <h3 class="text-lg font-bold text-slate-900">Temiz PDF Hazırlanıyor...</h3>
-            <p class="text-xs text-slate-500 mt-1">Sayfalardaki filigranlar temizleniyor ve baskıya hazır hale getiriliyor.</p>
+            <h3 class="text-lg font-bold text-slate-900">Baskı PDF'i Hazırlanıyor...</h3>
+            <p class="text-xs text-slate-500 mt-1">Sayfalar siyah-beyaz baskı için netleştiriliyor ve hazırlanıyor.</p>
             
             <div class="w-full bg-slate-100 rounded-full h-3 mt-5 overflow-hidden">
                 <div id="export-progress-bar" class="bg-blue-600 h-3 rounded-full transition-all duration-200" style="width: 0%"></div>
@@ -2002,7 +2029,7 @@
                 dstCtx.fillRect(0, height - 42 * renderScale, width, 42 * renderScale);
 
                 if (!options.skipHeaderBanner) {
-                    drawDormitoryHeaderBanner(dstCtx, width, renderScale, getActivePreviewStudentName(true));
+                    drawDormitoryHeaderBanner(dstCtx, width, renderScale, getActivePreviewStudentName(true), { showBrand: false });
                 }
                 drawCoursePageFooter(dstCtx, pageNum, width, height, renderScale);
             }
@@ -2581,11 +2608,12 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.font = `800 ${Math.round(16 * scale)}px Inter, sans-serif`;
-            ctx.fillText(dormText || 'SELÇUKLU AKADEMİ', pageW / 2, 146 * scale);
+            const coverTopTitle = dormText || (stFmt ? stFmt.toLocaleUpperCase('tr-TR') : 'BİREYSEL ÇALIŞMA KİTAPÇIĞI');
+            ctx.fillText(coverTopTitle, pageW / 2, 146 * scale);
 
             ctx.fillStyle = '#475569';
-            ctx.font = `600 ${Math.round(10 * scale)}px Inter, sans-serif`;
-            ctx.fillText(dormText ? 'SELÇUKLU AKADEMİ • AÖL SINAV ATÖLYESİ' : 'AÖL SINAV ATÖLYESİ', pageW / 2, 167 * scale);
+            ctx.font = `600 ${Math.round(9.5 * scale)}px Inter, sans-serif`;
+            ctx.fillText('Bireysel Eğitim ve Sınava Hazırlık Kitapçığı', pageW / 2, 167 * scale);
 
             // Yatay ayırıcı çizgi
             ctx.strokeStyle = '#0f172a';
@@ -2705,8 +2733,8 @@
             }
 
             // Alt Sınav Yönergesi Kutusu (Toner dostu beyaz zemin)
-            const noteH = 92 * scale;
-            const noteY = pageH - m - noteH - 22 * scale;
+            const noteH = 88 * scale;
+            const noteY = pageH - m - noteH - 36 * scale;
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(m + 24 * scale, noteY, innerW - 48 * scale, noteH);
             ctx.strokeStyle = '#94a3b8';
@@ -2715,7 +2743,7 @@
 
             ctx.fillStyle = '#0f172a';
             ctx.font = `800 ${Math.round(9.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText('SINAV KURALLARI VE HATIRLATMALAR', m + 36 * scale, noteY + 18 * scale);
+            ctx.fillText('SINAV KURALLARI VE HATIRLATMALAR', m + 36 * scale, noteY + 17 * scale);
 
             const rules = [
                 '• Her derste 10 soru bulunmaktadır; geçer not 50 puandır (en az 5 doğru).',
@@ -2724,16 +2752,19 @@
                 '• Her soruda yalnızca tek bir şık işaretleyiniz; çift işaretleme geçersiz sayılır.'
             ];
             ctx.fillStyle = '#334155';
-            ctx.font = `500 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
+            ctx.font = `500 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
             rules.forEach((r, idx) => {
-                ctx.fillText(r, m + 36 * scale, noteY + 37 * scale + idx * 14 * scale);
+                ctx.fillText(r, m + 36 * scale, noteY + 35 * scale + idx * 13.5 * scale);
             });
 
-            // En alt motivasyon satırı
-            ctx.fillStyle = '#64748b';
+            // En alt evrensel telif, kaynak ve hasbî kullanım şerhi
+            ctx.fillStyle = '#475569';
             ctx.textAlign = 'center';
-            ctx.font = `600 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText('Başarılar Dileriz • Hasbî Eğitim Faaliyetleri', pageW / 2, pageH - m - 11 * scale);
+            ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
+            ctx.fillText('İçeriğin tüm telif hakları ilgili hak sahibine (resmî kurum / yayıncı) aittir.', pageW / 2, pageH - m - 23 * scale);
+            ctx.fillStyle = '#64748b';
+            ctx.font = `500 ${Math.round(7.1 * scale)}px Inter, sans-serif`;
+            ctx.fillText('Yalnızca bireysel/hasbî eğitim amaçlıdır; ticari amaçla çoğaltılamaz ve satılamaz. • Düzenleme Aracı: Selçuklu Akademi', pageW / 2, pageH - m - 12 * scale);
 
             return cnv;
         }
@@ -2823,7 +2854,8 @@
             return canvases;
         }
 
-        function drawDormitoryHeaderBanner(ctx, canvasW, scale, overrideStudentName) {
+        function drawDormitoryHeaderBanner(ctx, canvasW, scale, overrideStudentName, options = {}) {
+            const showBrand = options.showBrand !== false;
             const dormText = (state.dormitoryName || '').trim().toLocaleUpperCase('tr-TR');
             const activeName = overrideStudentName !== undefined ? overrideStudentName : state.studentName;
             const studentFormatted = (activeName && (activeName.includes(' - ') || activeName.includes('•'))) ? activeName.trim() : formatStudentName(activeName);
@@ -2860,7 +2892,9 @@
             // Yıldızın içi boş, tek kalın çizgili geometrisi (kilit yayının içine tam oturur)
             drawOttomanMosqueEmblem(ctx, sealCx - iconSize / 2, sealCy - iconSize / 2, iconSize, { crisp: true });
 
-            const rightText = `${getFormattedExamDate()} • Selçuklu Akademi`;
+            const rightText = showBrand
+                ? `${getFormattedExamDate()} • Selçuklu Akademi`
+                : `${getFormattedExamDate()} • Bireysel Çalışma`;
             ctx.fillStyle = '#1e293b';
             ctx.font = `600 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
             ctx.textBaseline = 'middle';
@@ -3081,7 +3115,7 @@
                     const docIndex = state.pdfDocs.length;
                     const arrayBuffer = await file.arrayBuffer();
                     if (!appendMode) {
-                        const msg = `Dosya ${fIdx + 1}/${files.length} (${file.name}) • Filigran katmanı doğrudan temizleniyor...`;
+                        const msg = `Dosya ${fIdx + 1}/${files.length} (${file.name}) • Sayfa kontrastı ve baskı netliği optimize ediliyor...`;
                         el.analyzingStatus.textContent = msg;
                         const qSt = document.getElementById('quiz-loading-status');
                         if (qSt) qSt.textContent = msg;
@@ -4345,10 +4379,10 @@
 
             ctx.drawImage(cleanBodyCanvas, 0, 0, cleanBodyCanvas.width, cleanBodyCanvas.height, offX, offY, drawW, drawH);
 
-            // Üst banner alanını temizle ve tam A4 genişliğinde ilgili talebe adıyla yeniden çiz
+            // Üst banner alanını temizle ve tam A4 genişliğinde ilgili talebe adıyla yeniden çiz (soru sayfalarında marka reklamı basılmaz)
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, a4W, 36 * scale);
-            drawDormitoryHeaderBanner(ctx, a4W, scale, overrideStudentName);
+            drawDormitoryHeaderBanner(ctx, a4W, scale, overrideStudentName, { showBrand: false });
 
             return a4Cnv;
         }
@@ -5093,8 +5127,46 @@
             el.compareHandle.style.left = `${pct}%`;
         });
 
+        // Çıktı Öncesi Zorunlu Kimlik (Kurum VEYA Talebe) + Evrensel Telif Onayı Kontrolü
+        function validateBeforeExport(opts = {}) {
+            const requireIdentity = opts.requireIdentity !== false;
+            if (requireIdentity) {
+                const hasDorm = (state.dormitoryName || '').trim().length >= 2;
+                const hasSingleStudent = state.studentMode !== 'batch' && (state.studentName || '').trim().length >= 2;
+                const hasBatchStudents = state.studentMode === 'batch' && state.batchStudents.length > 0;
+                if (!hasDorm && !hasSingleStudent && !hasBatchStudents) {
+                    showToast('Çıktı alabilmek için Kurum/Yurt Adı veya Talebe Adı alanlarından en az birini yazmalısınız.', 'warning');
+                    const targetEl = state.studentMode === 'batch'
+                        ? document.getElementById('student-batch-textarea')
+                        : (el.dormitoryInput || el.studentInput);
+                    [el.dormitoryInput, el.studentInput].forEach(inp => {
+                        if (!inp) return;
+                        inp.classList.add('ring-2', 'ring-amber-500', 'border-amber-500');
+                        setTimeout(() => inp.classList.remove('ring-2', 'ring-amber-500', 'border-amber-500'), 2400);
+                    });
+                    targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    targetEl?.focus();
+                    return false;
+                }
+            }
+            const consentChk = document.getElementById('chk-export-legal-consent');
+            const consentBox = document.getElementById('legal-consent-box');
+            if (consentChk && !consentChk.checked) {
+                showToast('Devam etmek için lütfen telif ve bireysel/hasbî kullanım onay kutusunu işaretleyin.', 'warning');
+                if (consentBox) {
+                    consentBox.classList.add('ring-2', 'ring-amber-500', 'bg-amber-100/90');
+                    setTimeout(() => consentBox.classList.remove('ring-2', 'ring-amber-500', 'bg-amber-100/90'), 2400);
+                    consentBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                consentChk.focus();
+                return false;
+            }
+            return true;
+        }
+
         async function exportOpticFormsOnlyPDF(opts = {}) {
             const collectOnly = !!(opts && opts.collectOnly);
+            if (!collectOnly && !validateBeforeExport()) return null;
             const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
             if (selectedCourses.length === 0) {
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
@@ -5184,6 +5256,7 @@
         document.getElementById('btn-export-pdf')?.addEventListener('click', exportCleanPDF);
         async function exportQuestionsOnlyPDF(opts = {}) {
             const collectOnly = !!(opts && opts.collectOnly);
+            if (!collectOnly && !validateBeforeExport()) return null;
             if (state.pdfDocs.length === 0 || state.selectedPages.length === 0) {
                 showToast('Lütfen önce en az bir ders veya sayfa seçin.', 'warning');
                 return null;
@@ -5269,7 +5342,7 @@
                     const ctx = cnv.getContext('2d');
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, pageW, pageH);
-                    drawDormitoryHeaderBanner(ctx, pageW, scale, overrideStudentName);
+                    drawDormitoryHeaderBanner(ctx, pageW, scale, overrideStudentName, { showBrand: false });
                     ctx.save();
                     ctx.strokeStyle = '#e2e8f0';
                     ctx.lineWidth = 1 * scale;
@@ -5363,6 +5436,7 @@
 
         async function exportAnswersOnlyPDF(opts = {}) {
             const collectOnly = !!(opts && opts.collectOnly);
+            if (!collectOnly && !validateBeforeExport()) return null;
             const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
             if (selectedCourses.length === 0) {
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
@@ -5475,6 +5549,7 @@
         }
 
         async function exportAllThreePackPDF() {
+            if (!validateBeforeExport()) return;
             if (state.pdfDocs.length === 0 || state.selectedPages.length === 0) {
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
                 return;
@@ -9140,7 +9215,8 @@
             getPdfPage,
             formatCourseFooterLabel,
             trackEvent,
-            presentExportOutput
+            presentExportOutput,
+            validateBeforeExport
         };
 
         // PWA Service Worker Kaydı (Çevrimdışı Hızlı Çalışma & Uygulama Olarak Yükleme)
@@ -9151,6 +9227,6 @@
         }
 
     </script>
-    <script src="./quiz.js?v=1"></script>
+    <script src="./quiz.js?v=2"></script>
 </body>
 </html>

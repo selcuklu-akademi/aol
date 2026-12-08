@@ -2237,12 +2237,30 @@
     // 9. TAŞINABİLİR .AOLQUIZ PAKETİ KAYDETME / YÜKLEME & PDF ÇIKTI
     // =========================================================================
 
-    async function savePortablePackage() {
+        let quizExportConsentAccepted = false;
+        function confirmQuizExportConsent() {
+            const hostChk = document.getElementById('chk-export-legal-consent');
+            if (hostChk && hostChk.checked) return true;
+            if (quizExportConsentAccepted) return true;
+            const ok = window.confirm(
+                'Telif ve Bireysel Kullanım Onayı:\n\n' +
+                'Yüklediğiniz dokümanların tüm telif hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir.\n' +
+                'Bu çıktıyı yalnızca bireysel/hasbî eğitim amacıyla kullanacağınızı, ticari amaçla çoğaltıp satmayacağınızı ve tüm yasal sorumluluğun tarafınıza ait olduğunu onaylıyor musunuz?'
+            );
+            if (ok) {
+                quizExportConsentAccepted = true;
+                if (hostChk) hostChk.checked = true;
+            }
+            return ok;
+        }
+
+        async function savePortablePackage() {
         const catalog = buildUnifiedCatalog();
         if (catalog.length === 0) {
             showToast('Kaydedilecek yüklü ders bulunamadı.', 'warning');
             return;
         }
+        if (!confirmQuizExportConsent()) return;
 
         // Export selected courses if any; otherwise export already-cropped courses (or first 12)
         const selected = catalog.filter(s => s.isSelected);
@@ -2347,6 +2365,7 @@
     async function exportActiveQuizToPdf() {
         const aq = qState.activeQuiz;
         if (!aq || !aq.questions.length || typeof window.jspdf === 'undefined') return;
+        if (!confirmQuizExportConsent()) return;
 
         showToast('Cevap anahtarlı A4 PDF hazırlanıyor...', 'info');
         const { jsPDF } = window.jspdf;
@@ -2366,13 +2385,16 @@
             doc.setFontSize(9.5);
             doc.setFont('helvetica', 'bold');
             const safeTitle = `${aq.title}`.replace(/[^\x00-\x7FğüşöçıİĞÜŞÖÇ\-–—•()., ]/g, '').slice(0, 72);
-            doc.text(`SELCUKLU AKADEMI  |  AOL ONLINE SINAV`, margin + 3, 15.2);
+            doc.text(`AOL BIREYSEL CALISMA TESTI`, margin + 3, 15.2);
             doc.setFontSize(7.5);
             doc.setFont('helvetica', 'normal');
             doc.text(`Sayfa ${pageNum}`, pageW - margin - 3, 15.2, { align: 'right' });
             doc.setTextColor(71, 85, 105);
             doc.setFontSize(8);
             doc.text(safeTitle, margin, 24);
+            doc.setFontSize(6.2);
+            doc.setTextColor(120, 130, 145);
+            doc.text('Telif haklari ilgili hak sahibine aittir • Yalnizca bireysel/hasbi egitim amaclidir, ticari olarak cogaltilamaz ve satilamaz.', pageW / 2, pageH - 6, { align: 'center' });
         };
 
         let pageNum = 1;
