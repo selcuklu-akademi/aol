@@ -10,21 +10,23 @@
     <link rel="apple-touch-icon" href="./logo.png">
     <link rel="manifest" href="./manifest.json">
 
-    <!-- Google Analytics 4 (Çerezsiz / Consent Mode v2 — GDPR & KVKK Uyumlu Anonim Ziyaret Ölçümü) -->
+    <!-- Google Analytics 4 (Consent Mode v2 — Açık Rıza İle Aktif, GDPR & KVKK Uyumlu) -->
     <script>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
+        var __saConsent = null;
+        try { __saConsent = localStorage.getItem('sa_analytics_consent_v1'); } catch (_) {}
         gtag('consent', 'default', {
             ad_storage: 'denied',
             ad_user_data: 'denied',
             ad_personalization: 'denied',
-            analytics_storage: 'denied'
+            analytics_storage: __saConsent === 'granted' ? 'granted' : 'denied'
         });
     </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-QJLX2L0D28"></script>
     <script>
         gtag('js', new Date());
-        gtag('config', 'G-QJLX2L0D28', { anonymize_ip: true, client_storage: 'none' });
+        gtag('config', 'G-QJLX2L0D28', { anonymize_ip: true });
         function trackEvent(eventName, params = {}) {
             try {
                 if (typeof window.gtag === 'function') {
@@ -1280,7 +1282,7 @@
             <button type="button" id="btn-open-legal-modal" class="text-slate-600 hover:text-blue-700 underline underline-offset-2 font-semibold transition">Yasal Uyarı, Gizlilik (KVKK) &amp; Telif</button>
         </div>
         <p class="text-[10.5px] text-slate-400 max-w-3xl mx-auto leading-relaxed">
-            T.C. MEB, Anadolu Üniversitesi veya herhangi bir resmî kurumla bağlantısı bulunmayan bağımsız ve hasbî bir araçtır. Çerezsiz çalışır; hiçbir sınav sorusu veya PDF barındırmaz, tüm işlemler yerel cihazınızda gerçekleşir.
+            T.C. MEB, Anadolu Üniversitesi veya herhangi bir resmî kurumla bağlantısı bulunmayan bağımsız ve hasbî bir araçtır. Hiçbir sınav sorusu veya PDF barındırmaz; tüm işlemler yerel cihazınızda gerçekleşir.
         </p>
     </footer>
 
@@ -1305,7 +1307,7 @@
                 </section>
                 <section class="space-y-1">
                     <h4 class="font-extrabold text-slate-900">3. Gizlilik, Kişisel Veriler (6698 sayılı KVKK &amp; GDPR)</h4>
-                    <p>Yüklenen PDF’ler, kamera/optik form fotoğrafları, talebe adları, Excel sınıf listeleri ve sınav karneleri <strong>hiçbir sunucuya gönderilmez</strong>; tamamen kullanıcının kendi cihaz belleğinde işlenir. İsteğe bağlı hatırlama/başarı kayıtları yalnızca kullanıcının kendi tarayıcısında (<code>localStorage</code>) tutulur ve tek tıkla silinebilir. Sitemiz <strong>çerezsiz (cookieless / Consent Mode v2)</strong> olarak yapılandırılmıştır; reklam, profil oluşturma veya kişisel takip çerezi kullanmaz.</p>
+                    <p>Yüklenen PDF’ler, kamera/optik form fotoğrafları, talebe adları, Excel sınıf listeleri ve sınav karneleri <strong>hiçbir sunucuya gönderilmez</strong>; tamamen kullanıcının kendi cihaz belleğinde işlenir. İsteğe bağlı hatırlama/başarı kayıtları yalnızca kullanıcının kendi tarayıcısında (<code>localStorage</code>) tutulur ve tek tıkla silinebilir. Reklam veya profil çerezi kullanılmaz. Anonim ziyaret istatistiği (Google Analytics 4, IP maskelenmiş) yalnızca açık onayınızla (“Kabul Et”) etkinleştirilir; onay vermeden analiz çerezi yerleştirilmez ve tercihinizi dilediğiniz an değiştirebilirsiniz.</p>
                 </section>
                 <section class="space-y-1">
                     <h4 class="font-extrabold text-slate-900">4. Hak İhlali ve KVKK Bildirimi (Uyar-Kaldır / Notice &amp; Takedown)</h4>
@@ -1315,9 +1317,21 @@
                     <p>Açık kaynak altyapı bileşenleri: PDF.js (Apache-2.0), jsPDF (MIT), pdf-lib (MIT), jsQR (Apache-2.0), xlsx-js-style (Apache-2.0), qrcode-generator (MIT), Lucide Icons (ISC), Tailwind CSS (MIT).</p>
                 </section>
             </div>
-            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                <button type="button" id="sa-consent-reopen" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-xs transition">Çerez Tercihini Değiştir</button>
                 <button type="button" id="btn-ok-legal-modal" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">Anladım, Kapat</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Kibar Tek Seferlik Analitik Onay Şeridi (Tüm Selçuklu Akademi Alt Sayfalarında Ortak) -->
+    <div id="sa-consent-banner" class="hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-50 w-[min(94vw,580px)] bg-white/95 backdrop-blur-md border border-slate-300 rounded-2xl shadow-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-slate-600 leading-snug flex-1 min-w-[230px]">
+            <strong class="text-slate-900">Anonim Ziyaret İstatistiği:</strong> Hizmeti geliştirmek için reklam içermeyen anonim ziyaret ölçümüne (Google Analytics) izin veriyor musunuz?
+        </p>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="sa-consent-deny" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 font-bold text-[11.5px] transition">Reddet</button>
+            <button type="button" id="sa-consent-accept" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11.5px] shadow-xs transition">Kabul Et</button>
         </div>
     </div>
 
@@ -9266,6 +9280,37 @@
             okBtn?.addEventListener('click', close);
             modal?.addEventListener('click', (e) => { if (e.target === modal) close(); });
             window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+            const KEY = 'sa_analytics_consent_v1';
+            const banner = document.getElementById('sa-consent-banner');
+            const btnAcc = document.getElementById('sa-consent-accept');
+            const btnDen = document.getElementById('sa-consent-deny');
+            const btnRe = document.getElementById('sa-consent-reopen');
+            const clearGaCookies = () => {
+                try {
+                    document.cookie.split(';').forEach((c) => {
+                        const n = c.split('=')[0].trim();
+                        if (n === '_ga' || n.startsWith('_ga_') || n === '_gid') {
+                            document.cookie = `${n}=; Max-Age=0; path=/`;
+                            document.cookie = `${n}=; Max-Age=0; path=/; domain=${location.hostname}`;
+                        }
+                    });
+                } catch (_) {}
+            };
+            const applyChoice = (val) => {
+                try { localStorage.setItem(KEY, val); } catch (_) {}
+                if (typeof window.gtag === 'function') {
+                    window.gtag('consent', 'update', { analytics_storage: val });
+                }
+                if (val === 'denied') clearGaCookies();
+                banner?.classList.add('hidden');
+            };
+            let cur = null;
+            try { cur = localStorage.getItem(KEY); } catch (_) {}
+            if (cur !== 'granted' && cur !== 'denied') banner?.classList.remove('hidden');
+            btnAcc?.addEventListener('click', () => applyChoice('granted'));
+            btnDen?.addEventListener('click', () => applyChoice('denied'));
+            btnRe?.addEventListener('click', () => { close(); banner?.classList.remove('hidden'); });
         })();
 
         // Online Sınav Modülü Köprüsü (quiz.js ile güvenli veri paylaşımı)
