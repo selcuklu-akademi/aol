@@ -2202,132 +2202,8 @@
     }
 
     // =========================================================================
-    // 9. CEVAP ANAHTARLI ÇALIŞMA PDF ÇIKTISI & WHATSAPP ÖZET
+    // 9. WHATSAPP SONUÇ ÖZETİ
     // =========================================================================
-
-    let quizExportConsentAccepted = false;
-    function confirmQuizExportConsent() {
-        const hostChk = document.getElementById('chk-export-legal-consent');
-        if (hostChk && hostChk.checked) return true;
-        if (quizExportConsentAccepted) return true;
-        const ok = window.confirm(
-            'Telif ve Bireysel Kullanım Onayı:\n\n' +
-            'Yüklediğiniz dokümanların tüm telif hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir.\n' +
-            'Bu çıktıyı yalnızca bireysel/hasbî eğitim amacıyla kullanacağınızı, ticari amaçla çoğaltıp satmayacağınızı ve tüm yasal sorumluluğun tarafınıza ait olduğunu onaylıyor musunuz?'
-        );
-        if (ok) {
-            quizExportConsentAccepted = true;
-            if (hostChk) hostChk.checked = true;
-        }
-        return ok;
-    }
-
-    async function exportActiveQuizToPdf() {
-        const aq = qState.activeQuiz;
-        if (!aq || !aq.questions.length || typeof window.jspdf === 'undefined') return;
-        if (!confirmQuizExportConsent()) return;
-
-        showToast('Cevap anahtarlı A4 PDF hazırlanıyor...', 'info');
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const pageW = 210;
-        const pageH = 297;
-        const margin = 12;
-        const colGap = 6;
-        const colW = (pageW - margin * 2 - colGap) / 2;
-        const topStart = 26;
-        const bottomLimit = pageH - 14;
-
-        const drawHeader = (pageNum) => {
-            doc.setFillColor(15, 23, 42);
-            doc.rect(margin, 10, pageW - margin * 2, 11, 'F');
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(9.5);
-            doc.setFont('helvetica', 'bold');
-            const safeTitle = `${aq.title}`.replace(/[^\x00-\x7FğüşöçıİĞÜŞÖÇ\-–—•()., ]/g, '').slice(0, 72);
-            doc.text(`AOL BIREYSEL CALISMA TESTI`, margin + 3, 15.2);
-            doc.setFontSize(7.5);
-            doc.setFont('helvetica', 'normal');
-            doc.text(`Sayfa ${pageNum}`, pageW - margin - 3, 15.2, { align: 'right' });
-            doc.setTextColor(71, 85, 105);
-            doc.setFontSize(8);
-            doc.text(safeTitle, margin, 24);
-            doc.setFontSize(6.2);
-            doc.setTextColor(120, 130, 145);
-            doc.text('Telif haklari ilgili hak sahibine aittir • Yalnizca bireysel/hasbi egitim amaclidir, ticari olarak cogaltilamaz ve satilamaz.', pageW / 2, pageH - 6, { align: 'center' });
-        };
-
-        let pageNum = 1;
-        drawHeader(pageNum);
-        let col = 0;
-        let curY = topStart;
-
-        const loadImgMeta = (src) => new Promise((res) => {
-            const img = new Image();
-            img.onload = () => res({ w: img.naturalWidth || 400, h: img.naturalHeight || 200 });
-            img.onerror = () => res({ w: 400, h: 200 });
-            img.src = src;
-        });
-
-        for (let i = 0; i < aq.questions.length; i++) {
-            const q = aq.questions[i];
-            const meta = await loadImgMeta(q.imageDataUrl);
-            const drawW = colW - 2;
-            const drawH = Math.min(115, (meta.h / Math.max(1, meta.w)) * drawW);
-            const blockH = drawH + 5;
-
-            if (curY + blockH > bottomLimit) {
-                if (col === 0) {
-                    col = 1;
-                    curY = topStart;
-                } else {
-                    doc.addPage();
-                    pageNum++;
-                    drawHeader(pageNum);
-                    col = 0;
-                    curY = topStart;
-                }
-            }
-
-            const x = margin + col * (colW + colGap);
-            doc.addImage(q.imageDataUrl, 'PNG', x + 1, curY, drawW, drawH);
-            curY += blockH;
-        }
-
-        // Answer Key Footer Box on last page (or new page if tight)
-        if (curY > bottomLimit - 35 && col === 1) {
-            doc.addPage();
-            pageNum++;
-            drawHeader(pageNum);
-            curY = topStart;
-        }
-        const keyY = Math.max(bottomLimit - 28, curY + 4);
-        doc.setDrawColor(148, 163, 184);
-        doc.setFillColor(248, 250, 252);
-        doc.roundedRect(margin, Math.min(keyY, pageH - 36), pageW - margin * 2, 22, 2, 2, 'FD');
-        doc.setTextColor(15, 23, 42);
-        doc.setFontSize(8.5);
-        doc.setFont('helvetica', 'bold');
-        doc.text('CEVAP ANAHTARI:', margin + 3, Math.min(keyY, pageH - 36) + 5.5);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
-        const keyText = aq.questions.map((q, idx) => `${idx + 1}-${q.correctAnswer || '?'}`).join('   ');
-        const lines = doc.splitTextToSize(keyText, pageW - margin * 2 - 6);
-        doc.text(lines.slice(0, 3), margin + 3, Math.min(keyY, pageH - 36) + 11);
-
-        const blob = doc.output('blob');
-        const fileName = `${sanitizeFilename(aq.title)}_AOL_Test.pdf`;
-        const bridge = getBridge();
-        if (bridge && typeof bridge.presentExportOutput === 'function') {
-            bridge.presentExportOutput({
-                title: `${aq.title} (Cevap Anahtarlı PDF)`,
-                files: [{ blob, name: fileName, mime: 'application/pdf' }],
-                toastMessage: 'Cevap anahtarlı test PDF olarak indirildi!'
-            });
-        } else {
-            doc.save(fileName);
-        }
-    }
 
     function buildQuizWhatsAppSummary() {
         const aq = qState.activeQuiz;
@@ -2732,8 +2608,6 @@
             if (!aq) return;
             launchQuizSession({ ...aq, forceFresh: true });
         });
-        document.getElementById('quiz-btn-export-pdf')?.addEventListener('click', exportActiveQuizToPdf);
-        document.getElementById('quiz-btn-play-pdf')?.addEventListener('click', exportActiveQuizToPdf);
         document.getElementById('quiz-btn-whatsapp')?.addEventListener('click', () => {
             const txt = buildQuizWhatsAppSummary();
             if (!txt) return;

@@ -175,7 +175,7 @@
                     <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight whitespace-nowrap group-hover:text-blue-700 transition-colors">
                         Selçuklu Akademi <span class="text-blue-600 font-semibold">| Açık Lise Sınav Atölyesi</span>
                     </h1>
-                    <p class="text-[11px] text-slate-500 truncate">Hasbî Eğitim Faaliyetleri • AÖL Uyumlu Bağımsız Araç ↗</p>
+                    <p class="text-[11px] text-slate-500 truncate">Hasbî Eğitim Faaliyetleri • Ana Portal ↗</p>
                 </div>
             </a>
 
@@ -271,11 +271,6 @@
                         <div class="text-[11px] text-slate-500 truncate">A5 Kitapçık, A4 Optik ve Karne</div>
                     </div>
                 </div>
-            </div>
-
-            <!-- Yerel İşlem & Telif Bilgilendirmesi -->
-            <div class="mt-3 px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed text-center">
-                <strong class="text-slate-700">Bağımsız Araç &amp; Yasal Bilgilendirme:</strong> T.C. MEB veya herhangi bir resmî kurumla bağlantısı bulunmayan bağımsız ve hasbî bir araçtır. Hiçbir sınav sorusu veya PDF barındırmaz; tüm işlemler yalnızca kendi cihazınızda gerçekleşir. Yüklenen dokümanların telif hakları ilgili hak sahiplerine aittir; ticari amaçla çoğaltılamaz.
             </div>
 
             <!-- Analiz Yükleniyor Durumu -->
@@ -993,10 +988,6 @@
                     </div>
                     <span class="text-xs font-bold text-indigo-600 shrink-0">Detayları Gör ›</span>
                 </button>
-
-                <div class="px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed text-center">
-                    <strong class="text-slate-700">Yasal Bilgilendirme:</strong> Platformda hiçbir soru veya PDF barındırılmaz; tüm dosyalar yalnızca cihazınızda işlenir. Yüklenen dokümanların telif hakları ilgili hak sahiplerine aittir; yalnızca bireysel/hasbî eğitim amaçlıdır.
-                </div>
             </div>
 
             <!-- 4B. ETKİLEŞİMLİ QUİZ STÜDYOSU (PDF veya Paket Yüklüyken) -->
@@ -1126,7 +1117,6 @@
                                 </div>
 
                                 <div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" id="quiz-btn-play-pdf" title="Bu testi cevap anahtarlı A4 PDF indir" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[11px] transition">📄 PDF</button>
                                     <button type="button" id="quiz-btn-edit-ak" title="Cevap anahtarını düzenle" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[11px] transition">🔑 Anahtar</button>
                                     <button type="button" id="quiz-btn-dark-card" title="Soru kartı gece kontrastı" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-[11px] transition">🌙</button>
                                     <button type="button" id="quiz-btn-finish-top" class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition">Bitir</button>
@@ -1258,7 +1248,6 @@
                             <div class="flex flex-wrap items-center gap-2 pt-1">
                                 <button type="button" id="quiz-btn-retry-wrong" class="hidden px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition">Yanlış &amp; Boşları Tekrar Çöz</button>
                                 <button type="button" id="quiz-btn-retry-all" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition">Tüm Sınavı Tekrarla</button>
-                                <button type="button" id="quiz-btn-export-pdf" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs transition">📄 Cevap Anahtarlı PDF</button>
                                 <button type="button" id="quiz-btn-whatsapp" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition">WhatsApp Özet</button>
                             </div>
                         </div>
@@ -1282,22 +1271,20 @@
         </div>
     </main>
 
-    <!-- Site Geneli Yasal Bilgilendirme Altbilgisi -->
-    <footer class="border-t border-slate-200/90 bg-white/80 mt-6">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 text-center space-y-1.5">
-            <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11.5px] font-semibold text-slate-700">
-                <span>Selçuklu Akademi</span>
-                <span class="text-slate-300">•</span>
-                <span>Hasbî Eğitim Faaliyetleri</span>
-                <span class="text-slate-300">•</span>
-                <span>Çerezsiz &amp; %100 Yerel Araç</span>
-                <span class="text-slate-300">•</span>
-                <button type="button" id="btn-open-legal-modal" class="text-blue-700 hover:text-blue-900 underline underline-offset-2 font-bold transition">Yasal Uyarı, Gizlilik (KVKK) &amp; Telif</button>
-            </div>
-            <p class="text-[10.5px] text-slate-500 max-w-4xl mx-auto leading-relaxed">
-                T.C. Millî Eğitim Bakanlığı (MEB), Anadolu Üniversitesi veya herhangi bir resmî kurumla bağlantısı bulunmayan bağımsız ve hasbî bir çalışma aracıdır. Hiçbir sınav sorusu veya PDF dosyası barındırmaz; tüm işlemler yalnızca kullanıcının kendi cihazında yerel olarak gerçekleşir. Yüklenen dokümanların telif ve kullanım hakları ilgili hak sahiplerine aittir; ticari amaçla çoğaltılamaz ve satılamaz.
-            </p>
+    <!-- Site Geneli Sade Yasal Altbilgi (AÖF Atölyesi ile Uyumlu Ferah Düzen) -->
+    <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 text-center space-y-1.5 text-slate-400">
+        <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11.5px] font-medium text-slate-500">
+            <span>Selçuklu Akademi</span>
+            <span>•</span>
+            <span>Açık Lise Sınav Atölyesi</span>
+            <span>•</span>
+            <span>Hasbî Eğitim Faaliyetleri</span>
+            <span>•</span>
+            <button type="button" id="btn-open-legal-modal" class="text-slate-600 hover:text-blue-700 underline underline-offset-2 font-semibold transition">Yasal Uyarı, Gizlilik (KVKK) &amp; Telif</button>
         </div>
+        <p class="text-[10.5px] text-slate-400 max-w-3xl mx-auto leading-relaxed">
+            T.C. MEB, Anadolu Üniversitesi veya herhangi bir resmî kurumla bağlantısı bulunmayan bağımsız ve hasbî bir araçtır. Çerezsiz çalışır; hiçbir sınav sorusu veya PDF barındırmaz, tüm işlemler yerel cihazınızda gerçekleşir.
+        </p>
     </footer>
 
     <!-- Yasal Uyarı, Gizlilik (KVKK / GDPR), Marka & Uyar-Kaldır Modalı -->
@@ -9279,6 +9266,6 @@
         }
 
     </script>
-    <script src="./quiz.js?v=3"></script>
+    <script src="./quiz.js?v=4"></script>
 </body>
 </html>
