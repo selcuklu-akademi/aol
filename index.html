@@ -707,7 +707,7 @@
                             </button>
                             <div id="omr-batch-progress" class="hidden p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-semibold text-center"></div>
                             <p class="text-[11px] text-slate-500 leading-relaxed">
-                                Birden fazla form fotoğrafını aynı anda bırakırsanız hepsi sırayla okunup <strong>Sınıf Sıralama Listesine</strong> otomatik eklenir.
+                                Birden fazla form fotoğrafını aynı anda bırakırsanız hepsi sırayla okunup <strong>Sınıf Sıralama Listesine</strong> otomatik eklenir. 13+ dersli çok sayfalı formlarda aynı talebenin sayfaları otomatik birleştirilir.
                             </p>
                         </div>
                     </div>
@@ -766,7 +766,8 @@
                                 <i data-lucide="crop" class="w-4 h-4 text-blue-600"></i>
                                 <h3 class="font-bold text-xs sm:text-sm text-slate-800" id="omr-canvas-title">4 Köşe Hizalama (Mavi noktaları siyah karelere oturtun)</h3>
                             </div>
-                            <div class="flex items-center gap-1.5 text-xs">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                <div id="omr-student-pages-bar" class="hidden flex items-center gap-1 mr-1"></div>
                                 <button id="btn-omr-view-align" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold transition">Hizalama</button>
                                 <button id="btn-omr-view-result" class="px-2.5 py-1 rounded-lg bg-white text-slate-600 border border-slate-200 font-semibold transition hidden">Okuma Sonucu</button>
                                 <button id="btn-omr-clear-screen" title="Mevcut fotoğrafı temizle (Sınıf listesi korunur)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 font-semibold transition">Ekranı Temizle</button>
@@ -3901,9 +3902,23 @@
             const boxW = Math.floor((pageW - formMarginX * 2 - gapX * (cols - 1)) / cols);
             const boxH = optHeaderH + optRowH * 10;
 
+            const totalOpticPages = Math.ceil(coursesForForms.length / maxPerPage);
+
             for (let pageStart = 0; pageStart < coursesForForms.length; pageStart += maxPerPage) {
+                const pageNum = Math.floor(pageStart / maxPerPage) + 1;
                 const pageCourses = coursesForForms.slice(pageStart, pageStart + maxPerPage);
-                const current = createExtraPageCanvas(overrideStudentName);
+                let pageBannerName = overrideStudentName;
+                if (totalOpticPages > 1) {
+                    const cleanBase = overrideStudentName
+                        ? ((overrideStudentName.includes(' - ') || overrideStudentName.includes('•'))
+                            ? overrideStudentName.trim()
+                            : formatStudentName(overrideStudentName))
+                        : '';
+                    pageBannerName = cleanBase
+                        ? `${cleanBase} • Sayfa ${pageNum}/${totalOpticPages}`
+                        : `Optik Form • Sayfa ${pageNum}/${totalOpticPages}`;
+                }
+                const current = createExtraPageCanvas(pageBannerName);
                 let curY = 58 * scale;
 
                 // 4 Köşe Hizalama Karesi
@@ -3932,7 +3947,11 @@
                 }
 
                 // Sayfa Altına QR Kod (y=718..808 arası -> 3. veya 4. satır max y=702'de biter, SIFIR çakışma!)
-                drawOMRQrFooter(current.ctx, pageW, pageH, scale, pageCourses, useCompact, overrideStudentName);
+                // QR payload içine daima saf talebe adı yazılır (Sayfa 1/2 birleştirmenin talebe bazlı eşleşmesi için)
+                drawOMRQrFooter(current.ctx, pageW, pageH, scale, pageCourses, useCompact, overrideStudentName, {
+                    pageNum,
+                    totalPages: totalOpticPages
+                });
 
                 pushExtraPage(current.cnv);
                 // Önlü-arkalı baskıda optik formun arkası daima boş kalsın (sadece optik form PDF'inde boş sayfa eklenmez)
@@ -5307,7 +5326,7 @@
             ctx.restore();
         }
 
-        function drawOMRQrFooter(ctx, pageW, pageH, scale, pageCourses, useCompact, overrideStudentName) {
+        function drawOMRQrFooter(ctx, pageW, pageH, scale, pageCourses, useCompact, overrideStudentName, pageInfo = null) {
             if (typeof qrcode === 'undefined') return;
             try {
                 const activeName = overrideStudentName !== undefined ? overrideStudentName : state.studentName;
@@ -5345,7 +5364,10 @@
                 ctx.font = `600 ${Math.round(7.2 * scale)}px Inter, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'bottom';
-                ctx.fillText('Optik Okuyucu Uyumlu Form • 4 siyah köşe karesi ve QR kod görünecek şekilde fotoğraf çekiniz.', pageW / 2, pageH - 12 * scale);
+                const pagePrefix = (pageInfo && pageInfo.totalPages > 1)
+                    ? `Sayfa ${pageInfo.pageNum}/${pageInfo.totalPages} • `
+                    : '';
+                ctx.fillText(`${pagePrefix}Optik Okuyucu Uyumlu Form • 4 siyah köşe karesi ve QR kod görünecek şekilde fotoğraf çekiniz.`, pageW / 2, pageH - 12 * scale);
                 ctx.restore();
             } catch (e) {
                 console.warn('QR kod oluşturulamadı:', e);
@@ -5466,6 +5488,7 @@
             progBox.classList.remove('hidden');
             let successCount = 0;
             let failCount = 0;
+            let mergedPagesCount = 0;
 
             for (let i = 0; i < files.length; i++) {
                 const isLast = (i === files.length - 1);
@@ -5486,9 +5509,13 @@
                     omrState.corners = det.corners;
 
                     // Perspektif düzeltme + puanlama (ara fotoğraflarda gereksiz DOM çizimini atla)
+                    omrState.lastUpsertMeta = null;
                     runOMRScan({ batchSilent: !isLast });
                     if (omrState.qrData && omrState.qrData.d && omrState.qrData.d.length > 0) {
                         successCount++;
+                        if (omrState.lastUpsertMeta && omrState.lastUpsertMeta.action === 'merged') {
+                            mergedPagesCount++;
+                        }
                     } else {
                         failCount++;
                     }
@@ -5502,14 +5529,20 @@
             renderClassRankingTable();
             if (omrState.currentRecord) {
                 displayStudentRecordInCard(omrState.currentRecord);
+                renderStudentMediaPagesBar(omrState.currentRecord.id);
             }
             renderStudentTabsBar();
 
             progBox.classList.add('hidden');
             if (failCount === 0) {
-                showToast(`${successCount} formun tamamı hızla okundu ve Sınıf Sıralama Listesine eklendi!`, 'success');
+                if (mergedPagesCount > 0) {
+                    showToast(`${successCount} sayfa okundu; ${mergedPagesCount} devam sayfası aynı talebeler altında otomatik birleştirildi (${omrState.classRecords.length} talebe)!`, 'success');
+                } else {
+                    showToast(`${successCount} formun tamamı hızla okundu ve Sınıf Sıralama Listesine eklendi!`, 'success');
+                }
             } else {
-                showToast(`${successCount} form okundu, ${failCount} formda QR/köşe okunamadı (tekil yükleyip hizalayabilirsiniz).`, 'warning');
+                const mergeNote = mergedPagesCount > 0 ? ` (${mergedPagesCount} devam sayfası birleştirildi)` : '';
+                showToast(`${successCount} form okundu${mergeNote}, ${failCount} formda QR/köşe okunamadı (tekil yükleyip hizalayabilirsiniz).`, 'warning');
             }
         }
 
@@ -6481,20 +6514,41 @@
             omrState.lastResults = results;
             renderOMRResults(results, { batchSilent });
 
-            // Taranan talebenin ham fotoğrafı, 4 köşe koordinatı, QR verisi ve sonuç canvas'ını kaydet
-            // (Sekmeden talebe seçildiğinde üstteki optik form + hizalama da anında o talebeye geçsin)
+            // Taranan talebenin ham fotoğrafı, 4 köşe koordinatı, QR verisi ve sonuç canvas'ını sayfa bazlı kaydet
+            // (Çok sayfalı formlarda aynı talebenin 1. ve 2. sayfaları arasında geçiş yapılıp düzeltilebilsin)
             if (omrState.currentRecord && omrState.img) {
                 const snapCnv = document.createElement('canvas');
                 snapCnv.width = warpCnv.width;
                 snapCnv.height = warpCnv.height;
                 snapCnv.getContext('2d').drawImage(warpCnv, 0, 0);
-                omrState.studentMedia[omrState.currentRecord.id] = {
+                const pageSig = getOmrPageSignature(results);
+                const pageEntry = {
+                    sig: pageSig,
+                    courseCount: results.length,
                     img: omrState.img,
                     corners: (omrState.corners || []).map(c => ({ x: c.x, y: c.y })),
                     qrData: omrState.qrData ? JSON.parse(JSON.stringify(omrState.qrData)) : null,
                     threshold: omrState.threshold,
                     warpedCnv: snapCnv
                 };
+                const recId = omrState.currentRecord.id;
+                let mediaBucket = omrState.studentMedia[recId];
+                if (!mediaBucket || !Array.isArray(mediaBucket.pages)) {
+                    mediaBucket = { pages: [pageEntry], activePageIdx: 0 };
+                    omrState.studentMedia[recId] = mediaBucket;
+                } else {
+                    const existingPageIdx = mediaBucket.pages.findIndex(p => p.sig === pageSig);
+                    if (existingPageIdx >= 0) {
+                        mediaBucket.pages[existingPageIdx] = pageEntry;
+                        mediaBucket.activePageIdx = existingPageIdx;
+                    } else {
+                        mediaBucket.pages.push(pageEntry);
+                        mediaBucket.activePageIdx = mediaBucket.pages.length - 1;
+                    }
+                }
+                if (!batchSilent) {
+                    renderStudentMediaPagesBar(recId);
+                }
             }
 
             if (batchSilent) return;
@@ -6571,29 +6625,48 @@
             return { strongText, weakText, habitTip, motivation };
         }
 
+        function normalizeOmrCourseKey(name) {
+            return String(name || '')
+                .toLocaleLowerCase('tr-TR')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function getOmrPageSignature(results) {
+            return (results || [])
+                .map(r => normalizeOmrCourseKey(r.courseName))
+                .sort((a, b) => a.localeCompare(b, 'tr'))
+                .join('|');
+        }
+
+        function recalcStudentRecordStats(rec) {
+            const res = rec.results || [];
+            rec.totalCorrect = res.reduce((s, r) => s + r.correct, 0);
+            rec.totalWrong = res.reduce((s, r) => s + r.wrong, 0);
+            rec.totalEmpty = res.reduce((s, r) => s + r.empty, 0);
+            rec.avgScore = res.length > 0 ? Math.round(res.reduce((s, r) => s + r.score, 0) / res.length) : 0;
+            rec.passedCount = res.filter(r => r.score >= 50).length;
+            rec.totalCourses = res.length;
+            return rec;
+        }
+
         function buildStudentRecord(results) {
-            const studentName = (omrState.qrData?.s || '').trim() || `Talebe #${omrState.classRecords.length + 1}`;
-            const totalCorrect = results.reduce((s, r) => s + r.correct, 0);
-            const totalWrong = results.reduce((s, r) => s + r.wrong, 0);
-            const totalEmpty = results.reduce((s, r) => s + r.empty, 0);
-            const avgScore = results.length > 0 ? Math.round(results.reduce((s, r) => s + r.score, 0) / results.length) : 0;
-            const passedCount = results.filter(r => r.score >= 50).length;
+            const rawName = (omrState.qrData?.s || '').trim();
+            const isNamed = rawName.length > 0;
+            const studentName = rawName || `Talebe #${omrState.classRecords.length + 1}`;
             const now = new Date();
             const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const pageSig = getOmrPageSignature(results);
 
-            return {
+            return recalcStudentRecordStats({
                 id: studentName.toLocaleLowerCase('tr-TR').replace(/\s+/g, '_'),
                 studentName,
+                isNamed,
                 dormitoryName: ((omrState.qrData && omrState.qrData.dorm) ? omrState.qrData.dorm : (state.dormitoryName || '')).trim().toLocaleUpperCase('tr-TR'),
                 dateStr,
-                results,
-                totalCorrect,
-                totalWrong,
-                totalEmpty,
-                avgScore,
-                passedCount,
-                totalCourses: results.length
-            };
+                results: [...(results || [])],
+                pageSignatures: pageSig ? [pageSig] : []
+            });
         }
 
         omrState.activeGroupKey = 'all';
@@ -6655,17 +6728,57 @@
 
         function upsertClassRecord(record, skipRender = false) {
             const idx = omrState.classRecords.findIndex(r => r.id === record.id);
+            let finalRecord = record;
+            let action = 'created';
+            let addedCount = (record.results || []).length;
+
             if (idx >= 0) {
-                omrState.classRecords[idx] = record;
+                const existing = omrState.classRecords[idx];
+                if (record.isNamed && existing.isNamed) {
+                    // Çok sayfalı (13+ ders) otomatik birleştirme:
+                    // Yeni sayfadaki farklı dersleri mevcut kayda ekle; aynı ders tekrar okutulduysa güncelle
+                    const mergedResults = [...(existing.results || [])];
+                    let newlyAdded = 0;
+                    for (const incoming of (record.results || [])) {
+                        const key = normalizeOmrCourseKey(incoming.courseName);
+                        const pos = mergedResults.findIndex(er => normalizeOmrCourseKey(er.courseName) === key);
+                        if (pos >= 0) {
+                            mergedResults[pos] = incoming;
+                        } else {
+                            mergedResults.push(incoming);
+                            newlyAdded++;
+                        }
+                    }
+                    const existingSigs = Array.isArray(existing.pageSignatures) ? [...existing.pageSignatures] : [];
+                    for (const sig of (record.pageSignatures || [])) {
+                        if (sig && !existingSigs.includes(sig)) existingSigs.push(sig);
+                    }
+                    existing.results = mergedResults;
+                    existing.pageSignatures = existingSigs;
+                    existing.dateStr = record.dateStr;
+                    if (record.dormitoryName) existing.dormitoryName = record.dormitoryName;
+                    recalcStudentRecordStats(existing);
+                    finalRecord = existing;
+                    action = newlyAdded > 0 ? 'merged' : 'updated';
+                    addedCount = newlyAdded;
+                } else {
+                    omrState.classRecords[idx] = record;
+                    finalRecord = record;
+                    action = 'updated';
+                    addedCount = 0;
+                }
             } else {
                 omrState.classRecords.push(record);
             }
+
             // Adil Sıralama: Geçme Oranı (%) -> Ortalama Puan -> Toplam Doğru -> İsim
             omrState.classRecords = sortClassRecordsFair(omrState.classRecords);
             saveClassRecordsToStorage();
+            omrState.lastUpsertMeta = { action, addedCount, record: finalRecord };
             if (!skipRender) {
                 renderClassRankingTable();
             }
+            return omrState.lastUpsertMeta;
         }
 
         function getStudentRankInfo(recordId) {
@@ -6697,13 +6810,92 @@
             bar.innerHTML = `<span class="text-[10px] font-bold text-slate-500 shrink-0 mr-1">Talebeler:</span>` +
                 recs.map((rec, idx) => {
                     const isActive = rec.id === activeId;
+                    const pageCount = (rec.pageSignatures && rec.pageSignatures.length > 1) ? rec.pageSignatures.length : 1;
+                    const pageBadge = pageCount > 1
+                        ? `<span class="ml-1 px-1 py-0.2 rounded text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700'}">${pageCount}s</span>`
+                        : '';
                     return `<button type="button" onclick="selectStudentTabById('${rec.id}')" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
                         isActive
                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
                             : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:text-emerald-700'
-                    }">${idx + 1}. ${rec.studentName}</button>`;
+                    }">${idx + 1}. ${rec.studentName}${pageBadge}</button>`;
                 }).join('');
         }
+
+        function renderStudentMediaPagesBar(id) {
+            const bar = document.getElementById('omr-student-pages-bar');
+            if (!bar) return;
+            const bucket = id ? omrState.studentMedia[id] : null;
+            if (!bucket || !Array.isArray(bucket.pages) || bucket.pages.length <= 1) {
+                bar.classList.add('hidden');
+                bar.innerHTML = '';
+                return;
+            }
+            bar.classList.remove('hidden');
+            bar.innerHTML = bucket.pages.map((p, pIdx) => {
+                const active = pIdx === bucket.activePageIdx;
+                return `<button type="button" onclick="selectStudentMediaPage('${id}', ${pIdx})" class="px-2 py-1 rounded-lg text-[11px] font-semibold transition border ${
+                    active
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-400 hover:text-indigo-700'
+                }">Sayfa ${pIdx + 1} (${p.courseCount}d)</button>`;
+            }).join('');
+        }
+
+        window.selectStudentMediaPage = function(id, pageIdx) {
+            const rec = omrState.classRecords.find(r => r.id === id);
+            const bucket = omrState.studentMedia[id];
+            if (!rec || !bucket || !Array.isArray(bucket.pages) || !bucket.pages[pageIdx]) return;
+            bucket.activePageIdx = pageIdx;
+            const media = bucket.pages[pageIdx];
+            renderStudentMediaPagesBar(id);
+
+            omrState.img = media.img;
+            omrState.corners = media.corners.map(c => ({ x: c.x, y: c.y }));
+            omrState.qrData = media.qrData ? JSON.parse(JSON.stringify(media.qrData)) : null;
+            omrState.threshold = media.threshold;
+
+            // Hassasiyet kaydırıcısını güncelle
+            const slider = document.getElementById('omr-thresh-slider');
+            const valEl = document.getElementById('omr-thresh-val');
+            if (slider) slider.value = media.threshold;
+            if (valEl) valEl.textContent = `%${media.threshold}`;
+
+            // Sol paneldeki "2. Tanınan Form Bilgisi" kutusunu güncelle
+            const badge = document.getElementById('omr-qr-badge');
+            const metaBox = document.getElementById('omr-meta-box');
+            if (badge && metaBox) {
+                badge.textContent = 'QR Okundu ✓';
+                badge.className = 'text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full';
+                const pageNote = bucket.pages.length > 1
+                    ? `Sayfa ${pageIdx + 1}/${bucket.pages.length} (${media.courseCount} ders) • Toplam ${rec.totalCourses} Ders birleştirildi.`
+                    : `${rec.totalCourses} Ders • Hizalama veya hassasiyet ayarı yapıp yeniden okutabilirsiniz.`;
+                metaBox.innerHTML = `
+                    <div class="font-bold text-slate-800">${rec.studentName}</div>
+                    <div class="text-slate-600">${pageNote}</div>
+                `;
+            }
+
+            // Hizalama canvas'ını ve sonuç canvas'ını seçili sayfanın verisiyle güncelle
+            drawOMRAlignCanvas();
+            const warpCnv = document.getElementById('omr-warped-canvas');
+            if (media.warpedCnv && warpCnv) {
+                warpCnv.width = media.warpedCnv.width;
+                warpCnv.height = media.warpedCnv.height;
+                warpCnv.getContext('2d').drawImage(media.warpedCnv, 0, 0);
+            }
+
+            document.getElementById('omr-placeholder').classList.add('hidden');
+            document.getElementById('btn-omr-scan').disabled = false;
+            document.getElementById('btn-omr-view-result').classList.remove('hidden');
+
+            document.getElementById('omr-align-canvas').classList.add('hidden');
+            warpCnv.classList.remove('hidden');
+            document.getElementById('btn-omr-view-result').className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold transition';
+            document.getElementById('btn-omr-view-align').className = 'px-2.5 py-1 rounded-lg bg-white text-slate-600 border border-slate-200 font-semibold transition';
+            const pageLabel = bucket.pages.length > 1 ? ` (Sayfa ${pageIdx + 1}/${bucket.pages.length})` : '';
+            document.getElementById('omr-canvas-title').textContent = `${rec.studentName}${pageLabel} — Okuma Sonucu (Düzeltmek için "Hizalama"ya basın)`;
+        };
 
         window.selectStudentTabById = function(id) {
             const rec = omrState.classRecords.find(r => r.id === id);
@@ -6714,50 +6906,14 @@
             renderStudentTabsBar();
 
             // Üstteki Optik Form, 4 Köşe Hizalama, QR Bilgisi ve Hassasiyet ayarını da bu talebeye geçir
-            const media = omrState.studentMedia[id];
-            if (media && media.img) {
-                omrState.img = media.img;
-                omrState.corners = media.corners.map(c => ({ x: c.x, y: c.y }));
-                omrState.qrData = media.qrData ? JSON.parse(JSON.stringify(media.qrData)) : null;
-                omrState.threshold = media.threshold;
-
-                // Hassasiyet kaydırıcısını güncelle
-                const slider = document.getElementById('omr-thresh-slider');
-                const valEl = document.getElementById('omr-thresh-val');
-                if (slider) slider.value = media.threshold;
-                if (valEl) valEl.textContent = `%${media.threshold}`;
-
-                // Sol paneldeki "2. Tanınan Form Bilgisi" kutusunu bu talebeye göre güncelle
-                const badge = document.getElementById('omr-qr-badge');
-                const metaBox = document.getElementById('omr-meta-box');
-                if (badge && metaBox) {
-                    badge.textContent = 'QR Okundu ✓';
-                    badge.className = 'text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full';
-                    metaBox.innerHTML = `
-                        <div class="font-bold text-slate-800">${rec.studentName}</div>
-                        <div class="text-slate-600">${rec.totalCourses} Ders • Hizalama veya hassasiyet ayarı yapıp yeniden okutabilirsiniz.</div>
-                    `;
-                }
-
-                // Hizalama canvas'ını ve sonuç canvas'ını bu talebenin verisiyle güncelle
-                drawOMRAlignCanvas();
-                const warpCnv = document.getElementById('omr-warped-canvas');
-                if (media.warpedCnv && warpCnv) {
-                    warpCnv.width = media.warpedCnv.width;
-                    warpCnv.height = media.warpedCnv.height;
-                    warpCnv.getContext('2d').drawImage(media.warpedCnv, 0, 0);
-                }
-
-                document.getElementById('omr-placeholder').classList.add('hidden');
-                document.getElementById('btn-omr-scan').disabled = false;
-                document.getElementById('btn-omr-view-result').classList.remove('hidden');
-
-                // Okuma Sonucu görünümünü göster (kullanıcı isterse "Hizalama" butonuna basıp 4 köşeyi düzeltebilir)
-                document.getElementById('omr-align-canvas').classList.add('hidden');
-                warpCnv.classList.remove('hidden');
-                document.getElementById('btn-omr-view-result').className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold transition';
-                document.getElementById('btn-omr-view-align').className = 'px-2.5 py-1 rounded-lg bg-white text-slate-600 border border-slate-200 font-semibold transition';
-                document.getElementById('omr-canvas-title').textContent = `${rec.studentName} — Okuma Sonucu (Düzeltmek için "Hizalama"ya basın)`;
+            const bucket = omrState.studentMedia[id];
+            if (bucket && Array.isArray(bucket.pages) && bucket.pages.length > 0) {
+                const idx = (bucket.activePageIdx >= 0 && bucket.activePageIdx < bucket.pages.length)
+                    ? bucket.activePageIdx
+                    : bucket.pages.length - 1;
+                selectStudentMediaPage(id, idx);
+            } else {
+                renderStudentMediaPagesBar(null);
             }
         };
 
@@ -7000,6 +7156,9 @@
         window.removeClassRecordById = function(id) {
             omrState.classRecords = omrState.classRecords.filter(r => r.id !== id);
             delete omrState.studentMedia[id];
+            if (omrState.currentRecord && omrState.currentRecord.id === id) {
+                renderStudentMediaPagesBar(null);
+            }
             saveClassRecordsToStorage();
             renderClassRankingTable();
         };
@@ -7033,7 +7192,7 @@
         }
 
         // Bireysel A4 Sınav Karnesi Çizici (Yüksek Çözünürlük Canvas -> Kayıpsız PNG PDF)
-        function drawStudentKarneCanvas(record, scale = 2.5) {
+        function drawStudentKarnePages(record, scale = 2.5) {
             const W = Math.round(595 * scale);
             const H = Math.round(842 * scale);
             const cnv = document.createElement('canvas');
@@ -7175,10 +7334,20 @@
             ctx.fillText('Durum', m + 492 * scale, curY + thH / 2);
             curY += thH;
 
-            const isManyCourses = record.results.length >= 9;
-            const rowH = isManyCourses
-                ? Math.min(18.5 * scale, Math.max(15.5 * scale, (215 * scale) / Math.max(1, record.results.length)))
-                : Math.min(24 * scale, Math.max(18 * scale, (240 * scale) / Math.max(1, record.results.length)));
+            const courseCount = record.results.length;
+            const isManyCourses = courseCount >= 9;
+            const isExtraManyCourses = courseCount >= 13;
+            const rowH = isExtraManyCourses
+                ? Math.min(15.2 * scale, Math.max(12.2 * scale, (240 * scale) / Math.max(1, courseCount)))
+                : (isManyCourses
+                    ? Math.min(18.5 * scale, Math.max(15.5 * scale, (215 * scale) / Math.max(1, courseCount)))
+                    : Math.min(24 * scale, Math.max(18 * scale, (240 * scale) / Math.max(1, courseCount))));
+            const tblFontPx = Math.round((isExtraManyCourses ? 7.6 : 8.5) * scale);
+            const scoreFontPx = Math.round((isExtraManyCourses ? 8.1 : 9) * scale);
+            const badgeFontPx = Math.round((isExtraManyCourses ? 6.6 : 7.2) * scale);
+            const bH = (isExtraManyCourses ? 11.5 : 14) * scale;
+            const barH = (isExtraManyCourses ? 6.5 : 8) * scale;
+
             record.results.forEach((r, idx) => {
                 const passed = r.score >= 50;
                 ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
@@ -7190,7 +7359,7 @@
                 const midY = curY + rowH / 2;
                 ctx.fillStyle = '#0f172a';
                 ctx.textAlign = 'left';
-                ctx.font = `bold ${Math.round(8.5 * scale)}px Inter, sans-serif`;
+                ctx.font = `bold ${tblFontPx}px Inter, sans-serif`;
                 const dName = r.courseName.length > 26 ? r.courseName.slice(0, 25) + '…' : r.courseName;
                 ctx.fillText(dName, m + 10 * scale, midY);
 
@@ -7205,32 +7374,31 @@
                 // Görsel Puan Çubuğu
                 const barX = m + 305 * scale;
                 const barW = 100 * scale;
-                const barH = 8 * scale;
                 ctx.fillStyle = '#e2e8f0';
                 ctx.fillRect(barX, midY - barH / 2, barW, barH);
                 ctx.fillStyle = passed ? '#10b981' : '#f43f5e';
                 ctx.fillRect(barX, midY - barH / 2, barW * (r.score / 100), barH);
 
                 ctx.fillStyle = '#0f172a';
-                ctx.font = `800 ${Math.round(9 * scale)}px Inter, sans-serif`;
+                ctx.font = `800 ${scoreFontPx}px Inter, sans-serif`;
                 ctx.fillText(String(r.score), m + 440 * scale, midY);
 
                 // Geçti/Kaldı Rozeti
-                const bW = 46 * scale, bH = 14 * scale;
+                const bW = 46 * scale;
                 ctx.fillStyle = passed ? '#dcfce7' : '#ffe4e6';
                 ctx.fillRect(m + 492 * scale - bW / 2, midY - bH / 2, bW, bH);
                 ctx.fillStyle = passed ? '#15803d' : '#be123c';
-                ctx.font = `bold ${Math.round(7.2 * scale)}px Inter, sans-serif`;
+                ctx.font = `bold ${badgeFontPx}px Inter, sans-serif`;
                 ctx.fillText(passed ? 'GEÇTİ' : 'KALDI', m + 492 * scale, midY);
 
                 curY += rowH;
             });
 
             // 5. Güçlü & Geliştirilmesi Gereken Yönler (Yan Yana 2 Kutu)
-            curY += (isManyCourses ? 12 : 18) * scale;
+            curY += (isExtraManyCourses ? 9 : (isManyCourses ? 12 : 18)) * scale;
             const colGap = 12 * scale;
             const halfW = (contentW - colGap) / 2;
-            const boxH = (isManyCourses ? 72 : 86) * scale;
+            const boxH = (isExtraManyCourses ? 62 : (isManyCourses ? 72 : 86)) * scale;
 
             // Sol Kutu: Güçlü Yönler
             ctx.fillStyle = '#ecfdf5';
@@ -7242,11 +7410,11 @@
             ctx.fillStyle = '#065f46';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.font = `bold ${Math.round(9 * scale)}px Inter, sans-serif`;
-            ctx.fillText('GÜÇLÜ YÖNLERİN', m + 10 * scale, curY + 10 * scale);
+            ctx.font = `bold ${Math.round((isExtraManyCourses ? 8.4 : 9) * scale)}px Inter, sans-serif`;
+            ctx.fillText('GÜÇLÜ YÖNLERİN', m + 10 * scale, curY + (isExtraManyCourses ? 8 : 10) * scale);
             ctx.fillStyle = '#064e3b';
-            ctx.font = `500 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
-            drawWrappedCanvasText(ctx, analysis.strongText, m + 10 * scale, curY + 26 * scale, halfW - 20 * scale, 12.5 * scale);
+            ctx.font = `500 ${Math.round((isExtraManyCourses ? 7.6 : 8.2) * scale)}px Inter, sans-serif`;
+            drawWrappedCanvasText(ctx, analysis.strongText, m + 10 * scale, curY + (isExtraManyCourses ? 22 : 26) * scale, halfW - 20 * scale, (isExtraManyCourses ? 10.8 : 12.5) * scale);
 
             // Sağ Kutu: Gelişim Alanları
             const rx = m + halfW + colGap;
@@ -7256,108 +7424,166 @@
             ctx.strokeRect(rx, curY, halfW, boxH);
 
             ctx.fillStyle = '#9a3412';
-            ctx.font = `bold ${Math.round(9 * scale)}px Inter, sans-serif`;
-            ctx.fillText('ÖNCELİKLİ ÇALIŞMA ALANLARIN', rx + 10 * scale, curY + 10 * scale);
+            ctx.font = `bold ${Math.round((isExtraManyCourses ? 8.4 : 9) * scale)}px Inter, sans-serif`;
+            ctx.fillText('ÖNCELİKLİ ÇALIŞMA ALANLARIN', rx + 10 * scale, curY + (isExtraManyCourses ? 8 : 10) * scale);
             ctx.fillStyle = '#7c2d12';
-            ctx.font = `500 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+            ctx.font = `500 ${Math.round((isExtraManyCourses ? 7.6 : 8.2) * scale)}px Inter, sans-serif`;
             const weakCombined = analysis.habitTip ? `${analysis.weakText} ${analysis.habitTip}` : analysis.weakText;
-            drawWrappedCanvasText(ctx, weakCombined, rx + 10 * scale, curY + 26 * scale, halfW - 20 * scale, 12 * scale);
+            drawWrappedCanvasText(ctx, weakCombined, rx + 10 * scale, curY + (isExtraManyCourses ? 22 : 26) * scale, halfW - 20 * scale, (isExtraManyCourses ? 10.5 : 12) * scale);
 
             // 6. Motive Edici Değerlendirme Kutusu
-            curY += boxH + (isManyCourses ? 10 : 14) * scale;
-            const motH = (isManyCourses ? 50 : 62) * scale;
+            curY += boxH + (isExtraManyCourses ? 8 : (isManyCourses ? 10 : 14)) * scale;
+            const motH = (isExtraManyCourses ? 44 : (isManyCourses ? 50 : 62)) * scale;
             ctx.fillStyle = '#eff6ff';
             ctx.fillRect(m, curY, contentW, motH);
             ctx.strokeStyle = '#93c5fd';
             ctx.strokeRect(m, curY, contentW, motH);
 
             ctx.fillStyle = '#1e40af';
-            ctx.font = `bold ${Math.round(9 * scale)}px Inter, sans-serif`;
-            ctx.fillText('DEĞERLENDİRME VE TAVSİYE', m + 12 * scale, curY + 10 * scale);
+            ctx.font = `bold ${Math.round((isExtraManyCourses ? 8.4 : 9) * scale)}px Inter, sans-serif`;
+            ctx.fillText('DEĞERLENDİRME VE TAVSİYE', m + 12 * scale, curY + (isExtraManyCourses ? 8 : 10) * scale);
             ctx.fillStyle = '#1e3a8a';
-            ctx.font = `600 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
-            drawWrappedCanvasText(ctx, analysis.motivation, m + 12 * scale, curY + 26 * scale, contentW - 24 * scale, 13 * scale);
+            ctx.font = `600 ${Math.round((isExtraManyCourses ? 8.0 : 8.6) * scale)}px Inter, sans-serif`;
+            drawWrappedCanvasText(ctx, analysis.motivation, m + 12 * scale, curY + (isExtraManyCourses ? 21 : 26) * scale, contentW - 24 * scale, (isExtraManyCourses ? 11.2 : 13) * scale);
 
-            // 7. Soru Bazlı Cevap Detayı (12 dersin tamamı tek A4'e sığacak şekilde dinamik boyutlu)
-            curY += motH + (isManyCourses ? 12 : 16) * scale;
-            ctx.fillStyle = '#334155';
-            ctx.font = `bold ${Math.round(8.2 * scale)}px Inter, sans-serif`;
-            ctx.fillText('SORU BAZLI CEVAP KONTROLÜ (Parantez içindekiler doğru şıktır)', m, curY);
-            curY += 12 * scale;
+            // 7. Soru Bazlı Cevap Detayı (16 derse kadar tek A4'e sığar; taşan dersler otomatik 2. sayfaya devam eder)
+            const drawKarneFooter = (fCtx) => {
+                fCtx.strokeStyle = '#cbd5e1';
+                fCtx.lineWidth = 0.8 * scale;
+                fCtx.beginPath();
+                fCtx.moveTo(m, H - 32 * scale);
+                fCtx.lineTo(W - m, H - 32 * scale);
+                fCtx.stroke();
 
-            const detFontPx = Math.round((isManyCourses ? 7.1 : 7.8) * scale);
-            const detLineH = (isManyCourses ? 11.5 : 14) * scale;
+                fCtx.fillStyle = '#64748b';
+                fCtx.textBaseline = 'middle';
+                fCtx.font = `600 ${Math.round(8 * scale)}px Inter, sans-serif`;
+                fCtx.textAlign = 'left';
+                fCtx.fillText('Selçuklu Akademi • Hasbî Eğitim Faaliyetleri', m, H - 20 * scale);
+                fCtx.textAlign = 'right';
+                fCtx.fillText('Başarı, düzenli gayretin meyvesidir.', W - m, H - 20 * scale);
+            };
 
-            for (const r of record.results) {
-                if (curY > H - 40 * scale) break;
+            const drawDetailRow = (dCtx, r, yPos, fontPx) => {
                 let cx = m;
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'top';
-                ctx.fillStyle = '#0f172a';
-                ctx.font = `bold ${detFontPx}px Inter, sans-serif`;
+                dCtx.textAlign = 'left';
+                dCtx.textBaseline = 'top';
+                dCtx.fillStyle = '#0f172a';
+                dCtx.font = `bold ${fontPx}px Inter, sans-serif`;
                 const label = `${r.courseName}: `;
-                ctx.fillText(label, cx, curY);
-                cx += ctx.measureText(label).width;
+                dCtx.fillText(label, cx, yPos);
+                cx += dCtx.measureText(label).width;
 
                 r.details.forEach((d, dIdx) => {
                     const token = `${d.q}:${d.marked}${d.status !== 'correct' && d.trueAns !== '-' ? '(' + d.trueAns + ')' : ''}`;
                     if (d.status === 'correct') {
-                        ctx.fillStyle = '#047857';
-                        ctx.font = `bold ${detFontPx}px Inter, sans-serif`;
+                        dCtx.fillStyle = '#047857';
+                        dCtx.font = `bold ${fontPx}px Inter, sans-serif`;
                     } else if (d.status === 'invalid') {
-                        ctx.fillStyle = '#9333ea';
-                        ctx.font = `bold ${detFontPx}px Inter, sans-serif`;
+                        dCtx.fillStyle = '#9333ea';
+                        dCtx.font = `bold ${fontPx}px Inter, sans-serif`;
                     } else if (d.status === 'wrong') {
-                        ctx.fillStyle = '#dc2626';
-                        ctx.font = `bold ${detFontPx}px Inter, sans-serif`;
+                        dCtx.fillStyle = '#dc2626';
+                        dCtx.font = `bold ${fontPx}px Inter, sans-serif`;
                     } else {
-                        ctx.fillStyle = '#64748b';
-                        ctx.font = `500 ${detFontPx}px Inter, sans-serif`;
+                        dCtx.fillStyle = '#64748b';
+                        dCtx.font = `500 ${fontPx}px Inter, sans-serif`;
                     }
-                    ctx.fillText(token, cx, curY);
-                    cx += ctx.measureText(token).width;
+                    dCtx.fillText(token, cx, yPos);
+                    cx += dCtx.measureText(token).width;
 
                     if (dIdx < r.details.length - 1) {
                         const sep = ' • ';
-                        ctx.fillStyle = '#94a3b8';
-                        ctx.font = `500 ${detFontPx}px Inter, sans-serif`;
-                        ctx.fillText(sep, cx, curY);
-                        cx += ctx.measureText(sep).width;
+                        dCtx.fillStyle = '#94a3b8';
+                        dCtx.font = `500 ${fontPx}px Inter, sans-serif`;
+                        dCtx.fillText(sep, cx, yPos);
+                        cx += dCtx.measureText(sep).width;
                     }
                 });
+            };
+
+            curY += motH + (isExtraManyCourses ? 9 : (isManyCourses ? 12 : 16)) * scale;
+            ctx.fillStyle = '#334155';
+            ctx.font = `bold ${Math.round((isExtraManyCourses ? 7.8 : 8.2) * scale)}px Inter, sans-serif`;
+            ctx.fillText('SORU BAZLI CEVAP KONTROLÜ (Parantez içindekiler doğru şıktır)', m, curY);
+            curY += (isExtraManyCourses ? 10 : 12) * scale;
+
+            const detFontPx = Math.round((isExtraManyCourses ? 6.7 : (isManyCourses ? 7.1 : 7.8)) * scale);
+            const detLineH = (isExtraManyCourses ? 10.0 : (isManyCourses ? 11.5 : 14)) * scale;
+            const overflowDetails = [];
+
+            for (const r of record.results) {
+                if (curY + detLineH > H - 38 * scale) {
+                    overflowDetails.push(r);
+                    continue;
+                }
+                drawDetailRow(ctx, r, curY, detFontPx);
                 curY += detLineH;
             }
 
-            // Alt Bilgi
-            ctx.strokeStyle = '#cbd5e1';
-            ctx.lineWidth = 0.8 * scale;
-            ctx.beginPath();
-            ctx.moveTo(m, H - 32 * scale);
-            ctx.lineTo(W - m, H - 32 * scale);
-            ctx.stroke();
+            drawKarneFooter(ctx);
+            const pages = [cnv];
 
-            ctx.fillStyle = '#64748b';
-            ctx.textBaseline = 'middle';
-            ctx.font = `600 ${Math.round(8 * scale)}px Inter, sans-serif`;
-            ctx.textAlign = 'left';
-            ctx.fillText('Selçuklu Akademi • Hasbî Eğitim Faaliyetleri', m, H - 20 * scale);
-            ctx.textAlign = 'right';
-            ctx.fillText('Başarı, düzenli gayretin meyvesidir.', W - m, H - 20 * scale);
+            // 17+ derste taşan soru bazlı cevap detayları varsa temiz 2. karne sayfasına ekle
+            if (overflowDetails.length > 0) {
+                let idxOver = 0;
+                let extraNum = 2;
+                while (idxOver < overflowDetails.length) {
+                    const pCnv = document.createElement('canvas');
+                    pCnv.width = W;
+                    pCnv.height = H;
+                    const pCtx = pCnv.getContext('2d');
+                    pCtx.fillStyle = '#ffffff';
+                    pCtx.fillRect(0, 0, W, H);
 
-            return cnv;
+                    // Üst özet başlık şeridi
+                    pCtx.fillStyle = '#1e3a8a';
+                    pCtx.fillRect(m, 26 * scale, contentW, 38 * scale);
+                    pCtx.fillStyle = '#ffffff';
+                    pCtx.textAlign = 'left';
+                    pCtx.textBaseline = 'middle';
+                    pCtx.font = `bold ${Math.round(11 * scale)}px Inter, sans-serif`;
+                    pCtx.fillText(`${record.studentName} — SORU BAZLI CEVAP KONTROLÜ (DEVAM)`, m + 14 * scale, 45 * scale);
+                    pCtx.fillStyle = '#bfdbfe';
+                    pCtx.textAlign = 'right';
+                    pCtx.font = `600 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
+                    pCtx.fillText(`Sayfa ${extraNum} • ${record.dateStr}`, W - m - 14 * scale, 45 * scale);
+
+                    let py = 82 * scale;
+                    const pFontPx = Math.round(7.8 * scale);
+                    const pLineH = 14.5 * scale;
+                    while (idxOver < overflowDetails.length && py + pLineH <= H - 40 * scale) {
+                        drawDetailRow(pCtx, overflowDetails[idxOver], py, pFontPx);
+                        py += pLineH;
+                        idxOver++;
+                    }
+                    drawKarneFooter(pCtx);
+                    pages.push(pCnv);
+                    extraNum++;
+                }
+            }
+
+            return pages;
+        }
+
+        function drawStudentKarneCanvas(record, scale = 2.5) {
+            return drawStudentKarnePages(record, scale)[0];
         }
 
         function exportSingleStudentKarnePDF(record) {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: [595, 842] });
-            const cnv = drawStudentKarneCanvas(record, 2.5);
-            doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
+            const pages = drawStudentKarnePages(record, 2.5);
+            pages.forEach((cnv, pIdx) => {
+                if (pIdx > 0) doc.addPage([595, 842], 'p');
+                doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
+            });
             const safeName = `${record.studentName} - Sınav Karnesi.pdf`.replace(/[\\/:*?"<>|]/g, '');
             const pdfBlob = doc.output('blob');
             presentExportOutput({
                 title: `${record.studentName} — Sınav Karnesi`,
                 files: [{ name: safeName, blob: pdfBlob, mime: 'application/pdf' }],
-                previewCanvas: cnv,
+                previewCanvas: pages[0],
                 whatsappText: buildStudentWhatsAppSummary(record),
                 toastMessage: `${record.studentName} karnesi PDF olarak indirildi!`
             });
@@ -7367,10 +7593,14 @@
             if (!omrState.classRecords || omrState.classRecords.length === 0) return;
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: [595, 842] });
-            omrState.classRecords.forEach((rec, idx) => {
-                if (idx > 0) doc.addPage([595, 842], 'p');
-                const cnv = drawStudentKarneCanvas(rec, 2.5);
-                doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
+            let isFirstPage = true;
+            omrState.classRecords.forEach((rec) => {
+                const pages = drawStudentKarnePages(rec, 2.5);
+                pages.forEach((cnv) => {
+                    if (!isFirstPage) doc.addPage([595, 842], 'p');
+                    isFirstPage = false;
+                    doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
+                });
             });
             const dormClean = (state.dormitoryName || 'Sinif').trim().replace(/[\\/:*?"<>|]/g, '');
             const outName = `${dormClean} - Tüm Talebe Karneleri (${omrState.classRecords.length} Kişi).pdf`;
@@ -8080,7 +8310,10 @@
 
             const results = record.results || [];
             const analysis = analyzeStudentPerformance(record);
-            title.textContent = `${record.studentName} — Sınav Sonuç Raporu (Ort: ${record.avgScore})`;
+            const pageSuffix = (record.pageSignatures && record.pageSignatures.length > 1)
+                ? ` • ${record.totalCourses} Ders / ${record.pageSignatures.length} Sayfa`
+                : '';
+            title.textContent = `${record.studentName} — Sınav Sonuç Raporu (Ort: ${record.avgScore}${pageSuffix})`;
 
             tbody.innerHTML = results.map(r => {
                 const passed = r.score >= 50;
@@ -8129,21 +8362,30 @@
         }
 
         function renderOMRResults(results, opts = {}) {
-            const record = buildStudentRecord(results);
-            omrState.currentRecord = record;
+            const rawRecord = buildStudentRecord(results);
             const batchSilent = !!opts.batchSilent;
+            let activeRecord = rawRecord;
+            let upsertRes = null;
 
             const autoSave = document.getElementById('omr-auto-save-class')?.checked ?? true;
             if (autoSave) {
-                upsertClassRecord(record, batchSilent);
+                upsertRes = upsertClassRecord(rawRecord, batchSilent);
+                if (upsertRes && upsertRes.record) {
+                    activeRecord = upsertRes.record;
+                }
             }
+            omrState.currentRecord = activeRecord;
 
             if (!batchSilent) {
-                displayStudentRecordInCard(record);
+                displayStudentRecordInCard(activeRecord);
                 renderStudentTabsBar();
+                if (upsertRes && upsertRes.action === 'merged') {
+                    const pCount = (activeRecord.pageSignatures && activeRecord.pageSignatures.length) || 2;
+                    showToast(`${activeRecord.studentName}: +${upsertRes.addedCount} yeni ders birleştirildi → Toplam ${activeRecord.totalCourses} ders (${pCount} sayfa)!`, 'success');
+                }
             }
             trackEvent('optik_okuyucu_okutuldu', {
-                ders_sayisi: record.totalCourses
+                ders_sayisi: activeRecord.totalCourses
             });
         }
 
@@ -8158,6 +8400,7 @@
             if (omrState.classRecords.length === 0) return;
             omrState.classRecords = [];
             omrState.studentMedia = {};
+            renderStudentMediaPagesBar(null);
             saveClassRecordsToStorage();
             renderClassRankingTable();
             showToast('Sınıf sıralama listesi temizlendi.', 'info');
@@ -8190,6 +8433,7 @@
             document.getElementById('omr-align-canvas').classList.add('hidden');
             document.getElementById('omr-warped-canvas').classList.add('hidden');
             document.getElementById('btn-omr-view-result').classList.add('hidden');
+            renderStudentMediaPagesBar(null);
             document.getElementById('btn-omr-scan').disabled = true;
             document.getElementById('omr-qr-badge').textContent = 'Bekleniyor';
             document.getElementById('omr-qr-badge').className = 'text-[10px] font-semibold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full';
