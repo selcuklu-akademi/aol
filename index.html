@@ -1707,7 +1707,7 @@
 
         function buildClassRankingWhatsAppSummary(recs, dormTitle) {
             if (!recs || recs.length === 0) return '';
-            const head = dormTitle ? `*${dormTitle} — AÖL Sınıf Başarı Sıralaması*` : `*Selçuklu Akademi — AÖL Sınıf Başarı Sıralaması*`;
+            const head = dormTitle ? `*${dormTitle} — AÖL Sınıf Başarı Sıralaması*` : `*AÖL Sınıf Başarı Sıralaması*`;
             const lines = [
                 `🏆 ${head}`,
                 ...recs.slice(0, 30).map((r, i) =>
@@ -2980,24 +2980,41 @@
             ctx.textBaseline = 'middle';
 
             // Sol taraf: Sınav dönemi (Kapak sayfasından otomatik alınır)
+            let leftEnd = marginX;
             if (leftTermText) {
                 ctx.fillStyle = '#334155';
-                ctx.font = `600 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
+                ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
                 ctx.textAlign = 'left';
                 ctx.fillText(leftTermText, marginX, footerY);
+                leftEnd = marginX + ctx.measureText(leftTermText).width;
             }
 
-            // Orta: İnce evrensel telif ve bireysel çalışma şerhi
-            ctx.fillStyle = '#64748b';
-            ctx.font = `500 ${Math.round(7 * scale)}px Inter, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText('Bireysel eğitim amaçlıdır • İçeriğin telifi hak sahibine aittir', canvasW / 2, footerY);
-
-            // Sağ taraf: Ders adı ve sayfa numarası
+            // Sağ taraf: Sayfa numarası
             ctx.fillStyle = '#0f172a';
-            ctx.font = `bold ${Math.round(9.2 * scale)}px Inter, sans-serif`;
+            ctx.font = `bold ${Math.round(8.8 * scale)}px Inter, sans-serif`;
             ctx.textAlign = 'right';
+            const rightW = ctx.measureText(footerText).width;
             ctx.fillText(footerText, canvasW - marginX, footerY);
+            const rightStart = canvasW - marginX - rightW;
+
+            // Orta: İnce evrensel telif ve bireysel çalışma şerhi (sol ve sağ metinle çakışmayı sıfırlayan dinamik yerleşim)
+            const centerText = 'Bireysel eğitim amaçlıdır • İçeriğin telifi hak sahibine aittir';
+            const padGap = 12 * scale;
+            const availMidW = (rightStart - padGap) - (leftEnd + padGap);
+            if (availMidW > 80 * scale) {
+                let midFont = 6.8 * scale;
+                ctx.font = `500 ${Math.round(midFont)}px Inter, sans-serif`;
+                while (ctx.measureText(centerText).width > availMidW && midFont > 5.0 * scale) {
+                    midFont -= 0.3 * scale;
+                    ctx.font = `500 ${Math.round(midFont)}px Inter, sans-serif`;
+                }
+                const midCenterX = leftTermText
+                    ? ((leftEnd + padGap) + (rightStart - padGap)) / 2
+                    : canvasW / 2;
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'center';
+                ctx.fillText(centerText, midCenterX, footerY);
+            }
             ctx.restore();
         }
 
@@ -7837,8 +7854,8 @@
             ctx.fillStyle = '#bfdbfe';
             ctx.font = `600 ${Math.round(8.8 * scale)}px Inter, sans-serif`;
             const karneSubTitle = record.dormitoryName
-                ? `${record.dormitoryName}  •  Selçuklu Akademi AÖL Sınav Atölyesi`
-                : 'Selçuklu Akademi AÖL Sınav Atölyesi';
+                ? `${record.dormitoryName}  •  Açık Lise Deneme Sınavı`
+                : 'Açık Lise Deneme Sınavı';
             ctx.fillText(karneSubTitle, m + 62 * scale, 64 * scale);
 
             ctx.fillStyle = '#e0e7ff';
@@ -8057,7 +8074,7 @@
                 fCtx.textBaseline = 'middle';
                 fCtx.font = `600 ${Math.round(8 * scale)}px Inter, sans-serif`;
                 fCtx.textAlign = 'left';
-                fCtx.fillText('Selçuklu Akademi • Hasbî Eğitim Faaliyetleri • Resmî kurum belgesi değildir', m, H - 20 * scale);
+                fCtx.fillText('Hasbî Eğitim Faaliyetleri • Resmî kurum belgesi değildir', m, H - 20 * scale);
                 fCtx.textAlign = 'right';
                 fCtx.fillText('Başarı, düzenli gayretin meyvesidir.', W - m, H - 20 * scale);
             };
@@ -8280,7 +8297,7 @@
                     ctx.textAlign = 'left';
                     ctx.textBaseline = 'top';
                     ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
-                    ctx.fillText(dormTitle ? `${dormTitle} • SELÇUKLU AKADEMİ AÖL SINAV ATÖLYESİ` : 'SELÇUKLU AKADEMİ • AÖL DENEME SINAVI', m, 28 * scale);
+                    ctx.fillText(dormTitle ? `${dormTitle} • AÇIK LİSE DENEME SINAVI` : 'AÇIK LİSE DENEME SINAVI', m, 28 * scale);
 
                     ctx.fillStyle = '#0f2942';
                     ctx.font = `800 ${Math.round(15 * scale)}px Georgia, serif`;
@@ -8470,7 +8487,7 @@
                     ctx.textBaseline = 'middle';
                     ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
                     ctx.textAlign = 'left';
-                    ctx.fillText('Selçuklu Akademi Hasbî Eğitim Faaliyetleri • Resmî belge değildir (Bireysel deneme sıralaması)', m, H - 15 * scale);
+                    ctx.fillText('Hasbî Eğitim Faaliyetleri • Resmî belge değildir (Bireysel deneme sıralaması)', m, H - 15 * scale);
                     ctx.textAlign = 'right';
                     ctx.fillText(totalGrps > 1 ? `Grup ${grpIdx + 1}/${totalGrps}` : `Sayfa ${part}`, W - m, H - 15 * scale);
 
@@ -8485,7 +8502,7 @@
             const fileSuffix = selectedGroups.length === 1 && groups.length > 1
                 ? ` - ${selectedGroups[0].label}`
                 : (selectedGroups.length > 1 ? ` (${selectedGroups.length} Grup)` : '');
-            const filePrefix = dormTitle || 'SELÇUKLU AKADEMİ';
+            const filePrefix = dormTitle || 'AÖL';
             const outName = `${filePrefix} - Sınıf Başarı Sıralaması${fileSuffix}.pdf`.replace(/[\/:*?"<>|]/g, '');
             const pdfBlob = doc.output('blob');
             const flatRecs = selectedGroups.flatMap(g => g.records);
@@ -8591,7 +8608,7 @@
             const totalCols1 = 2 + courseNames.length + 6; // Sıra, Ad + Dersler + D, Y, B, Geçilen, Ort, Tarih
 
             // Satır 0-1: Kurumsal Başlık Bandı
-            setCell(ws1, 0, 0, dormTitle ? `${dormTitle}  •  SELÇUKLU AKADEMİ AÖL SINAV ATÖLYESİ` : 'SELÇUKLU AKADEMİ AÖL SINAV ATÖLYESİ', stBanner);
+            setCell(ws1, 0, 0, dormTitle ? `${dormTitle}  •  AÇIK LİSE DENEME SINAVI` : 'AÇIK LİSE DENEME SINAVI', stBanner);
             for (let c = 1; c < totalCols1; c++) setCell(ws1, 0, c, '', stBanner);
 
             setCell(ws1, 1, 0, `Sınıf Başarı Sıralaması ve Analiz Raporu  |  Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Sıralama: Geçilen Ders → Ortalama`, stSubBanner);
@@ -8755,7 +8772,7 @@
             const headers2 = ['Ders Adı', 'Katılımcı', 'Geçen (≥50)', 'Kalan (<50)', 'Başarı Oranı (%)', 'Sınıf Ortalaması', 'En Yüksek', 'En Düşük', 'En Yüksek Alan Talebe'];
             const totalCols2 = headers2.length;
 
-            setCell(ws2, 0, 0, `${dormTitle || 'SELÇUKLU AKADEMİ'}  •  DERS BAZLI SINIF PERFORMANS ANALİZİ`, stBanner);
+            setCell(ws2, 0, 0, `${dormTitle ? dormTitle + '  •  ' : ''}DERS BAZLI SINIF PERFORMANS ANALİZİ`, stBanner);
             for (let c = 1; c < totalCols2; c++) setCell(ws2, 0, c, '', stBanner);
             setCell(ws2, 1, 0, `Sınav Tarihi: ${dateStr}  |  Toplam ${courseNames.length} Ders  |  Geçer Not Barajı: 50 Puan (10 Soruda 5 Doğru)`, stSubBanner);
             for (let c = 1; c < totalCols2; c++) setCell(ws2, 1, c, '', stSubBanner);
@@ -8828,7 +8845,7 @@
             const headers3 = ['Sıra', 'Talebe Adı Soyadı', 'Ders Adı', 'Doğru', 'Yanlış', 'Boş', 'Puan', 'Durum', 'Soru Bazlı Cevaplar (1-10)'];
             const totalCols3 = headers3.length;
 
-            setCell(ws3, 0, 0, `${dormTitle || 'SELÇUKLU AKADEMİ'}  •  TALEBE VE DERS BAZLI DETAYLI SONUÇ DÖKÜMÜ`, stBanner);
+            setCell(ws3, 0, 0, `${dormTitle ? dormTitle + '  •  ' : ''}TALEBE VE DERS BAZLI DETAYLI SONUÇ DÖKÜMÜ`, stBanner);
             for (let c = 1; c < totalCols3; c++) setCell(ws3, 0, c, '', stBanner);
             setCell(ws3, 1, 0, `Parantez içindeki harfler doğru şıkkı, "ÇİFT" ise birden fazla işaretleme nedeniyle geçersiz soruyu gösterir.`, stSubBanner);
             for (let c = 1; c < totalCols3; c++) setCell(ws3, 1, c, '', stSubBanner);
