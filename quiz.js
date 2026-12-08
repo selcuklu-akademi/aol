@@ -19,8 +19,6 @@
 
     const qState = {
         initialized: false,
-        // Imported portable .aolquiz package courses (canonical folders)
-        packageSubjects: [],
         // Cached cropped questions per live course uniqueId: { questions: [...], croppedAt }
         cropCache: new Map(),
         // Cached smart sets per subjectKey: { termCount, sets: [...] }
@@ -153,7 +151,7 @@
                         code: c.code,
                         name: displayName,
                         rawName: c.name,
-                        fullTitle: `(${c.code}) ${displayName}`,
+                        fullTitle: displayName,
                         terms: []
                     });
                 }
@@ -170,36 +168,6 @@
                         hostCourse: c,
                         questionCount: Math.max(10, (c.answers || []).length || 10),
                         isHostSelected: hostState.selectedCourseCodes.has(c.uniqueId)
-                    });
-                }
-            }
-        }
-
-        // 2. Imported .aolquiz package courses
-        for (const pSubj of qState.packageSubjects) {
-            const key = pSubj.key || getCanonicalSubjectKey({ code: pSubj.code, name: pSubj.rawName || pSubj.name });
-            if (!map.has(key)) {
-                map.set(key, {
-                    key,
-                    code: pSubj.code || '---',
-                    name: pSubj.name,
-                    rawName: pSubj.rawName || pSubj.name,
-                    fullTitle: pSubj.fullTitle || (pSubj.code ? `(${pSubj.code}) ${pSubj.name}` : pSubj.name),
-                    terms: []
-                });
-            }
-            const subj = map.get(key);
-            for (const pt of (pSubj.terms || [])) {
-                if (!subj.terms.some(t => t.id === pt.id)) {
-                    subj.terms.push({
-                        id: pt.id,
-                        sourceType: 'package',
-                        termLabel: pt.termLabel || 'Kayıtlı Dönem',
-                        sessionLabel: pt.sessionLabel || 'Paket',
-                        sortKey: parseTermSortKey(pt.termLabel),
-                        questions: pt.questions || [],
-                        questionCount: (pt.questions || []).length,
-                        isHostSelected: false
                     });
                 }
             }
@@ -1480,12 +1448,12 @@
                     <div class="bg-white rounded-2xl border border-slate-200 hover:border-indigo-300 hover:shadow-md p-4 flex flex-col justify-between gap-3 transition group">
                         <div>
                             <div class="flex items-start justify-between gap-2 mb-1.5">
-                                <span class="text-[10.5px] font-extrabold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">(${escapeHtml(subj.code)})</span>
+                                <span class="text-[10.5px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">${escapeHtml(newest.termLabel)}</span>
                                 ${badgeHtml}
                             </div>
                             <h4 class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(subj.name)}</h4>
                             <p class="text-[11px] text-slate-500 mt-1">
-                                ${subj.terms.length > 1 ? `${subj.terms.length} dönem yüklü • En yeni: ${escapeHtml(newest.termLabel)}` : escapeHtml(newest.termLabel)}
+                                ${subj.terms.length > 1 ? `${subj.terms.length} farklı dönem yüklü` : `${newest?.questionCount || 10} soru hazır`}
                             </p>
                         </div>
                         <div class="flex items-center gap-1.5">
@@ -2234,132 +2202,24 @@
     }
 
     // =========================================================================
-    // 9. TAŞINABİLİR .AOLQUIZ PAKETİ KAYDETME / YÜKLEME & PDF ÇIKTI
+    // 9. CEVAP ANAHTARLI ÇALIŞMA PDF ÇIKTISI & WHATSAPP ÖZET
     // =========================================================================
 
-        let quizExportConsentAccepted = false;
-        function confirmQuizExportConsent() {
-            const hostChk = document.getElementById('chk-export-legal-consent');
-            if (hostChk && hostChk.checked) return true;
-            if (quizExportConsentAccepted) return true;
-            const ok = window.confirm(
-                'Telif ve Bireysel Kullanım Onayı:\n\n' +
-                'Yüklediğiniz dokümanların tüm telif hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir.\n' +
-                'Bu çıktıyı yalnızca bireysel/hasbî eğitim amacıyla kullanacağınızı, ticari amaçla çoğaltıp satmayacağınızı ve tüm yasal sorumluluğun tarafınıza ait olduğunu onaylıyor musunuz?'
-            );
-            if (ok) {
-                quizExportConsentAccepted = true;
-                if (hostChk) hostChk.checked = true;
-            }
-            return ok;
+    let quizExportConsentAccepted = false;
+    function confirmQuizExportConsent() {
+        const hostChk = document.getElementById('chk-export-legal-consent');
+        if (hostChk && hostChk.checked) return true;
+        if (quizExportConsentAccepted) return true;
+        const ok = window.confirm(
+            'Telif ve Bireysel Kullanım Onayı:\n\n' +
+            'Yüklediğiniz dokümanların tüm telif hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir.\n' +
+            'Bu çıktıyı yalnızca bireysel/hasbî eğitim amacıyla kullanacağınızı, ticari amaçla çoğaltıp satmayacağınızı ve tüm yasal sorumluluğun tarafınıza ait olduğunu onaylıyor musunuz?'
+        );
+        if (ok) {
+            quizExportConsentAccepted = true;
+            if (hostChk) hostChk.checked = true;
         }
-
-        async function savePortablePackage() {
-        const catalog = buildUnifiedCatalog();
-        if (catalog.length === 0) {
-            showToast('Kaydedilecek yüklü ders bulunamadı.', 'warning');
-            return;
-        }
-        if (!confirmQuizExportConsent()) return;
-
-        // Export selected courses if any; otherwise export already-cropped courses (or first 12)
-        const selected = catalog.filter(s => s.isSelected);
-        const targets = selected.length > 0
-            ? selected
-            : catalog.filter(s => s.terms.some(t => t.sourceType === 'package' || qState.cropCache.has(t.id)));
-
-        if (targets.length === 0) {
-            showToast('Pakete eklemek için önce en az 1 ders seçin (★) veya bir dersi açın.', 'warning');
-            return;
-        }
-
-        const prevView = qState.activeView;
-        const exportedSubjects = [];
-        let done = 0;
-        const totalTerms = targets.reduce((s, subj) => s + subj.terms.length, 0);
-
-        for (const subj of targets) {
-            const exportedTerms = [];
-            for (const term of subj.terms) {
-                done++;
-                showCroppingLoader('Taşınabilir .aolquiz Paketi Hazırlanıyor...', `${subj.name} • ${term.termLabel} (${done}/${totalTerms})`, Math.round((done / totalTerms) * 100));
-                const qs = await resolveTermQuestions(term);
-                exportedTerms.push({
-                    id: term.id,
-                    termLabel: term.termLabel,
-                    sessionLabel: term.sessionLabel,
-                    questions: qs
-                });
-            }
-            exportedSubjects.push({
-                key: subj.key,
-                code: subj.code,
-                name: subj.name,
-                rawName: subj.rawName,
-                fullTitle: subj.fullTitle,
-                terms: exportedTerms
-            });
-        }
-
-        const payload = {
-            format: 'selcuklu-aolquiz-v1',
-            createdAt: new Date().toISOString(),
-            subjects: exportedSubjects
-        };
-        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-        const fileName = `Selcuklu_AOL_Quiz_Paketi_${exportedSubjects.length}_Ders.aolquiz`;
-
-        const bridge = getBridge();
-        if (bridge && typeof bridge.presentExportOutput === 'function') {
-            bridge.presentExportOutput({
-                title: `AÖL Quiz Paketi (${exportedSubjects.length} Ders)`,
-                files: [{ blob, name: fileName, mime: 'application/json' }],
-                toastMessage: `${exportedSubjects.length} derslik .aolquiz paketi kaydedildi!`
-            });
-        } else {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 4000);
-            showToast(`${exportedSubjects.length} derslik .aolquiz paketi indirildi!`, 'success');
-        }
-
-        setQuizView(prevView === 'loading' ? 'hub' : prevView);
-    }
-
-    async function loadPortablePackage(file) {
-        if (!file) return;
-        try {
-            const text = await file.text();
-            const data = JSON.parse(text);
-            if (!data || !Array.isArray(data.subjects)) {
-                throw new Error('Geçersiz .aolquiz paket dosyası.');
-            }
-            let added = 0;
-            for (const s of data.subjects) {
-                const exists = qState.packageSubjects.find(ps => ps.key === s.key);
-                if (exists) {
-                    for (const t of (s.terms || [])) {
-                        if (!exists.terms.some(et => et.id === t.id)) {
-                            exists.terms.push(t);
-                            added++;
-                        }
-                    }
-                } else {
-                    qState.packageSubjects.push(s);
-                    qState.localSelectedKeys.add(s.key);
-                    added += (s.terms || []).length;
-                }
-            }
-            renderSidebar();
-            renderHubView();
-            showToast(`Paket yüklendi! ${data.subjects.length} ders (${added} sınav dönemi) hazır.`, 'success');
-        } catch (err) {
-            console.error(err);
-            showToast('Paket okunamadı: ' + err.message, 'error');
-        }
+        return ok;
     }
 
     async function exportActiveQuizToPdf() {
@@ -2476,7 +2336,7 @@
         if (aq.isMultiCourse && courseBreakdown.length > 0) {
             const passedCnt = courseBreakdown.filter(c => c.evalRes.passed).length;
             return [
-                `📋 *Selçuklu Akademi — AÖL Online Toplu Deneme*`,
+                `📋 *Açık Lise Online Toplu Deneme*`,
                 ...courseBreakdown.map(c =>
                     `• ${c.name}: ${c.evalRes.correct}D ${c.evalRes.wrong}Y ${c.evalRes.blank}B → *${c.evalRes.score} Puan* (${c.evalRes.passed ? 'GEÇTİ ✅' : 'KALDI ❌'})`
                 ),
@@ -2485,7 +2345,7 @@
             ].join('\n');
         }
         return [
-            `📋 *Selçuklu Akademi — AÖL Online Sınav*`,
+            `📋 *Açık Lise Online Sınav*`,
             `📚 ${aq.title}${aq.subtitle ? ` (${aq.subtitle})` : ''}`,
             `✅ Doğru: *${evalRes.correct}*  ❌ Yanlış: *${evalRes.wrong}*  ⬜ Boş: *${evalRes.blank}*`,
             `📊 Puan: *${evalRes.score} / 100* → *${evalRes.passed ? 'GEÇTİ ✅' : 'KALDI ❌'}*`
@@ -2574,7 +2434,6 @@
         const g = id => document.getElementById(id);
         qEls.section = g('quiz-section');
         qEls.pdfInput = g('quiz-pdf-input');
-        qEls.pkgInput = g('quiz-pkg-input');
         qEls.statsImportInput = g('quiz-stats-import-input');
 
         qEls.viewWelcome = g('quiz-view-welcome');
@@ -2700,24 +2559,10 @@
                 e.preventDefault();
                 qEls.dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
                 const files = Array.from(e.dataTransfer?.files || []);
-                const pkgFile = files.find(f => /\.(aolquiz|json)$/i.test(f.name));
-                if (pkgFile) {
-                    loadPortablePackage(pkgFile);
-                } else {
-                    const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
-                    if (pdfs.length) handleQuizPdfSelect(pdfs);
-                }
+                const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+                if (pdfs.length) handleQuizPdfSelect(pdfs);
             });
         }
-
-        // Package save / load
-        qEls.pkgInput?.addEventListener('change', (e) => {
-            if (e.target.files?.[0]) loadPortablePackage(e.target.files[0]);
-            e.target.value = '';
-        });
-        document.getElementById('quiz-btn-load-pkg-welcome')?.addEventListener('click', () => qEls.pkgInput?.click());
-        document.getElementById('quiz-btn-load-pkg')?.addEventListener('click', () => qEls.pkgInput?.click());
-        document.getElementById('quiz-btn-save-pkg')?.addEventListener('click', savePortablePackage);
 
         // Quick launch from Sınav Hazırla selected summary
         document.getElementById('btn-quick-online-quiz')?.addEventListener('click', () => {

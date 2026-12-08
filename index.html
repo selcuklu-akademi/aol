@@ -936,17 +936,16 @@
             </div>
         </div>
 
-        <!-- BÖLÜM 4: AÖL ONLİNE SINAV & QUİZ ATÖLYESİ -->
+        <!-- BÖLÜM 4: AÇIK LİSE ONLİNE SINAV & QUİZ ATÖLYESİ -->
         <div id="quiz-section" class="hidden">
             <input type="file" id="quiz-pdf-input" accept=".pdf,application/pdf" multiple class="hidden">
-            <input type="file" id="quiz-pkg-input" accept=".aolquiz,.json,application/json" class="hidden">
             <input type="file" id="quiz-stats-import-input" accept=".json,application/json" class="hidden">
 
-            <!-- 4A. KARŞILAMA / YÜKLEME EKRANI (Hiç PDF veya Paket Yokken) -->
+            <!-- 4A. KARŞILAMA / YÜKLEME EKRANI (Hiç PDF Yokken) -->
             <div id="quiz-view-welcome" class="max-w-2xl mx-auto my-8 space-y-4">
                 <div id="quiz-dropzone" class="bg-white border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-2xl p-8 sm:p-10 text-center transition-all shadow-sm">
                     <div class="inline-flex items-center gap-1.5 mb-4">
-                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">AÖL Online Sınav</span>
+                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Açık Lise Online Deneme</span>
                         <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">%100 Tarayıcı İçi</span>
                     </div>
 
@@ -956,17 +955,13 @@
 
                     <h2 class="text-xl font-extrabold text-slate-900 mb-2">Açık Lise (AÖL) Uyumlu Online Deneme Atölyesi</h2>
                     <p class="text-sm text-slate-500 mb-6 max-w-lg mx-auto">
-                        1 veya 15 farklı dönem AÖL oturum PDF'ini sürükleyip bırakın; dersleriniz otomatik gruplanır, sayfalar netleştirilir ve <strong>10 soruda 5 doğru (50 puan)</strong> AÖL kuralıyla anında sınava girersiniz.
+                        1 veya 15 farklı dönem sınav PDF'ini sürükleyip bırakın; dersleriniz otomatik gruplanır, sayfalar netleştirilir ve <strong>10 soruda 5 doğru (50 puan)</strong> kuralıyla anında sınava girersiniz.
                     </p>
 
                     <div class="flex flex-wrap items-center justify-center gap-2.5">
                         <button type="button" id="quiz-btn-select-pdf" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition inline-flex items-center gap-2 text-xs sm:text-sm">
                             <i data-lucide="folder-open" class="w-4 h-4"></i>
-                            <span>+ AÖL PDF Kitapçığı Seç</span>
-                        </button>
-                        <button type="button" id="quiz-btn-load-pkg-welcome" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 text-xs sm:text-sm">
-                            <i data-lucide="package-open" class="w-4 h-4 text-indigo-600"></i>
-                            <span>Kayıtlı Paket (.aolquiz)</span>
+                            <span>+ Sınav PDF Kitapçığı Seç</span>
                         </button>
                     </div>
 
@@ -1059,19 +1054,9 @@
                     <!-- Ders Klasör Listesi -->
                     <div id="quiz-sidebar-list" class="flex-1 overflow-y-auto p-2.5 space-y-2 overscroll-contain max-h-[55vh] md:max-h-none"></div>
 
-                    <!-- Alt Araçlar: Paket Kaydet/Yükle & Başarılarım -->
-                    <div class="p-2.5 bg-slate-50 border-t border-slate-200 space-y-1.5 shrink-0">
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <button type="button" id="quiz-btn-save-pkg" title="Seçili dersleri .aolquiz paketi olarak kaydet" class="py-1.5 px-2 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-bold text-[11px] flex items-center justify-center gap-1 transition">
-                                <i data-lucide="save" class="w-3.5 h-3.5"></i>
-                                <span>Paket Kaydet</span>
-                            </button>
-                            <button type="button" id="quiz-btn-load-pkg" title="Kayıtlı .aolquiz paketini yükle" class="py-1.5 px-2 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-bold text-[11px] flex items-center justify-center gap-1 transition">
-                                <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
-                                <span>Paket Yükle</span>
-                            </button>
-                        </div>
-                        <button type="button" id="quiz-btn-open-stats" class="w-full py-1.5 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[11px] flex items-center justify-between gap-2 transition">
+                    <!-- Alt Araçlar: Başarı İstatistiklerim -->
+                    <div class="p-2.5 bg-slate-50 border-t border-slate-200 shrink-0">
+                        <button type="button" id="quiz-btn-open-stats" class="w-full py-2 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[11px] flex items-center justify-between gap-2 transition">
                             <span class="flex items-center gap-1.5">
                                 <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
                                 <span>Başarı İstatistiklerim</span>
@@ -2764,7 +2749,7 @@
                 const cy = startListY + row * rowStep;
                 if (cy < maxListY) {
                     if (cy > lastRenderedY) lastRenderedY = cy;
-                    const label = `${idx + 1}. ${c.fullTitle}`;
+                    const label = `${idx + 1}. ${c.name}`;
                     const maxW = colW - colGapHalf - 8 * scale;
                     let disp = label;
                     while (disp.length > 8 && ctx.measureText(disp).width > maxW) disp = disp.slice(0, -1);
@@ -2809,14 +2794,14 @@
                 ctx.fillText(r, m + 36 * scale, noteY + 35 * scale + idx * 13.5 * scale);
             });
 
-            // En alt evrensel telif, kaynak ve hasbî kullanım şerhi
+            // En alt evrensel telif, kaynak ve hasbî kullanım şerhi (marka reklamı olmadan, doğrudan kullanıcı sorumluluğu)
             ctx.fillStyle = '#475569';
             ctx.textAlign = 'center';
             ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
             ctx.fillText('İçeriğin tüm telif hakları ilgili hak sahibine (resmî kurum / yayıncı) aittir.', pageW / 2, pageH - m - 23 * scale);
             ctx.fillStyle = '#64748b';
             ctx.font = `500 ${Math.round(7.1 * scale)}px Inter, sans-serif`;
-            ctx.fillText('Yalnızca bireysel/hasbî eğitim amaçlıdır; ticari amaçla çoğaltılamaz ve satılamaz. • Düzenleme Aracı: Selçuklu Akademi', pageW / 2, pageH - m - 12 * scale);
+            ctx.fillText('Yalnızca bireysel/hasbî eğitim amaçlıdır; ticari amaçla çoğaltılamaz, dağıtılamaz ve satılamaz.', pageW / 2, pageH - m - 12 * scale);
 
             return cnv;
         }
@@ -2860,8 +2845,8 @@
 
                 ctx.fillStyle = '#64748b';
                 ctx.textAlign = 'center';
-                ctx.font = `600 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
-                ctx.fillText('Sınav bitiminde cevaplarınızı kontrol etmek için hazırlanmıştır • Selçuklu Akademi', pageW / 2, pageH - 22 * scale);
+                ctx.font = `600 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+                ctx.fillText('Sınav bitiminde cevaplarınızı kontrol etmek için bireysel eğitim amaçlı hazırlanmıştır.', pageW / 2, pageH - 22 * scale);
 
                 return { cnv, ctx, curY: headY + headH + 18 * scale };
             };
@@ -2887,7 +2872,7 @@
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'top';
                 ctx.font = `800 ${Math.round(11 * scale)}px Inter, sans-serif`;
-                ctx.fillText(`${idx + 1}. ${c.fullTitle}`, marginX + 10 * scale, y + 6 * scale);
+                ctx.fillText(`${idx + 1}. ${c.name}`, marginX + 10 * scale, y + 6 * scale);
 
                 ctx.font = `700 ${Math.round(11.5 * scale)}px Inter, sans-serif`;
                 if (c.answers && c.answers.length > 0) {
@@ -2944,9 +2929,7 @@
             // Yıldızın içi boş, tek kalın çizgili geometrisi (kilit yayının içine tam oturur)
             drawOttomanMosqueEmblem(ctx, sealCx - iconSize / 2, sealCy - iconSize / 2, iconSize, { crisp: true });
 
-            const rightText = showBrand
-                ? `${getFormattedExamDate()} • Selçuklu Akademi`
-                : `${getFormattedExamDate()} • Bireysel Çalışma`;
+            const rightText = `${getFormattedExamDate()} • Bireysel Çalışma`;
             ctx.fillStyle = '#1e293b';
             ctx.font = `600 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
             ctx.textBaseline = 'middle';
@@ -3751,7 +3734,7 @@
                     row.innerHTML = `
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
-                            <span class="truncate" title="${c.fullTitle}">${c.fullTitle}</span>
+                            <span class="truncate" title="${c.name}">${c.name}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                             ${sourceTag}
@@ -3768,7 +3751,7 @@
                     row.innerHTML = `
                         <div class="flex items-center gap-2 min-w-0">
                             <input type="checkbox" ${isSelected ? 'checked' : ''} class="w-4 h-4 accent-blue-600 rounded border-slate-300 shrink-0 cursor-pointer">
-                            <span class="truncate" title="${c.fullTitle}">${c.fullTitle}</span>
+                            <span class="truncate" title="${c.name}">${c.name}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                             ${sourceTag}
@@ -3851,7 +3834,7 @@
             state.selectedPages.forEach((pNum, idx) => {
                 const matchingCourses = selectedCourses.filter(c => c.pages.includes(pNum));
                 const courseHint = matchingCourses.length > 0
-                    ? ' • ' + matchingCourses.map(c => c.fullTitle).join(', ')
+                    ? ' • ' + matchingCourses.map(c => c.name).join(', ')
                     : '';
                 slides.push({
                     id: `page:${pNum}`,
@@ -4373,8 +4356,8 @@
 
                 const titleEl = document.createElement('div');
                 titleEl.className = 'text-xs font-bold text-slate-800 mb-2 truncate';
-                titleEl.title = c.fullTitle;
-                titleEl.textContent = c.fullTitle;
+                titleEl.title = c.name;
+                titleEl.textContent = c.name;
                 card.appendChild(titleEl);
 
                 const grid = document.createElement('div');
@@ -4697,7 +4680,7 @@
                         activeCtx.textAlign = 'left';
                         activeCtx.textBaseline = 'alphabetic';
                         activeCtx.font = `bold ${Math.round(10.5 * scale)}px Inter, sans-serif`;
-                        activeCtx.fillText(c.fullTitle, marginX, curY);
+                        activeCtx.fillText(c.name, marginX, curY);
                         curY += 16 * scale;
 
                         if (c.answers && c.answers.length > 0) {
@@ -4884,7 +4867,7 @@
             const lines = [`${getFormattedExamDate()} TARİHLİ AÖL DENEME — CEVAP ANAHTARI`, ''];
             selected.forEach((c, idx) => {
                 const ansStr = (c.answers || []).map(a => `${a.q}-${a.ans}`).join('  ');
-                lines.push(`${idx + 1}. ${c.fullTitle}: ${ansStr}`);
+                lines.push(`${idx + 1}. ${c.name}: ${ansStr}`);
             });
             try {
                 await navigator.clipboard.writeText(lines.join('\n'));
@@ -4973,7 +4956,7 @@
             const header = studentFormatted
                 ? `${studentFormatted} - Seçili Dersler (${selected.length} Ders):`
                 : `Seçili Dersler (${selected.length} Ders):`;
-            const lines = selected.map((c, i) => `${i + 1}. ${c.fullTitle}${state.pdfDocs.length > 1 ? ' [' + c.sourceLabel + ']' : ''}`);
+            const lines = selected.map((c, i) => `${i + 1}. ${c.name}${state.pdfDocs.length > 1 ? ' [' + c.sourceLabel + ']' : ''}`);
             const text = [header, ...lines].join('\n');
             try {
                 await navigator.clipboard.writeText(text);
@@ -9296,6 +9279,6 @@
         }
 
     </script>
-    <script src="./quiz.js?v=2"></script>
+    <script src="./quiz.js?v=3"></script>
 </body>
 </html>
