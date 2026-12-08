@@ -3,19 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Selçuklu Akademi | AÖL Sınav Atölyesi</title>
+    <title>Selçuklu Akademi | Açık Lise (AÖL) Uyumlu Sınav Atölyesi</title>
+    <meta name="description" content="Selçuklu Akademi — Hasbî Eğitim Faaliyetleri. Açık Lise (AÖL) formatına uyumlu %100 tarayıcı içi çalışma kitapçığı, optik form, optik okuyucu ve online deneme aracı. Resmî kurumlarla bağlantısı bulunmayan bağımsız araçtır.">
     <meta name="theme-color" content="#2563eb">
     <link rel="icon" type="image/png" href="./logo.png">
     <link rel="apple-touch-icon" href="./logo.png">
     <link rel="manifest" href="./manifest.json">
 
-    <!-- Google Analytics 4 (Anonim Trafik & Kullanım İstatistikleri) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QJLX2L0D28"></script>
+    <!-- Google Analytics 4 (Çerezsiz / Consent Mode v2 — GDPR & KVKK Uyumlu Anonim Ziyaret Ölçümü) -->
     <script>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
+        gtag('consent', 'default', {
+            ad_storage: 'denied',
+            ad_user_data: 'denied',
+            ad_personalization: 'denied',
+            analytics_storage: 'denied'
+        });
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QJLX2L0D28"></script>
+    <script>
         gtag('js', new Date());
-        gtag('config', 'G-QJLX2L0D28', { anonymize_ip: true });
+        gtag('config', 'G-QJLX2L0D28', { anonymize_ip: true, client_storage: 'none' });
         function trackEvent(eventName, params = {}) {
             try {
                 if (typeof window.gtag === 'function') {
@@ -37,7 +46,7 @@
     <!-- jsPDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-    <!-- pdf-lib (PDF Katmanından Doğrudan Filigran Silme İçin) -->
+    <!-- pdf-lib (Siyah-Beyaz Baskı Kontrast Optimizasyonu İçin) -->
     <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 
     <!-- Lucide Icons -->
@@ -164,9 +173,9 @@
                 <img src="./logo.png" alt="Selçuklu Akademi" class="w-10 h-10 object-contain shrink-0 transition-transform duration-300 group-hover:rotate-[36deg]">
                 <div class="min-w-0">
                     <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight whitespace-nowrap group-hover:text-blue-700 transition-colors">
-                        Selçuklu Akademi <span class="text-blue-600 font-semibold">| AÖL Sınav Atölyesi</span>
+                        Selçuklu Akademi <span class="text-blue-600 font-semibold">| Açık Lise Sınav Atölyesi</span>
                     </h1>
-                    <p class="text-[11px] text-slate-500 truncate">Hasbî Eğitim Faaliyetleri • Ana Portal ↗</p>
+                    <p class="text-[11px] text-slate-500 truncate">Hasbî Eğitim Faaliyetleri • AÖL Uyumlu Bağımsız Araç ↗</p>
                 </div>
             </a>
 
@@ -213,7 +222,7 @@
                     <i data-lucide="upload-cloud" class="w-8 h-8"></i>
                 </div>
                 
-                <h2 class="text-xl font-bold text-slate-900 mb-2">AÖL Sınav Kitapçığı PDF'lerini Yükleyin</h2>
+                <h2 class="text-xl font-bold text-slate-900 mb-2">Açık Lise (AÖL) Uyumlu Sınav PDF'lerini Yükleyin</h2>
                 <p class="text-sm text-slate-500 mb-6 max-w-md mx-auto">
                     Tek bir kitapçık veya birden fazla oturum PDF'ini (1., 2., 3. Oturum vb.) aynı anda sürükleyip bırakın ya da seçin. Tüm işlemler bilgisayarınızda gerçekleşir.
                 </p>
@@ -266,7 +275,7 @@
 
             <!-- Yerel İşlem & Telif Bilgilendirmesi -->
             <div class="mt-3 px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed text-center">
-                <strong class="text-slate-700">Yasal Bilgilendirme:</strong> Bu araç hiçbir sınav sorusu veya PDF dosyası barındırmaz; tüm işlemler yalnızca kendi cihazınızda yerel olarak gerçekleşir. Yüklenen dokümanların telif ve kullanım hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir; yasal kullanım sorumluluğu kullanıcıya aittir ve ticari amaçla çoğaltılamaz.
+                <strong class="text-slate-700">Bağımsız Araç &amp; Yasal Bilgilendirme:</strong> T.C. MEB veya herhangi bir resmî kurumla bağlantısı bulunmayan bağımsız ve hasbî bir araçtır. Hiçbir sınav sorusu veya PDF barındırmaz; tüm işlemler yalnızca kendi cihazınızda gerçekleşir. Yüklenen dokümanların telif hakları ilgili hak sahiplerine aittir; ticari amaçla çoğaltılamaz.
             </div>
 
             <!-- Analiz Yükleniyor Durumu -->
@@ -483,14 +492,14 @@
 
                         <div id="red-threshold-control-wrap" class="transition-opacity">
                             <div class="flex items-center justify-between text-xs mb-1 gap-1.5">
-                                <span class="font-medium text-slate-700">Kırmızı/Pembe Silme Gücü</span>
+                                <span class="font-medium text-slate-700">Arka Plan Ton Filtresi</span>
                                 <div class="flex items-center gap-1.5">
-                                    <span id="badge-layer-stripped" class="hidden text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-full">Katmandan Otomatik Silindi ✓</span>
+                                    <span id="badge-layer-stripped" class="hidden text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-full">Baskı Kontrastı Optimize ✓</span>
                                     <span id="val-red-threshold" class="font-bold text-blue-600">22</span>
                                 </div>
                             </div>
                             <input type="range" id="slider-red-threshold" min="5" max="50" value="22" class="w-full accent-blue-600 cursor-pointer">
-                            <p id="red-threshold-hint" class="text-[10.5px] text-slate-500 mt-0.5">Katmansız/taranmış PDF'lerde yedek olarak çalışır (varsayılan: 22).</p>
+                            <p id="red-threshold-hint" class="text-[10.5px] text-slate-500 mt-0.5">Taranmış veya renkli zeminli PDF'lerde siyah-beyaz baskı okunaklılığını artırır (varsayılan: 22).</p>
                         </div>
 
                         <div>
@@ -604,7 +613,7 @@
                             </button>
                         </div>
 
-                        <!-- Orta: Gerçek Kitapçık / Optik Sayacı + Filigran Karşılaştırma -->
+                        <!-- Orta: Gerçek Kitapçık / Optik Sayacı + Baskı Kontrast Karşılaştırma -->
                         <div id="booklet-toolbar-controls" class="flex flex-wrap items-center gap-2">
                             <div class="flex items-center gap-1">
                                 <button type="button" id="btn-prev-preview" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 disabled:opacity-35 transition" title="Önceki Sayfa (←)">
@@ -945,7 +954,7 @@
                         <i data-lucide="monitor-play" class="w-8 h-8"></i>
                     </div>
 
-                    <h2 class="text-xl font-extrabold text-slate-900 mb-2">AÖL Online Deneme &amp; Çıkmış Soru Atölyesi</h2>
+                    <h2 class="text-xl font-extrabold text-slate-900 mb-2">Açık Lise (AÖL) Uyumlu Online Deneme Atölyesi</h2>
                     <p class="text-sm text-slate-500 mb-6 max-w-lg mx-auto">
                         1 veya 15 farklı dönem AÖL oturum PDF'ini sürükleyip bırakın; dersleriniz otomatik gruplanır, sayfalar netleştirilir ve <strong>10 soruda 5 doğru (50 puan)</strong> AÖL kuralıyla anında sınava girersiniz.
                     </p>
@@ -1290,15 +1299,58 @@
 
     <!-- Site Geneli Yasal Bilgilendirme Altbilgisi -->
     <footer class="border-t border-slate-200/90 bg-white/80 mt-6">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 text-center space-y-1">
-            <div class="text-[11.5px] font-semibold text-slate-700">
-                Selçuklu Akademi <span class="text-slate-300 mx-1">•</span> Hasbî Eğitim Faaliyetleri <span class="text-slate-300 mx-1">•</span> %100 Tarayıcı İçi Yerel Araç
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 text-center space-y-1.5">
+            <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11.5px] font-semibold text-slate-700">
+                <span>Selçuklu Akademi</span>
+                <span class="text-slate-300">•</span>
+                <span>Hasbî Eğitim Faaliyetleri</span>
+                <span class="text-slate-300">•</span>
+                <span>Çerezsiz &amp; %100 Yerel Araç</span>
+                <span class="text-slate-300">•</span>
+                <button type="button" id="btn-open-legal-modal" class="text-blue-700 hover:text-blue-900 underline underline-offset-2 font-bold transition">Yasal Uyarı, Gizlilik (KVKK) &amp; Telif</button>
             </div>
             <p class="text-[10.5px] text-slate-500 max-w-4xl mx-auto leading-relaxed">
-                Bu platform herhangi bir sınav sorusu, kitapçık veya PDF dosyası barındırmaz; tüm işlemler yalnızca kullanıcının kendi cihazında gerçekleşir. Yüklenen dokümanların tüm telif ve kullanım hakları ilgili hak sahiplerine (resmî kurum / yayıncı) aittir. Yasal kullanım sorumluluğu tamamen kullanıcıya aittir; ticari amaçla çoğaltılamaz, dağıtılamaz ve satılamaz.
+                T.C. Millî Eğitim Bakanlığı (MEB), Anadolu Üniversitesi veya herhangi bir resmî kurumla bağlantısı bulunmayan bağımsız ve hasbî bir çalışma aracıdır. Hiçbir sınav sorusu veya PDF dosyası barındırmaz; tüm işlemler yalnızca kullanıcının kendi cihazında yerel olarak gerçekleşir. Yüklenen dokümanların telif ve kullanım hakları ilgili hak sahiplerine aittir; ticari amaçla çoğaltılamaz ve satılamaz.
             </p>
         </div>
     </footer>
+
+    <!-- Yasal Uyarı, Gizlilik (KVKK / GDPR), Marka & Uyar-Kaldır Modalı -->
+    <div id="legal-info-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i>
+                    <h3 class="font-extrabold text-sm text-slate-900">Yasal Uyarı, Gizlilik (KVKK / GDPR) &amp; Telif Bilgilendirmesi</h3>
+                </div>
+                <button type="button" id="btn-close-legal-modal" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200">✕</button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-xs text-slate-600 leading-relaxed">
+                <section class="space-y-1">
+                    <h4 class="font-extrabold text-slate-900">1. Bağımsızlık ve Marka Beyanı (6769 sayılı SMK)</h4>
+                    <p>Selçuklu Akademi, kâr amacı gütmeyen (hasbî), reklamsız ve ücretsiz bir dijital eğitim destek girişimidir. <strong>T.C. Millî Eğitim Bakanlığı (MEB), Anadolu Üniversitesi veya herhangi bir resmî/özel kurumla kurumsal bağlantısı, ortaklığı ya da temsil ilişkisi bulunmamaktadır.</strong> Sayfada yer alan “AÖL / AÖF” kısaltmaları yalnızca uyumlu sınav formatını tanımlamak amacıyla bilgilendirme niteliğinde kullanılmaktadır.</p>
+                </section>
+                <section class="space-y-1">
+                    <h4 class="font-extrabold text-slate-900">2. Telif Hakları ve Kullanıcı Sorumluluğu (5846 sayılı FSEK &amp; DMCA)</h4>
+                    <p>Bu platform sunucularında <strong>hiçbir sınav sorusu, soru bankası veya PDF dokümanı barındırmaz ve dağıtmaz.</strong> Uygulama yalnızca kullanıcının kendi cihazından seçtiği dosyaları kendi tarayıcısı içinde düzenlemesine yarayan yerel bir araçtır. Yüklenen her türlü dokümanın mali ve manevi telif hakları ilgili hak sahiplerine (resmî kurum / yayıncı / yazar) aittir. Yalnızca yasal erişim hakkınız bulunan belgeleri bireysel ve hasbî eğitim amacıyla kullanabilirsiniz; <strong>ticari amaçlı çoğaltma, satış ve umuma açık paylaşım kesinlikle yasaktır</strong> ve tüm yasal sorumluluk kullanıcıya aittir.</p>
+                </section>
+                <section class="space-y-1">
+                    <h4 class="font-extrabold text-slate-900">3. Gizlilik, Kişisel Veriler (6698 sayılı KVKK &amp; GDPR)</h4>
+                    <p>Yüklenen PDF’ler, kamera/optik form fotoğrafları, talebe adları, Excel sınıf listeleri ve sınav karneleri <strong>hiçbir sunucuya gönderilmez</strong>; tamamen kullanıcının kendi cihaz belleğinde işlenir. İsteğe bağlı hatırlama/başarı kayıtları yalnızca kullanıcının kendi tarayıcısında (<code>localStorage</code>) tutulur ve tek tıkla silinebilir. Sitemiz <strong>çerezsiz (cookieless / Consent Mode v2)</strong> olarak yapılandırılmıştır; reklam, profil oluşturma veya kişisel takip çerezi kullanmaz.</p>
+                </section>
+                <section class="space-y-1">
+                    <h4 class="font-extrabold text-slate-900">4. Hak İhlali Bildirimi (Uyar-Kaldır / Notice &amp; Takedown)</h4>
+                    <p>Herhangi bir kurum veya hak sahibi tarafından telif, marka veya içerik yönünden bildirimde bulunulması hâlinde, <a href="https://github.com/selcuklu-akademi" target="_blank" rel="noopener" class="text-blue-700 font-semibold underline">github.com/selcuklu-akademi</a> üzerinden iletilen talepler en geç 72 saat içinde incelenerek gerekli düzenleme veya kaldırma işlemi derhâl yerine getirilir.</p>
+                </section>
+                <section class="space-y-1 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                    <p>Açık kaynak altyapı bileşenleri: PDF.js (Apache-2.0), jsPDF (MIT), pdf-lib (MIT), jsQR (Apache-2.0), Lucide Icons (ISC).</p>
+                </section>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button type="button" id="btn-ok-legal-modal" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">Anladım, Kapat</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Online Sınav: Soru Büyütme (Lightbox) Modalı -->
     <div id="quiz-lightbox-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-xs z-50 flex flex-col">
@@ -9204,6 +9256,23 @@
         }
 
         lucide.createIcons();
+
+        // Yasal Uyarı & KVKK Modalı
+        (function bindLegalModal() {
+            const modal = document.getElementById('legal-info-modal');
+            const openBtn = document.getElementById('btn-open-legal-modal');
+            const closeBtn = document.getElementById('btn-close-legal-modal');
+            const okBtn = document.getElementById('btn-ok-legal-modal');
+            const close = () => modal?.classList.add('hidden');
+            openBtn?.addEventListener('click', () => {
+                modal?.classList.remove('hidden');
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            });
+            closeBtn?.addEventListener('click', close);
+            okBtn?.addEventListener('click', close);
+            modal?.addEventListener('click', (e) => { if (e.target === modal) close(); });
+            window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+        })();
 
         // Online Sınav Modülü Köprüsü (quiz.js ile güvenli veri paylaşımı)
         window.aolAppBridge = {

@@ -1,7 +1,7 @@
 {
-  "name": "Selçuklu Akademi | AÖL Sınav Atölyesi",
-  "short_name": "AÖL Atölyesi",
-  "description": "Hasbî Eğitim Faaliyetleri — AÖL Sınav Kitapçığı, Optik Form ve Optik Okuyucu Atölyesi",
+  "name": "Selçuklu Akademi | Açık Lise Sınav Atölyesi",
+  "short_name": "Açık Lise Atölyesi",
+  "description": "Hasbî Eğitim Faaliyetleri — Açık Lise (AÖL) Uyumlu Bağımsız Çalışma Kitapçığı, Optik Form, Optik Okuyucu ve Online Deneme Aracı",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
