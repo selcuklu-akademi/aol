@@ -37,9 +37,6 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
     <!-- PDF.js (Mozilla) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     
@@ -60,7 +57,7 @@
 
     <style>
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
             background-color: #f8fafc;
             color: #1e293b;
         }
@@ -1311,11 +1308,11 @@
                     <p>Yüklenen PDF’ler, kamera/optik form fotoğrafları, talebe adları, Excel sınıf listeleri ve sınav karneleri <strong>hiçbir sunucuya gönderilmez</strong>; tamamen kullanıcının kendi cihaz belleğinde işlenir. İsteğe bağlı hatırlama/başarı kayıtları yalnızca kullanıcının kendi tarayıcısında (<code>localStorage</code>) tutulur ve tek tıkla silinebilir. Sitemiz <strong>çerezsiz (cookieless / Consent Mode v2)</strong> olarak yapılandırılmıştır; reklam, profil oluşturma veya kişisel takip çerezi kullanmaz.</p>
                 </section>
                 <section class="space-y-1">
-                    <h4 class="font-extrabold text-slate-900">4. Hak İhlali Bildirimi (Uyar-Kaldır / Notice &amp; Takedown)</h4>
-                    <p>Herhangi bir kurum veya hak sahibi tarafından telif, marka veya içerik yönünden bildirimde bulunulması hâlinde, <a href="https://github.com/selcuklu-akademi" target="_blank" rel="noopener" class="text-blue-700 font-semibold underline">github.com/selcuklu-akademi</a> üzerinden iletilen talepler en geç 72 saat içinde incelenerek gerekli düzenleme veya kaldırma işlemi derhâl yerine getirilir.</p>
+                    <h4 class="font-extrabold text-slate-900">4. Hak İhlali ve KVKK Bildirimi (Uyar-Kaldır / Notice &amp; Takedown)</h4>
+                    <p>Herhangi bir kurum, hak sahibi veya ilgili kişi tarafından telif, marka, içerik veya KVKK yönünden bildirimde bulunulması hâlinde, <a href="mailto:mera006@gmail.com" class="text-blue-700 font-semibold underline">mera006@gmail.com</a> e-posta adresine veya <a href="https://github.com/selcuklu-akademi" target="_blank" rel="noopener" class="text-blue-700 font-semibold underline">github.com/selcuklu-akademi</a> üzerinden iletilen talepler en geç 72 saat içinde incelenerek gerekli düzenleme veya kaldırma işlemi derhâl yerine getirilir.</p>
                 </section>
                 <section class="space-y-1 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                    <p>Açık kaynak altyapı bileşenleri: PDF.js (Apache-2.0), jsPDF (MIT), pdf-lib (MIT), jsQR (Apache-2.0), Lucide Icons (ISC).</p>
+                    <p>Açık kaynak altyapı bileşenleri: PDF.js (Apache-2.0), jsPDF (MIT), pdf-lib (MIT), jsQR (Apache-2.0), xlsx-js-style (Apache-2.0), qrcode-generator (MIT), Lucide Icons (ISC), Tailwind CSS (MIT).</p>
                 </section>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
@@ -1468,6 +1465,10 @@
                     <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
                     <span>WhatsApp'ta Yazılı Özet Gönder</span>
                 </button>
+
+                <p class="text-[10.5px] leading-snug text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                    <strong>KVKK &amp; Telif Hatırlatması:</strong> Öğrenci ad-soyad ve sınav sonuçları kişisel veridir; üçüncü kişilerle paylaşım sorumluluğu ve içeriklerin yalnızca bireysel/hasbî eğitim amaçlı kullanımı kullanıcıya aittir.
+                </p>
             </div>
 
             <div class="px-5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
@@ -2637,7 +2638,7 @@
 
             ctx.fillStyle = '#475569';
             ctx.font = `600 ${Math.round(9.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText('Bireysel Eğitim ve Sınava Hazırlık Kitapçığı', pageW / 2, 167 * scale);
+            ctx.fillText('Bireysel Eğitim ve Sınava Hazırlık Kitapçığı • Resmî Sınav Belgesi Değildir', pageW / 2, 167 * scale);
 
             // Yatay ayırıcı çizgi
             ctx.strokeStyle = '#0f172a';
@@ -2683,8 +2684,8 @@
             ctx.stroke();
 
             ctx.fillStyle = '#1e293b';
-            ctx.font = `800 ${Math.round(13.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText('AÖL DENEME SINAVI', pageW / 2, bandY + 53 * scale);
+            ctx.font = `800 ${Math.round(12.2 * scale)}px Inter, sans-serif`;
+            ctx.fillText('AÇIK LİSE UYUMLU DENEME ÇALIŞMASI', pageW / 2, bandY + 53 * scale);
 
             // Talebe Adı Soyadı Kutusu (Toner dostu beyaz zemin)
             const stBoxY = 304 * scale;
@@ -2924,7 +2925,7 @@
             const rightWidth = ctx.measureText(rightText).width;
             ctx.fillText(rightText, rightEdge - 8 * scale, sealCy);
 
-            const baseLabel = dormText || 'AÖL DENEME SINAVI';
+            const baseLabel = dormText || 'AÇIK LİSE UYUMLU DENEME';
             let leftLabel = studentFormatted ? `${baseLabel} (${studentFormatted})` : baseLabel;
 
             const leftX = sealCx + arcR + 7 * scale;
@@ -2985,6 +2986,12 @@
                 ctx.textAlign = 'left';
                 ctx.fillText(leftTermText, marginX, footerY);
             }
+
+            // Orta: İnce evrensel telif ve bireysel çalışma şerhi
+            ctx.fillStyle = '#64748b';
+            ctx.font = `500 ${Math.round(7 * scale)}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('Bireysel eğitim amaçlıdır • İçeriğin telifi hak sahibine aittir', canvasW / 2, footerY);
 
             // Sağ taraf: Ders adı ve sayfa numarası
             ctx.fillStyle = '#0f172a';
@@ -8050,7 +8057,7 @@
                 fCtx.textBaseline = 'middle';
                 fCtx.font = `600 ${Math.round(8 * scale)}px Inter, sans-serif`;
                 fCtx.textAlign = 'left';
-                fCtx.fillText('Selçuklu Akademi • Hasbî Eğitim Faaliyetleri', m, H - 20 * scale);
+                fCtx.fillText('Selçuklu Akademi • Hasbî Eğitim Faaliyetleri • Resmî kurum belgesi değildir', m, H - 20 * scale);
                 fCtx.textAlign = 'right';
                 fCtx.fillText('Başarı, düzenli gayretin meyvesidir.', W - m, H - 20 * scale);
             };
@@ -8463,7 +8470,7 @@
                     ctx.textBaseline = 'middle';
                     ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
                     ctx.textAlign = 'left';
-                    ctx.fillText('Selçuklu Akademi Hasbî Eğitim Faaliyetleri • Sıralama: Geçme Oranı (%) → Ortalama Puan', m, H - 15 * scale);
+                    ctx.fillText('Selçuklu Akademi Hasbî Eğitim Faaliyetleri • Resmî belge değildir (Bireysel deneme sıralaması)', m, H - 15 * scale);
                     ctx.textAlign = 'right';
                     ctx.fillText(totalGrps > 1 ? `Grup ${grpIdx + 1}/${totalGrps}` : `Sayfa ${part}`, W - m, H - 15 * scale);
 
