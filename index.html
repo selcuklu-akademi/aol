@@ -179,18 +179,23 @@
             </a>
 
             <!-- Ana Mod Sekmeleri -->
-            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold shrink-0">
-                <button id="tab-exam-builder" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition">
+            <div class="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/90 text-xs font-semibold shrink-0 overflow-x-auto max-w-full gap-0.5">
+                <button id="tab-exam-builder" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-2xs ring-1 ring-blue-200/80 flex items-center gap-1.5 whitespace-nowrap transition">
                     <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
                     <span>Sınav Hazırla</span>
                 </button>
-                <button id="tab-optic-reader" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center gap-1.5 whitespace-nowrap transition">
+                <button id="tab-optic-reader" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-white/60 flex items-center gap-1.5 whitespace-nowrap transition">
                     <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
                     <span>Optik Okuyucu</span>
                 </button>
-                <button id="tab-online-quiz" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-indigo-700 flex items-center gap-1.5 whitespace-nowrap transition">
+                <button id="tab-online-quiz" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-indigo-700 hover:bg-white/60 flex items-center gap-1.5 whitespace-nowrap transition">
                     <i data-lucide="monitor-play" class="w-3.5 h-3.5"></i>
                     <span>Online Sınav</span>
+                </button>
+                <button id="tab-progress" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-rose-700 hover:bg-white/60 flex items-center gap-1.5 whitespace-nowrap transition">
+                    <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                    <span>Gelişim &amp; Kıyaslama</span>
+                    <span id="tab-progress-count" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">0</span>
                 </button>
             </div>
 
@@ -247,24 +252,24 @@
                 </div>
             </div>
 
-            <!-- 3 Adımlık Sade Kullanım Akışı -->
+            <!-- 3 Adımlık Renkli Kullanım Akışı -->
             <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                <div class="bg-white/90 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-                    <span class="w-6 h-6 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-extrabold text-[11px] flex items-center justify-center shrink-0">1</span>
+                <div class="bg-gradient-to-br from-blue-50/90 to-white border border-blue-200/80 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-2xs">
+                    <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-extrabold text-[11px] flex items-center justify-center shrink-0 shadow-2xs">1</span>
                     <div class="min-w-0">
                         <div class="font-bold text-slate-800">PDF'leri Yükle</div>
                         <div class="text-[11px] text-slate-500 truncate">Tek veya çoklu AÖL oturumu</div>
                     </div>
                 </div>
-                <div class="bg-white/90 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-                    <span class="w-6 h-6 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-extrabold text-[11px] flex items-center justify-center shrink-0">2</span>
+                <div class="bg-gradient-to-br from-indigo-50/90 to-white border border-indigo-200/80 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-2xs">
+                    <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-extrabold text-[11px] flex items-center justify-center shrink-0 shadow-2xs">2</span>
                     <div class="min-w-0">
                         <div class="font-bold text-slate-800">Ders &amp; Talebe Seç</div>
                         <div class="text-[11px] text-slate-500 truncate">Tekli veya toplu sınıf listesi</div>
                     </div>
                 </div>
-                <div class="bg-white/90 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-                    <span class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold text-[11px] flex items-center justify-center shrink-0">3</span>
+                <div class="bg-gradient-to-br from-emerald-50/90 to-white border border-emerald-200/80 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-2xs">
+                    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white font-extrabold text-[11px] flex items-center justify-center shrink-0 shadow-2xs">3</span>
                     <div class="min-w-0">
                         <div class="font-bold text-slate-800">Bas &amp; Optik Okut</div>
                         <div class="text-[11px] text-slate-500 truncate">A5 Kitapçık, A4 Optik ve Karne</div>
@@ -292,7 +297,7 @@
                 
                 <!-- 0. Yurt & Talebe Bilgisi Kartı -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="px-3.5 py-2.5 bg-blue-600 text-white flex items-center justify-between">
+                    <div class="px-3.5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
                                 <polygon points="12,1.8 14.3,6.7 19.6,5.2 17.8,10.2 22.2,13.1 17.1,15.3 17.8,20.7 12.8,18.2 9.1,22.1 7.9,16.8 2.6,16.4 6.1,12.2 3.2,7.7 8.5,7.9"/>
@@ -730,27 +735,30 @@
                 <!-- SOL: Sabit Genişlikli Kenar Çubuğu (Çakışmayan Alt Buton) -->
                 <div class="w-full max-w-2xl mx-auto md:max-w-none flex flex-col md:sticky md:top-[64px] md:h-[calc(100vh-5rem)]">
                   <div class="flex-1 md:overflow-y-auto space-y-4 md:pr-1 overscroll-contain pb-2">
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="px-3.5 py-2.5 bg-emerald-600 text-white flex items-center justify-between">
+                    <div class="bg-white rounded-2xl border border-emerald-200/80 shadow-sm overflow-hidden">
+                        <div class="px-3.5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between">
                             <div class="flex items-center gap-2">
                                 <i data-lucide="camera" class="w-4 h-4"></i>
                                 <h2 class="font-bold text-xs sm:text-sm">1. Dolu Form Fotoğrafı Yükle</h2>
                             </div>
+                            <span class="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full">Toplu Okuma</span>
                         </div>
                         <div id="omr-drop-zone" class="p-4 space-y-3 transition-all border-2 border-dashed border-transparent rounded-b-2xl">
                             <input type="file" id="omr-file-input" accept="image/*" multiple class="hidden">
                             <input type="file" id="omr-camera-input" accept="image/*" capture="environment" class="hidden">
                             <input type="file" id="omr-merge-input" accept=".txt,.json,text/plain,application/json" multiple class="hidden">
-                            <div onclick="document.getElementById('omr-file-input').click()" class="cursor-pointer rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 hover:bg-emerald-50 hover:border-emerald-500 p-4 text-center transition">
-                                <i data-lucide="images" class="w-6 h-6 text-emerald-600 mx-auto mb-1.5"></i>
-                                <div class="text-xs sm:text-sm font-bold text-emerald-800">1 veya Birden Fazla Fotoğraf Sürükleyin</div>
+                            <div onclick="document.getElementById('omr-file-input').click()" class="cursor-pointer rounded-xl border-2 border-dashed border-emerald-300 bg-gradient-to-b from-emerald-50/80 to-teal-50/40 hover:from-emerald-50 hover:to-teal-50 hover:border-emerald-500 p-4 text-center transition">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-2">
+                                    <i data-lucide="images" class="w-5 h-5"></i>
+                                </div>
+                                <div class="text-xs sm:text-sm font-extrabold text-emerald-900">1 veya Birden Fazla Fotoğraf Sürükleyin</div>
                                 <div class="text-[11px] text-emerald-700/80 mt-0.5">veya tıklayıp galeriden topluca seçin</div>
                             </div>
-                            <button type="button" id="btn-omr-open-camera" class="w-full py-2.5 px-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl shadow-2xs transition flex items-center justify-center gap-2 text-xs">
+                            <button type="button" id="btn-omr-open-camera" class="w-full py-2.5 px-3 bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-900 hover:to-black text-white font-semibold rounded-xl shadow-2xs transition flex items-center justify-center gap-2 text-xs">
                                 <i data-lucide="camera" class="w-4 h-4"></i>
                                 <span>Kamera ile Fotoğraf Çek</span>
                             </button>
-                            <button type="button" id="btn-omr-merge-from-drop" class="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold rounded-xl transition flex items-center justify-center gap-2 text-xs" title="Farklı telefon/tabletlerde okutulan sonuç paketlerini (.txt / .json) tek sıralamada birleştir">
+                            <button type="button" id="btn-omr-merge-from-drop" class="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-xl transition flex items-center justify-center gap-2 text-xs" title="Farklı telefon/tabletlerde okutulan sonuç paketlerini (.txt / .json) tek sıralamada birleştir">
                                 <i data-lucide="git-merge" class="w-4 h-4"></i>
                                 <span>Başka Cihazdan Sonuç Birleştir</span>
                             </button>
@@ -762,27 +770,27 @@
                     </div>
 
                     <!-- QR & Cevap Anahtarı Durumu -->
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <div class="bg-white rounded-2xl border border-blue-200/80 shadow-sm overflow-hidden">
+                        <div class="px-3.5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
                             <div class="flex items-center gap-2">
-                                <i data-lucide="qr-code" class="w-4 h-4 text-blue-600"></i>
-                                <h2 class="font-bold text-xs sm:text-sm text-slate-800">2. Tanınan Form Bilgisi</h2>
+                                <i data-lucide="qr-code" class="w-4 h-4"></i>
+                                <h2 class="font-bold text-xs sm:text-sm">2. Tanınan Form Bilgisi</h2>
                             </div>
-                            <span id="omr-qr-badge" class="text-[10px] font-semibold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">Bekleniyor</span>
+                            <span id="omr-qr-badge" class="text-[10px] font-bold bg-white/20 text-white px-2 py-0.5 rounded-full">Bekleniyor</span>
                         </div>
                         <div class="p-4 space-y-2 text-xs" id="omr-meta-box">
-                            <p class="text-slate-400">Fotoğraf yüklendiğinde QR kod otomatik okunur. QR kod okunamazsa "Sınav Hazırla" sekmesindeki seçili derslerin cevap anahtarı kullanılır.</p>
+                            <p class="text-slate-500">Fotoğraf yüklendiğinde QR kod otomatik okunur. QR kod okunamazsa "Sınav Hazırla" sekmesindeki seçili derslerin cevap anahtarı kullanılır.</p>
                         </div>
                     </div>
 
                     <!-- Okuma Hassasiyeti & Puanla -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <div class="px-3.5 py-2.5 bg-gradient-to-r from-slate-700 to-slate-800 text-white flex items-center justify-between">
                             <div class="flex items-center gap-2">
-                                <i data-lucide="sliders" class="w-4 h-4 text-blue-600"></i>
-                                <h2 class="font-bold text-xs sm:text-sm text-slate-800">3. Okuma Hassasiyeti</h2>
+                                <i data-lucide="sliders" class="w-4 h-4 text-sky-300"></i>
+                                <h2 class="font-bold text-xs sm:text-sm">3. Okuma Hassasiyeti</h2>
                             </div>
-                            <span id="omr-thresh-val" class="text-xs font-bold text-blue-600">%18</span>
+                            <span id="omr-thresh-val" class="text-xs font-extrabold bg-white/15 text-white px-2 py-0.5 rounded-full">%18</span>
                         </div>
                         <div class="p-4 space-y-4">
                             <div>
@@ -799,7 +807,7 @@
                   </div>
                     <!-- FORMU OKU BUTONU (Çakışmayan Sabit Alt Bölüm) -->
                     <div class="shrink-0 pt-2.5 mt-1 border-t border-slate-200/90 bg-[#f8fafc]">
-                        <button id="btn-omr-scan" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-5 rounded-xl shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2 text-sm disabled:opacity-40" disabled>
+                        <button id="btn-omr-scan" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3 px-5 rounded-xl shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2 text-sm disabled:opacity-40" disabled>
                             <i data-lucide="scan-line" class="w-5 h-5"></i>
                             <span>Formu Oku ve Puanla</span>
                         </button>
@@ -837,16 +845,18 @@
                     <div id="omr-results-card" class="hidden bg-white rounded-2xl border-2 border-emerald-200 shadow-sm overflow-hidden">
                         <!-- Taranan Talebeler Arası Sekme Çubuğu -->
                         <div id="omr-student-tabs-bar" class="hidden px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto"></div>
-                        <div class="p-3.5 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="px-4 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2">
-                                <i data-lucide="award" class="w-4 h-4 text-emerald-700"></i>
-                                <h3 class="font-bold text-sm text-emerald-950" id="omr-results-title">Sınav Sonuç Raporu</h3>
+                                <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                                    <i data-lucide="award" class="w-4 h-4 text-white"></i>
+                                </div>
+                                <h3 class="font-bold text-sm text-white" id="omr-results-title">Sınav Sonuç Raporu</h3>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <button id="btn-omr-download-karne" class="text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-2xs">
-                                    <i data-lucide="file-badge" class="w-3.5 h-3.5"></i> Bireysel Karne PDF
+                                <button id="btn-omr-download-karne" class="text-xs font-bold bg-white hover:bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Karne PDF İndir
                                 </button>
-                                <button id="btn-omr-copy-report" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                                <button id="btn-omr-copy-report" class="text-xs font-bold bg-emerald-900/40 hover:bg-emerald-900/60 text-white border border-white/25 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
                                     <i data-lucide="copy" class="w-3.5 h-3.5"></i> WhatsApp Kopyala
                                 </button>
                             </div>
@@ -877,29 +887,70 @@
 
                     <!-- SINIF BAŞARI & SIRALAMA LİSTESİ (TOPLU HAVUZ) -->
                     <div id="omr-class-ranking-card" class="hidden bg-white rounded-2xl border-2 border-blue-200 shadow-sm overflow-hidden">
-                        <div class="p-3.5 bg-blue-50 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="trophy" class="w-4 h-4 text-blue-700"></i>
-                                <div>
-                                    <h3 class="font-bold text-sm text-blue-950">Sınıf Başarı & Sıralama Listesi</h3>
-                                    <p class="text-[11px] text-blue-700/80" id="omr-class-subtitle">Okutulan her talebe otomatik buraya eklenir ve puanına göre sıralanır.</p>
+                        <!-- Selçuklu Lacivert Başlık Şeridi -->
+                        <div class="px-4 py-3.5 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center shrink-0">
+                                    <i data-lucide="trophy" class="w-5 h-5 text-amber-300"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-extrabold text-sm sm:text-base text-white leading-tight">Sınıf Başarı &amp; Sıralama Listesi</h3>
+                                    <p class="text-[11.5px] text-blue-100/90 mt-0.5 truncate" id="omr-class-subtitle">Okutulan her talebe otomatik buraya eklenir ve puanına göre sıralanır.</p>
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <button id="btn-omr-export-pack" class="text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-lg transition flex items-center gap-1" title="Okutulan sonuçları başka cihaza WhatsApp/dosya ile göndermek için paketle">
-                                    <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Paketi Paylaş
+                            <button id="btn-omr-clear-class" class="text-[11px] font-semibold bg-white/10 hover:bg-rose-600 text-white/90 hover:text-white border border-white/20 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shrink-0" title="Sınıf listesini temizle">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span class="hidden sm:inline">Temizle</span>
+                            </button>
+                        </div>
+
+                        <!-- Açık ve Renkli İndirme & Paylaşım Araç Çubuğu -->
+                        <div class="px-4 py-3 bg-gradient-to-r from-slate-50 via-blue-50/40 to-indigo-50/40 border-b border-slate-200">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                                <button id="btn-omr-export-ranking-pdf" class="group text-left px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                        <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Sıralama PDF İndir</div>
+                                        <div class="text-[10px] text-slate-300 truncate">Tüm sınıf tek liste</div>
+                                    </div>
                                 </button>
-                                <button id="btn-omr-export-all-karneler" class="text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
-                                    <i data-lucide="files" class="w-3.5 h-3.5"></i> Tüm Karneler (Tek PDF)
+                                <button id="btn-omr-export-all-karneler" class="group text-left px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                        <i data-lucide="download" class="w-4 h-4 text-white"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Karneleri İndir</div>
+                                        <div class="text-[10px] text-blue-100 truncate">Hepsi tek PDF</div>
+                                    </div>
                                 </button>
-                                <button id="btn-omr-export-ranking-pdf" class="text-[11px] font-semibold bg-slate-800 hover:bg-slate-900 text-white px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
-                                    <i data-lucide="list-ordered" class="w-3.5 h-3.5"></i> Sıralama PDF
+                                <button id="btn-omr-export-class-xlsx" class="group text-left px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                        <i data-lucide="download" class="w-4 h-4 text-white"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Excel İndir</div>
+                                        <div class="text-[10px] text-emerald-100 truncate">Detaylı puan tablosu</div>
+                                    </div>
                                 </button>
-                                <button id="btn-omr-export-class-xlsx" class="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
-                                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel
+                                <button id="btn-omr-export-pack" class="group text-left px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-2.5" title="Okutulan sonuçları başka cihaza WhatsApp/dosya ile göndermek için paketle">
+                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                        <i data-lucide="share-2" class="w-4 h-4 text-white"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Paketi Paylaş</div>
+                                        <div class="text-[10px] text-indigo-100 truncate">Başka cihazla birleştir</div>
+                                    </div>
                                 </button>
-                                <button id="btn-omr-clear-class" class="text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 px-2 py-1.5 rounded-lg transition" title="Sınıf listesini temizle">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <button id="btn-omr-save-archive" class="group text-left px-3 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-sm transition flex items-center gap-2.5 col-span-2 sm:col-span-1" title="Bugünkü sınavı Gelişim & Kıyaslama arşivine kaydet">
+                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                        <i data-lucide="trending-up" class="w-4 h-4 text-white"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Arşive Kaydet</div>
+                                        <div class="text-[10px] text-rose-100 truncate">Kıyaslamaya ekle</div>
+                                    </div>
                                 </button>
                             </div>
                         </div>
@@ -1069,17 +1120,17 @@
 
                     <!-- GÖRÜNÜM 1: MERKEZ / HIZLI BAŞLANGIÇ (HUB) -->
                     <section id="quiz-view-hub" class="space-y-4">
-                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-wrap items-center justify-between gap-4">
+                        <div class="bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-600 text-white rounded-2xl shadow-sm p-5 flex flex-wrap items-center justify-between gap-4">
                             <div>
-                                <div class="flex items-center gap-2 mb-1">
-                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700">AÖL Online Sınav Merkezi</span>
-                                    <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">5/10 Doğru = Geçti</span>
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15 text-white">AÖL Online Sınav Merkezi</span>
+                                    <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">5/10 Doğru = Geçti</span>
                                 </div>
-                                <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Hangi dersten sınava girmek istersiniz?</h3>
-                                <p id="quiz-hub-summary-meta" class="text-xs text-slate-500 mt-0.5">0 ders yüklü</p>
+                                <h3 class="text-base sm:text-lg font-extrabold text-white">Hangi dersten sınava girmek istersiniz?</h3>
+                                <p id="quiz-hub-summary-meta" class="text-xs text-indigo-100 mt-0.5">0 ders yüklü</p>
                             </div>
                             <div id="quiz-hub-multi-wrap" class="hidden">
-                                <button type="button" id="quiz-btn-hub-multi" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-xs sm:text-sm">
+                                <button type="button" id="quiz-btn-hub-multi" class="bg-white hover:bg-indigo-50 text-indigo-700 font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-xs sm:text-sm">
                                     <i data-lucide="play-circle" class="w-4 h-4"></i>
                                     <span id="quiz-hub-multi-label">Toplu Deneme Başlat</span>
                                 </button>
@@ -1273,6 +1324,205 @@
                             <div id="quiz-review-list" class="space-y-3"></div>
                         </div>
                     </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- BÖLÜM 5: GELİŞİM & KIYASLAMA (ÇOKLU DENEME ARŞİVİ & TAKİP) -->
+        <div id="progress-section" class="hidden space-y-5">
+            <input type="file" id="progress-file-input" accept=".txt,.json,text/plain,application/json" multiple class="hidden">
+
+            <!-- Optik Okuyucu'daki Aktif Sınavı Tek Tıkla Arşive Ekleme Şeridi -->
+            <div id="progress-live-capture-bar" class="hidden bg-gradient-to-r from-rose-50 via-pink-50 to-amber-50 border-2 border-rose-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                        <i data-lucide="archive" class="w-4 h-4"></i>
+                    </div>
+                    <p id="progress-live-capture-label" class="text-xs font-bold text-rose-950 leading-snug"></p>
+                </div>
+                <button type="button" id="btn-prog-save-live" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-1.5 shrink-0">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Bugünkü Sınavı Arşive Ekle</span>
+                </button>
+            </div>
+
+            <!-- 5A. BOŞ DURUM / İLK SINAV YÜKLEME EKRANI -->
+            <div id="progress-empty-state" class="max-w-2xl mx-auto my-8 space-y-4">
+                <div id="progress-dropzone" class="bg-white border-2 border-dashed border-rose-300 hover:border-rose-500 rounded-2xl p-8 sm:p-10 text-center transition-all shadow-sm">
+                    <div class="inline-flex items-center gap-1.5 mb-4">
+                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Çoklu Deneme Kıyaslama</span>
+                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">%100 Yerel Arşiv</span>
+                    </div>
+
+                    <div class="w-16 h-16 bg-gradient-to-br from-rose-50 to-pink-100 border border-rose-200 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="trending-up" class="w-8 h-8"></i>
+                    </div>
+
+                    <h2 class="text-xl font-extrabold text-slate-900 mb-2">Talebe Gelişim &amp; Deneme Kıyaslama Merkezi</h2>
+                    <p class="text-sm text-slate-500 mb-6 max-w-lg mx-auto">
+                        Farklı tarihlerde okuttuğunuz deneme sınavlarını <strong>Arşive Kaydet</strong> ile buraya ekleyin veya önceden paylaştığınız <strong>Optik Sonuç Paketlerini (.txt / .json)</strong> sürükleyip bırakın; yükseliş, düşüş ve geçme barajı takibini tek ekranda görün.
+                    </p>
+
+                    <button type="button" id="btn-prog-add-files-empty" class="bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold px-6 py-3 rounded-xl shadow-sm transition inline-flex items-center gap-2 text-xs sm:text-sm">
+                        <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                        <span>Sonuç Paketi Yükle (.txt / .json)</span>
+                    </button>
+
+                    <div class="mt-7 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-500">
+                        <div class="flex flex-col items-center gap-1">
+                            <i data-lucide="arrow-up-right" class="w-4 h-4 text-emerald-600"></i>
+                            <span class="font-semibold text-slate-700">Yükselen &amp; Düşen Takibi</span>
+                            <span class="text-[11px]">Puan ve sıra değişimi (▲ / ▼)</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1">
+                            <i data-lucide="line-chart" class="w-4 h-4 text-blue-600"></i>
+                            <span class="font-semibold text-slate-700">Sınıf &amp; Talebe Grafiği</span>
+                            <span class="text-[11px]">50 puan barajlı trend çizgisi</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1">
+                            <i data-lucide="file-down" class="w-4 h-4 text-rose-600"></i>
+                            <span class="font-semibold text-slate-700">Gelişim Karnesi PDF &amp; Excel</span>
+                            <span class="text-[11px]">Bireysel ve sınıf kıyaslama çıktısı</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5B. AKTİF KIYASLAMA PANOSU -->
+            <div id="progress-dashboard" class="hidden space-y-5">
+                <!-- Üst Başlık & İndirme Çubuğu -->
+                <div class="bg-white rounded-2xl border-2 border-rose-200/80 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3.5 bg-gradient-to-r from-slate-900 via-rose-900 to-pink-900 text-white flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="trending-up" class="w-5 h-5 text-rose-200"></i>
+                            </div>
+                            <div>
+                                <h2 class="font-extrabold text-sm sm:text-base text-white">Sınıf Gelişim &amp; Sınav Kıyaslama Panosu</h2>
+                                <p class="text-[11.5px] text-rose-100/90">Sınavları sıralayabilir, tikleyip kıyaslamaya dahil edebilir, herhangi bir talebeye tıklayıp bireysel grafiğini indirebilirsiniz.</p>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-prog-clear-all" class="text-[11px] font-semibold bg-white/10 hover:bg-rose-600 text-white/90 hover:text-white border border-white/20 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shrink-0" title="Tüm arşivi temizle">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Arşivi Temizle</span>
+                        </button>
+                    </div>
+
+                    <!-- Renkli Aksiyon & İndirme Butonları -->
+                    <div class="px-4 py-3 bg-gradient-to-r from-slate-50 via-rose-50/40 to-amber-50/40 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button type="button" id="btn-prog-add-files" class="group text-left px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                                <i data-lucide="folder-plus" class="w-4 h-4 text-white"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[11.5px] font-extrabold leading-tight truncate">+ Sınav Paketi Ekle</div>
+                                <div class="text-[10px] text-indigo-100 truncate">.txt veya .json yükle</div>
+                            </div>
+                        </button>
+                        <button type="button" id="btn-prog-export-pdf" class="group text-left px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                                <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[11.5px] font-extrabold leading-tight truncate">Gelişim PDF İndir</div>
+                                <div class="text-[10px] text-slate-300 truncate">Grafikli sınıf raporu</div>
+                            </div>
+                        </button>
+                        <button type="button" id="btn-prog-export-xlsx" class="group text-left px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                                <i data-lucide="download" class="w-4 h-4 text-white"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[11.5px] font-extrabold leading-tight truncate">Excel İndir</div>
+                                <div class="text-[10px] text-emerald-100 truncate">Kıyaslama tablosu</div>
+                            </div>
+                        </button>
+                        <button type="button" id="btn-prog-backup" class="group text-left px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                                <i data-lucide="share-2" class="w-4 h-4 text-white"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[11.5px] font-extrabold leading-tight truncate">Arşivi Yedekle</div>
+                                <div class="text-[10px] text-rose-100 truncate">Tek dosyada sakla/paylaş</div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Kayıtlı Sınavlar Zaman Çizelgesi -->
+                    <div class="p-4 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">Kıyaslanan Deneme Sınavları (Eskiden Yeniye)</span>
+                            <span class="text-[11px] text-slate-400">‹ / › ile sırayı değiştir • ✎ ile adlandır</span>
+                        </div>
+                        <div id="progress-exam-strip" class="flex flex-wrap gap-2"></div>
+                        <div id="progress-need-second-hint" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold">
+                            ℹ️ Şu an 1 sınav kayıtlı. Yükseliş ve düşüş kıyaslamasını görmek için bir sonraki denemenizi <strong>Arşive Kaydet</strong> veya <strong>+ Sınav Paketi Ekle</strong> ile ekleyin.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Özet KPI Kartı -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-white rounded-2xl border border-blue-200/80 shadow-sm p-4">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1">Sınıf Ortalama Seyri</div>
+                        <div id="prog-kpi-avg-val" class="text-lg font-extrabold text-slate-900">—</div>
+                        <div id="prog-kpi-avg-sub" class="text-[11px] text-slate-500 mt-1">—</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-emerald-200/80 shadow-sm p-4">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-1">Puanını Yükseltenler</div>
+                        <div id="prog-kpi-up-val" class="text-lg font-extrabold text-emerald-700">—</div>
+                        <div id="prog-kpi-up-sub" class="text-[11px] text-slate-500 mt-1">—</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-amber-200/80 shadow-sm p-4">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1">En Büyük Sıçrama</div>
+                        <div id="prog-kpi-star-val" class="text-lg font-extrabold text-amber-700">—</div>
+                        <div id="prog-kpi-star-sub" class="text-[11px] text-slate-500 mt-1 truncate">—</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-rose-200/80 shadow-sm p-4">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700 mb-1">50 Barajını Yeni Aşan</div>
+                        <div id="prog-kpi-cross-val" class="text-lg font-extrabold text-rose-700">—</div>
+                        <div id="prog-kpi-cross-sub" class="text-[11px] text-slate-500 mt-1">—</div>
+                    </div>
+                </div>
+
+                <!-- Sınıf Ortalama Trend Grafiği -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="activity" class="w-4 h-4 text-blue-600"></i>
+                            <span>Sınavlara Göre Sınıf Ortalama Grafiği</span>
+                        </h3>
+                        <span class="text-[11px] text-slate-400">Kesikli çizgi: 50 Puan Geçme Barajı</span>
+                    </div>
+                    <canvas id="progress-trend-canvas" class="w-full block"></canvas>
+                </div>
+
+                <!-- Talebe Bazlı Gelişim & Kıyaslama Tablosu -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" data-prog-filter="all" class="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold shadow-2xs transition">Tümü</button>
+                            <button type="button" data-prog-filter="up" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition">▲ Yükselenler</button>
+                            <button type="button" data-prog-filter="down" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition">▼ Düşenler</button>
+                            <button type="button" data-prog-filter="crossed" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition">★ 50'yi Yeni Aşanlar</button>
+                            <button type="button" data-prog-filter="flat" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition">Sabit / Tek Sınav</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="progress-search-input" placeholder="Talebe ara..." class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-rose-500 w-44">
+                            <select id="progress-sort-select" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:border-rose-500">
+                                <option value="latest">Son Puana Göre</option>
+                                <option value="gain">En Çok Yükselene Göre</option>
+                                <option value="drop">En Çok Düşene Göre</option>
+                                <option value="name">İsme Göre (A-Z)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left border-collapse">
+                            <thead id="progress-table-thead"></thead>
+                            <tbody id="progress-table-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1518,6 +1768,43 @@
             <div class="flex justify-between text-xs font-medium text-slate-600 mt-2">
                 <span id="export-step-text">Başlatılıyor...</span>
                 <span id="export-percent-text">0%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bireysel Gelişim & Kıyaslama Modalı -->
+    <div id="progress-student-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h3 id="prog-st-modal-name" class="font-extrabold text-sm sm:text-base truncate">Talebe Gelişim Raporu</h3>
+                    <p id="prog-st-modal-meta" class="text-[11px] text-blue-200 truncate mt-0.5"></p>
+                </div>
+                <button type="button" id="prog-st-modal-close" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0">✕</button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div class="bg-slate-50 rounded-xl border border-slate-200 p-3">
+                    <div class="text-[11px] font-bold text-slate-600 mb-1.5">Deneme Puan Seyri (50 Puan Geçme Barajı)</div>
+                    <canvas id="prog-st-modal-canvas" class="w-full block"></canvas>
+                </div>
+                <div id="prog-st-modal-comment" class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 font-medium leading-relaxed"></div>
+                <div class="space-y-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">Ders Bazlı Gelişim Özeti</div>
+                    <div id="prog-st-modal-courses" class="space-y-1.5"></div>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="prog-st-modal-pdf" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Gelişim Karnesi PDF İndir</span>
+                    </button>
+                    <button type="button" id="prog-st-modal-wa" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                        <span>WhatsApp Özet</span>
+                    </button>
+                </div>
+                <button type="button" id="prog-st-modal-ok" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-xs transition">Kapat</button>
             </div>
         </div>
     </div>
@@ -5996,12 +6283,14 @@
             lastResults: []
         };
 
-        // Üst Sekme Geçişleri (Yumuşak Geçiş Animasyonlu 3 Mod: Sınav Hazırla / Optik Okuyucu / Online Sınav)
+        // Üst Sekme Geçişleri (Yumuşak Geçiş Animasyonlu 4 Mod: Sınav Hazırla / Optik Okuyucu / Online Sınav / Gelişim & Kıyaslama)
         const tabBuilder = document.getElementById('tab-exam-builder');
         const tabOMR = document.getElementById('tab-optic-reader');
         const tabQuiz = document.getElementById('tab-online-quiz');
+        const tabProgress = document.getElementById('tab-progress');
         const omrSection = document.getElementById('omr-section');
         const quizSection = document.getElementById('quiz-section');
+        const progressSection = document.getElementById('progress-section');
         const headerSteps = document.getElementById('header-steps');
 
         function animateSectionIn(secEl) {
@@ -6012,31 +6301,40 @@
         }
 
         function switchMainTab(mode) {
-            const inactiveCls = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center gap-1.5 whitespace-nowrap transition';
-            tabBuilder.className = inactiveCls;
-            tabOMR.className = inactiveCls;
-            if (tabQuiz) tabQuiz.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-indigo-700 flex items-center gap-1.5 whitespace-nowrap transition';
+            tabBuilder.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-white/60 flex items-center gap-1.5 whitespace-nowrap transition';
+            tabOMR.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-white/60 flex items-center gap-1.5 whitespace-nowrap transition';
+            if (tabQuiz) tabQuiz.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-indigo-700 hover:bg-white/60 flex items-center gap-1.5 whitespace-nowrap transition';
+            if (tabProgress) tabProgress.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-rose-700 hover:bg-white/60 flex items-center gap-1.5 whitespace-nowrap transition';
 
             el.uploadSection.classList.add('hidden');
             el.workspaceSection.classList.add('hidden');
             omrSection.classList.add('hidden');
             if (quizSection) quizSection.classList.add('hidden');
+            if (progressSection) progressSection.classList.add('hidden');
 
             if (mode === 'omr') {
-                tabOMR.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-emerald-700 shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition';
+                tabOMR.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-emerald-700 shadow-2xs ring-1 ring-emerald-200/80 flex items-center gap-1.5 whitespace-nowrap transition';
                 omrSection.classList.remove('hidden');
                 animateSectionIn(omrSection);
                 if (headerSteps) headerSteps.classList.add('hidden');
             } else if (mode === 'quiz' && quizSection) {
-                if (tabQuiz) tabQuiz.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition';
+                if (tabQuiz) tabQuiz.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-2xs ring-1 ring-indigo-200/80 flex items-center gap-1.5 whitespace-nowrap transition';
                 quizSection.classList.remove('hidden');
                 animateSectionIn(quizSection);
                 if (headerSteps) headerSteps.classList.add('hidden');
                 if (window.AOLQuiz && typeof window.AOLQuiz.onTabActivated === 'function') {
                     window.AOLQuiz.onTabActivated();
                 }
+            } else if (mode === 'progress' && progressSection) {
+                if (tabProgress) tabProgress.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-rose-700 shadow-2xs ring-1 ring-rose-200/80 flex items-center gap-1.5 whitespace-nowrap transition';
+                progressSection.classList.remove('hidden');
+                animateSectionIn(progressSection);
+                if (headerSteps) headerSteps.classList.add('hidden');
+                if (window.AOLProgress && typeof window.AOLProgress.onTabActivated === 'function') {
+                    window.AOLProgress.onTabActivated();
+                }
             } else {
-                tabBuilder.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition';
+                tabBuilder.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-2xs ring-1 ring-blue-200/80 flex items-center gap-1.5 whitespace-nowrap transition';
                 if (state.pdfDocs.length > 0) {
                     el.workspaceSection.classList.remove('hidden');
                     animateSectionIn(el.workspaceSection);
@@ -6051,6 +6349,7 @@
         tabBuilder.addEventListener('click', () => switchMainTab('builder'));
         tabOMR.addEventListener('click', () => switchMainTab('omr'));
         if (tabQuiz) tabQuiz.addEventListener('click', () => switchMainTab('quiz'));
+        if (tabProgress) tabProgress.addEventListener('click', () => switchMainTab('progress'));
 
         // Tekli veya Çoklu Fotoğraf Yükleme (Bellek dostu ObjectURL + dev telefon fotoğraflarını 2000px çalışma ölçeğine optimize eder)
         function loadImageFromFile(file) {
@@ -7356,13 +7655,13 @@
             omrState.activeCourseFilter = '';
             const sel = document.getElementById('omr-course-filter-select');
             if (sel) sel.value = '';
-            document.getElementById('omr-course-filter-select')?.addEventListener('change', (e) => {
+            renderClassRankingTable();
+        };
+
+        document.getElementById('omr-course-filter-select')?.addEventListener('change', (e) => {
             omrState.activeCourseFilter = e.target.value || '';
             renderClassRankingTable();
         });
-
-        renderClassRankingTable();
-        };
 
         function upsertClassRecord(record, skipRender = false) {
             const idx = omrState.classRecords.findIndex(r => r.id === record.id);
@@ -7587,18 +7886,24 @@
                     allCourseNames.map(cn => `<option value="${cn}" ${cn === prevVal ? 'selected' : ''}>${cn}</option>`).join('');
             }
 
-            // Grup hap butonlarını çiz
+            // Grup hap butonlarını çiz (yalnızca 2+ talebeli ortak grupları göster; 57 tek kişilik karmaşayı önle!)
+            const sharedGroups = groups.filter(g => g.records.length >= 2);
+            const soloGroupCount = groups.length - sharedGroups.length;
             if (pillsBox) {
                 if (groups.length <= 1) {
-                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tek Grup (${allRecs.length} Talebe • ${allCourseNames.length} Ders)</span>`;
+                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tüm Sınıf (${allRecs.length} Talebe • ${allCourseNames.length} Ders)</span>`;
                 } else {
                     const allActive = omrState.activeGroupKey === 'all' && !omrState.activeCourseFilter;
+                    const sharedHtml = sharedGroups.map(g => {
+                        const isAct = omrState.activeGroupKey === g.key && !omrState.activeCourseFilter;
+                        return `<button type="button" onclick="setClassGroupFilter('${g.key.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg font-semibold border transition ${isAct ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">${g.label} (${g.records.length})</button>`;
+                    }).join('');
+                    const soloHint = soloGroupCount > 0
+                        ? `<span class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-medium">${soloGroupCount} farklı seçmeli kombinasyon tek listede birleştirildi</span>`
+                        : '';
                     pillsBox.innerHTML =
-                        `<button type="button" onclick="setClassGroupFilter('all')" class="px-2.5 py-1 rounded-lg font-semibold border transition ${allActive ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">Genel Özet (${allRecs.length})</button>` +
-                        groups.map(g => {
-                            const isAct = omrState.activeGroupKey === g.key && !omrState.activeCourseFilter;
-                            return `<button type="button" onclick="setClassGroupFilter('${g.key.replace(/'/g, "\'")}')" class="px-2.5 py-1 rounded-lg font-semibold border transition ${isAct ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">${g.label} (${g.records.length})</button>`;
-                        }).join('');
+                        `<button type="button" onclick="setClassGroupFilter('all')" class="px-2.5 py-1 rounded-lg font-bold border transition ${allActive ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">Genel Sıralama (${allRecs.length})</button>` +
+                        sharedHtml + soloHint;
                 }
             }
 
@@ -7660,7 +7965,7 @@
             }
             const statEntries = Object.entries(subjStats);
             if (viewMode === 'summary' && statEntries.length > 8) {
-                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> tespit edildi. Ders bazlı ortalamaları ve sütunları temiz görmek için yukarıdan bir <strong>Grup</strong> veya <strong>Ders</strong> seçin.</span>`;
+                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> okundu. Tüm talebeler tek listede puan sırasına dizildi; tek bir dersin sıralamasını görmek için sağ üstteki <strong>Derse Göre</strong> menüsünü kullanabilirsiniz.</span>`;
             } else {
                 subjBox.innerHTML = `<span class="font-bold text-slate-600 self-center">Ders Ortalamaları:</span>` +
                     statEntries.map(([name, st]) => {
@@ -8520,23 +8825,375 @@
                 }
             };
 
-            selectedGroups.forEach((g, idx) => drawGroupPages(g, idx, selectedGroups.length));
+            // 1. BİRLEŞİK GENEL SINIF SIRALAMASI (Dikey A4 • 60 talebe ~2 sayfada, ilk PNG'de ilk 24 talebe!)
+            const drawOverallSummaryPages = (allRecs) => {
+                const recs = sortClassRecordsFair(allRecs);
+                const ptW = 595, ptH = 842;
+                const W = Math.round(ptW * scale);
+                const H = Math.round(ptH * scale);
+                const m = 30 * scale;
+                const contentW = W - m * 2;
 
-            const fileSuffix = selectedGroups.length === 1 && groups.length > 1
-                ? ` - ${selectedGroups[0].label}`
-                : (selectedGroups.length > 1 ? ` (${selectedGroups.length} Grup)` : '');
+                const classAvgNum = recs.reduce((s, r) => s + r.avgScore, 0) / recs.length;
+                const classAvgStr = classAvgNum.toFixed(1).replace('.', ',');
+                const topStudent = recs[0];
+                const totalCoursesAll = recs.reduce((s, r) => s + (r.totalCourses || 0), 0);
+                const totalPassedAll = recs.reduce((s, r) => s + (r.passedCount || 0), 0);
+                const avgPassPctStr = totalCoursesAll > 0 ? `%${Math.round((totalPassedAll / totalCoursesAll) * 100)}` : '%0';
+                const allPassedCount = recs.filter(r => r.passedCount === r.totalCourses && r.totalCourses > 0).length;
+                const uniqueCoursesCount = getAllUniqueCoursesFromClass(recs).length;
+
+                const maxRowsFirstPage = 24;
+                const maxRowsContPage = 34;
+                const totalPages = recs.length <= maxRowsFirstPage
+                    ? 1
+                    : 1 + Math.ceil((recs.length - maxRowsFirstPage) / maxRowsContPage);
+
+                let offset = 0;
+                let part = 1;
+                while (offset < recs.length) {
+                    const chunkLen = (part === 1) ? maxRowsFirstPage : maxRowsContPage;
+                    const chunk = recs.slice(offset, offset + chunkLen);
+                    const isFirstPart = (part === 1);
+                    const isLastPart = (offset + chunkLen >= recs.length);
+
+                    const cnv = document.createElement('canvas');
+                    cnv.width = W; cnv.height = H;
+                    const ctx = cnv.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, W, H);
+
+                    // Üst şerit
+                    ctx.fillStyle = '#14304a';
+                    ctx.fillRect(m, 18 * scale, contentW, 4 * scale);
+
+                    ctx.fillStyle = '#9a7b3e';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'top';
+                    ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(dormTitle ? `${dormTitle} • AÇIK LİSE DENEME SINAVI` : 'AÇIK LİSE DENEME SINAVI', m, 28 * scale);
+
+                    ctx.fillStyle = '#0f2942';
+                    ctx.font = `800 ${Math.round(15 * scale)}px Georgia, serif`;
+                    ctx.fillText(`Genel Sınıf Başarı Sıralaması${part > 1 ? ' (Devam)' : ''}`, m, 41 * scale);
+
+                    ctx.fillStyle = '#475569';
+                    ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Toplam ${uniqueCoursesCount} Farklı Ders  |  Sıralama: Geçme Oranı → Ortalama Puan`, m, 62 * scale);
+
+                    let curY = 78 * scale;
+
+                    if (isFirstPart) {
+                        const kpiH = 44 * scale;
+                        const kpiW = contentW / 4;
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fillRect(m, curY, contentW, kpiH);
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.lineWidth = 0.8 * scale;
+                        ctx.strokeRect(m, curY, contentW, kpiH);
+
+                        const kpis = [
+                            { label: 'Sınıf Ortalaması', val: classAvgStr, sub: '100 puan üzerinden' },
+                            { label: 'Sınıf Birincisi', val: String(topStudent.avgScore), sub: topStudent.studentName.slice(0, 22) },
+                            { label: 'Genel Geçme Oranı', val: avgPassPctStr, sub: `${totalPassedAll}/${totalCoursesAll} ders geçildi` },
+                            { label: 'Tüm Dersleri Geçen', val: `${allPassedCount} / ${recs.length}`, sub: 'eksiksiz başarılı' }
+                        ];
+                        kpis.forEach((k, idx) => {
+                            const kx = m + idx * kpiW;
+                            if (idx > 0) {
+                                ctx.beginPath(); ctx.moveTo(kx, curY + 5 * scale); ctx.lineTo(kx, curY + kpiH - 5 * scale); ctx.stroke();
+                            }
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'top';
+                            ctx.fillStyle = '#475569';
+                            ctx.font = `600 ${Math.round(7.2 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(k.label, kx + kpiW / 2, curY + 5 * scale);
+                            ctx.fillStyle = '#0f2942';
+                            ctx.font = `800 ${Math.round(12.5 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(k.val, kx + kpiW / 2, curY + 16 * scale);
+                            ctx.fillStyle = '#64748b';
+                            ctx.font = `500 ${Math.round(6.6 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(k.sub, kx + kpiW / 2, curY + 32 * scale);
+                        });
+                        curY += kpiH + 14 * scale;
+                    }
+
+                    // Tablo Başlığı (7 Temiz Sütun)
+                    const thH = 24 * scale;
+                    ctx.fillStyle = '#14304a';
+                    ctx.fillRect(m, curY, contentW, thH);
+
+                    const colSira = m + 16 * scale;
+                    const colName = m + 36 * scale;
+                    const colDers = m + 258 * scale;
+                    const colDYB = m + 324 * scale;
+                    const colGec = m + 398 * scale;
+                    const colPct = m + 458 * scale;
+                    const colOrt = m + contentW - 22 * scale;
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = `bold ${Math.round(7.6 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Sıra', colSira, curY + thH / 2);
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Talebe Adı Soyadı', colName, curY + thH / 2);
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Ders', colDers, curY + thH / 2);
+                    ctx.fillText('D / Y / B', colDYB, curY + thH / 2);
+                    ctx.fillText('Geçilen', colGec, curY + thH / 2);
+                    ctx.fillText('Başarı %', colPct, curY + thH / 2);
+                    ctx.fillText('Ort.', colOrt, curY + thH / 2);
+                    curY += thH;
+
+                    const rowH = 19.8 * scale;
+                    chunk.forEach((rec, i) => {
+                        const globalRank = offset + i + 1;
+                        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+                        ctx.fillRect(m, curY, contentW, rowH);
+                        ctx.strokeStyle = '#e2e8f0';
+                        ctx.lineWidth = 0.6 * scale;
+                        ctx.beginPath(); ctx.moveTo(m, curY + rowH); ctx.lineTo(W - m, curY + rowH); ctx.stroke();
+
+                        const midY = curY + rowH / 2;
+                        ctx.textBaseline = 'middle';
+                        ctx.textAlign = 'center';
+                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                        ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(String(globalRank), colSira, midY);
+
+                        ctx.textAlign = 'left';
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = `bold ${Math.round(7.9 * scale)}px Inter, sans-serif`;
+                        const dispName = rec.studentName.length > 34 ? rec.studentName.slice(0, 33) + '…' : rec.studentName;
+                        ctx.fillText(dispName, colName, midY);
+
+                        ctx.textAlign = 'center';
+                        ctx.fillStyle = '#475569';
+                        ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(`${rec.totalCourses} Ders`, colDers, midY);
+
+                        ctx.fillStyle = '#334155';
+                        ctx.font = `500 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(`${rec.totalCorrect} / ${rec.totalWrong} / ${rec.totalEmpty}`, colDYB, midY);
+
+                        const passPct = rec.totalCourses > 0 ? Math.round((rec.passedCount / rec.totalCourses) * 100) : 0;
+                        ctx.fillStyle = passPct === 100 ? '#047857' : (passPct >= 50 ? '#1d4ed8' : '#dc2626');
+                        ctx.font = `bold ${Math.round(7.6 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(`${rec.passedCount} / ${rec.totalCourses}`, colGec, midY);
+                        ctx.fillText(`%${passPct}`, colPct, midY);
+
+                        ctx.fillStyle = rec.avgScore >= 50 ? '#0f2942' : '#dc2626';
+                        ctx.font = `800 ${Math.round(8.4 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(String(rec.avgScore), colOrt, midY);
+
+                        curY += rowH;
+                    });
+
+                    if (isLastPart) {
+                        ctx.fillStyle = '#eef2ff';
+                        ctx.fillRect(m, curY, contentW, rowH);
+                        ctx.strokeStyle = '#94a3b8';
+                        ctx.lineWidth = 0.8 * scale;
+                        ctx.beginPath(); ctx.moveTo(m, curY); ctx.lineTo(W - m, curY); ctx.stroke();
+                        ctx.beginPath(); ctx.moveTo(m, curY + rowH); ctx.lineTo(W - m, curY + rowH); ctx.stroke();
+
+                        const midY = curY + rowH / 2;
+                        ctx.fillStyle = '#0f2942';
+                        ctx.textAlign = 'left';
+                        ctx.font = `bold ${Math.round(7.8 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(`SINIF GENEL ORTALAMASI (${recs.length} Talebe)`, colName, midY);
+                        ctx.textAlign = 'center';
+                        ctx.fillText(avgPassPctStr, colPct, midY);
+                        ctx.font = `800 ${Math.round(8.4 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(classAvgStr, colOrt, midY);
+                    }
+
+                    // Alt Bilgi
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 0.7 * scale;
+                    ctx.beginPath(); ctx.moveTo(m, H - 26 * scale); ctx.lineTo(W - m, H - 26 * scale); ctx.stroke();
+                    ctx.fillStyle = '#64748b';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Hasbî Eğitim Faaliyetleri • Resmî belge değildir (Bireysel deneme sıralaması)', m, H - 15 * scale);
+                    ctx.textAlign = 'right';
+                    ctx.fillText(`Sayfa ${part} / ${totalPages}`, W - m, H - 15 * scale);
+
+                    addPageCanvas(cnv, false);
+                    offset += chunkLen;
+                    part++;
+                }
+            };
+
+            // 2. TEK DERS SIRALAMASI (Derse Göre Filtresi Aktifse)
+            const drawSingleCoursePages = (courseName) => {
+                const recs = omrState.classRecords
+                    .filter(r => (r.results || []).some(c => c.courseName === courseName))
+                    .sort((a, b) => {
+                        const sa = a.results.find(c => c.courseName === courseName)?.score || 0;
+                        const sb = b.results.find(c => c.courseName === courseName)?.score || 0;
+                        if (sb !== sa) return sb - sa;
+                        return b.avgScore - a.avgScore;
+                    });
+                if (recs.length === 0) return;
+
+                const ptW = 595, ptH = 842;
+                const W = Math.round(ptW * scale);
+                const H = Math.round(ptH * scale);
+                const m = 30 * scale;
+                const contentW = W - m * 2;
+                const avgNum = recs.reduce((s, r) => s + (r.results.find(c => c.courseName === courseName)?.score || 0), 0) / recs.length;
+                const passCnt = recs.filter(r => (r.results.find(c => c.courseName === courseName)?.score || 0) >= 50).length;
+
+                const maxRowsFirstPage = 24;
+                const maxRowsContPage = 34;
+                const totalPages = recs.length <= maxRowsFirstPage
+                    ? 1
+                    : 1 + Math.ceil((recs.length - maxRowsFirstPage) / maxRowsContPage);
+
+                let offset = 0, part = 1;
+                while (offset < recs.length) {
+                    const chunkLen = part === 1 ? maxRowsFirstPage : maxRowsContPage;
+                    const chunk = recs.slice(offset, offset + chunkLen);
+
+                    const cnv = document.createElement('canvas');
+                    cnv.width = W; cnv.height = H;
+                    const ctx = cnv.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, W, H);
+
+                    ctx.fillStyle = '#14304a';
+                    ctx.fillRect(m, 18 * scale, contentW, 4 * scale);
+
+                    ctx.fillStyle = '#9a7b3e';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'top';
+                    ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(dormTitle ? `${dormTitle} • DERS BAZLI BAŞARI SIRALAMASI` : 'DERS BAZLI BAŞARI SIRALAMASI', m, 28 * scale);
+
+                    ctx.fillStyle = '#0f2942';
+                    ctx.font = `800 ${Math.round(15 * scale)}px Georgia, serif`;
+                    ctx.fillText(`${courseName}${part > 1 ? ' (Devam)' : ''}`, m, 41 * scale);
+
+                    ctx.fillStyle = '#475569';
+                    ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Ders Ortalaması: ${avgNum.toFixed(1).replace('.', ',')}  |  Geçen: ${passCnt}/${recs.length}`, m, 62 * scale);
+
+                    let curY = 82 * scale;
+                    const thH = 24 * scale;
+                    ctx.fillStyle = '#14304a';
+                    ctx.fillRect(m, curY, contentW, thH);
+
+                    const colSira = m + 18 * scale;
+                    const colName = m + 42 * scale;
+                    const colDYB = m + 340 * scale;
+                    const colPuan = m + 426 * scale;
+                    const colDurum = m + contentW - 36 * scale;
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = `bold ${Math.round(7.8 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Sıra', colSira, curY + thH / 2);
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Talebe Adı Soyadı', colName, curY + thH / 2);
+                    ctx.textAlign = 'center';
+                    ctx.fillText('D / Y / B', colDYB, curY + thH / 2);
+                    ctx.fillText('Puan', colPuan, curY + thH / 2);
+                    ctx.fillText('Durum', colDurum, curY + thH / 2);
+                    curY += thH;
+
+                    const rowH = 19.8 * scale;
+                    chunk.forEach((rec, i) => {
+                        const globalRank = offset + i + 1;
+                        const cr = rec.results.find(c => c.courseName === courseName);
+                        const passed = cr.score >= 50;
+                        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+                        ctx.fillRect(m, curY, contentW, rowH);
+                        ctx.strokeStyle = '#e2e8f0';
+                        ctx.lineWidth = 0.6 * scale;
+                        ctx.beginPath(); ctx.moveTo(m, curY + rowH); ctx.lineTo(W - m, curY + rowH); ctx.stroke();
+
+                        const midY = curY + rowH / 2;
+                        ctx.textBaseline = 'middle';
+                        ctx.textAlign = 'center';
+                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                        ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(String(globalRank), colSira, midY);
+
+                        ctx.textAlign = 'left';
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillText(rec.studentName.slice(0, 38), colName, midY);
+
+                        ctx.textAlign = 'center';
+                        ctx.fillStyle = '#334155';
+                        ctx.font = `500 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(`${cr.correct} / ${cr.wrong} / ${cr.empty}`, colDYB, midY);
+
+                        ctx.fillStyle = passed ? '#047857' : '#dc2626';
+                        ctx.font = `800 ${Math.round(8.4 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(String(cr.score), colPuan, midY);
+                        ctx.font = `bold ${Math.round(7.5 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(passed ? 'GEÇTİ' : 'KALDI', colDurum, midY);
+
+                        curY += rowH;
+                    });
+
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 0.7 * scale;
+                    ctx.beginPath(); ctx.moveTo(m, H - 26 * scale); ctx.lineTo(W - m, H - 26 * scale); ctx.stroke();
+                    ctx.fillStyle = '#64748b';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Hasbî Eğitim Faaliyetleri • Resmî belge değildir (Bireysel deneme sıralaması)', m, H - 15 * scale);
+                    ctx.textAlign = 'right';
+                    ctx.fillText(`Sayfa ${part} / ${totalPages}`, W - m, H - 15 * scale);
+
+                    addPageCanvas(cnv, false);
+                    offset += chunkLen;
+                    part++;
+                }
+            };
+
+            const activeCourse = omrState.activeCourseFilter || '';
+            let exportMode = 'overall';
+            let flatRecs = sortClassRecordsFair(omrState.classRecords);
+            let fileSuffix = '';
+            let toastMsg = 'Sınıf Başarı Sıralaması PDF olarak indirildi!';
+
+            if (activeCourse) {
+                exportMode = 'course';
+                drawSingleCoursePages(activeCourse);
+                flatRecs = omrState.classRecords.filter(r => (r.results || []).some(c => c.courseName === activeCourse));
+                fileSuffix = ` - ${activeCourse}`;
+                toastMsg = `${activeCourse} dersi sıralaması (${flatRecs.length} talebe) PDF olarak indirildi!`;
+            } else if (omrState.activeGroupKey === 'all' && groups.length > 1) {
+                exportMode = 'overall';
+                drawOverallSummaryPages(omrState.classRecords);
+                toastMsg = `Tüm sınıf (${flatRecs.length} talebe) tek birleşik sıralama PDF'i olarak indirildi!`;
+            } else {
+                exportMode = 'group';
+                selectedGroups.forEach((g, idx) => drawGroupPages(g, idx, selectedGroups.length));
+                flatRecs = selectedGroups.flatMap(g => g.records);
+                fileSuffix = selectedGroups.length === 1 && groups.length > 1
+                    ? ` - ${selectedGroups[0].label}`
+                    : '';
+            }
+
             const filePrefix = dormTitle || 'AÖL';
             const outName = `${filePrefix} - Sınıf Başarı Sıralaması${fileSuffix}.pdf`.replace(/[\/:*?"<>|]/g, '');
             const pdfBlob = doc.output('blob');
-            const flatRecs = selectedGroups.flatMap(g => g.records);
             presentExportOutput({
-                title: `Sınıf Başarı Sıralaması (${flatRecs.length} Talebe)`,
+                title: exportMode === 'course'
+                    ? `${activeCourse} Sıralaması (${flatRecs.length} Talebe)`
+                    : `Sınıf Başarı Sıralaması (${flatRecs.length} Talebe)`,
                 files: [{ name: outName, blob: pdfBlob, mime: 'application/pdf' }],
                 previewCanvas: firstRankingCanvas,
                 whatsappText: buildClassRankingWhatsAppSummary(flatRecs, dormTitle),
-                toastMessage: selectedGroups.length > 1
-                    ? `${selectedGroups.length} ders grubu ayrı sayfalarda (6+ dersliler yatay A4) PDF olarak indirildi!`
-                    : 'Sınıf Başarı Sıralaması PDF olarak indirildi!'
+                toastMessage: toastMsg
             });
         }
 
@@ -9503,7 +10160,7 @@
             btnRe?.addEventListener('click', () => { close(); banner?.classList.remove('hidden'); });
         })();
 
-        // Online Sınav Modülü Köprüsü (quiz.js ile güvenli veri paylaşımı)
+        // Online Sınav & Gelişim Takibi Modül Köprüsü (quiz.js ve progress.js ile güvenli veri paylaşımı)
         window.aolAppBridge = {
             state,
             handleFilesUpload,
@@ -9514,7 +10171,30 @@
             formatCourseFooterLabel,
             trackEvent,
             presentExportOutput,
-            validateBeforeExport
+            validateBeforeExport,
+            getOmrClassRecords: () => omrState.classRecords || [],
+            drawEmblem: (ctx, x, y, size) => {
+                ctx.save();
+                const cx = x + size / 2;
+                const cy = y + size / 2;
+                const r = size * 0.54;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+                ctx.lineWidth = Math.max(1, size * 0.035);
+                ctx.beginPath();
+                ctx.arc(cx, cy, r + size * 0.04, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                const pad = size * 0.05;
+                if (typeof drawSeljukColorLogo === 'function') {
+                    drawSeljukColorLogo(ctx, x + pad, y + pad, size - pad * 2);
+                } else {
+                    drawOttomanMosqueEmblem(ctx, x + pad, y + pad, size - pad * 2);
+                }
+            }
         };
 
         // PWA Service Worker Kaydı (Çevrimdışı Hızlı Çalışma & Uygulama Olarak Yükleme)
@@ -9526,5 +10206,6 @@
 
     </script>
     <script src="./quiz.js?v=4"></script>
+    <script src="./progress.js?v=1"></script>
 </body>
 </html>
