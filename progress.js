@@ -106,6 +106,11 @@
             const totalEmpty = results.reduce((s, x) => s + x.empty, 0);
             const avgScore = Math.round(results.reduce((s, x) => s + x.score, 0) / results.length);
             const passedCount = results.filter(x => x.score >= 50).length;
+            const bridge = getBridge();
+            const isIhl = bridge?.isIhlCourseList ? bridge.isIhlCourseList(results) : false;
+            const getCr = bridge?.getCourseCredit || (() => 2);
+            const earnedCredits = results.reduce((s, x) => s + (x.score >= 50 ? getCr(x.courseName, isIhl) : 0), 0);
+            const totalCredits = results.reduce((s, x) => s + getCr(x.courseName, isIhl), 0);
             out.push({
                 key: normalizeStudentKey(studentName),
                 studentName,
@@ -117,7 +122,9 @@
                 totalEmpty,
                 avgScore,
                 passedCount,
-                totalCourses: results.length
+                totalCourses: results.length,
+                earnedCredits,
+                totalCredits
             });
         }
         return out;

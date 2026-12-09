@@ -885,6 +885,7 @@
                                             <th class="py-2 px-2 text-center font-semibold text-rose-600">Yanlış</th>
                                             <th class="py-2 px-2 text-center font-semibold text-slate-500">Boş</th>
                                             <th class="py-2 px-2 text-center font-bold text-slate-800">Puan</th>
+                                            <th class="py-2 px-2 text-center font-bold text-indigo-700">Kredi</th>
                                             <th class="py-2 pl-2 text-center font-semibold">Durum</th>
                                         </tr>
                                     </thead>
@@ -2040,7 +2041,7 @@
             const lines = [
                 `🏆 ${head}`,
                 ...recs.slice(0, 30).map((r, i) =>
-                    `${i + 1}. ${r.studentName} — Ort: *${r.avgScore}* (${r.passedCount}/${r.totalCourses} geçti)`
+                    `${i + 1}. ${r.studentName} — *${r.earnedCredits || 0}/${r.totalCredits || 0} Kredi* • ${r.totalCorrect} Doğru (${r.passedCount}/${r.totalCourses} geçti, Ort: ${r.avgScore})`
                 )
             ];
             return lines.join('\n');
@@ -7629,8 +7630,109 @@
                 .join('|');
         }
 
+        // =========================================================================
+        // RESMÎ MEB AÖL (TTKB 18/10/2023-64) & AÖİHL KREDİ HESAPLAMA MOTORU
+        // =========================================================================
+        function isIhlCourseList(results) {
+            return (results || []).some(r => {
+                const raw = String(r?.courseName || '').toLocaleLowerCase('tr-TR');
+                const isSel = /(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)\b/i.test(raw);
+                if (/(fıkıh|fikih|siyer|akaid|kelam|dinler tarihi|hadis|tefsir|hitabet|mesleki arapça|mesleki arapca)/i.test(raw)) return true;
+                if (!isSel && /(^|\s)(arapça|arapca|kur['’`]?an-ı kerim|kuran-ı kerim)/i.test(raw)) return true;
+                return false;
+            });
+        }
+
+        function getCourseCredit(courseName, isIhl = false) {
+            const raw = String(courseName || '').trim();
+            if (!raw) return 2;
+            const norm = raw
+                .replace(/^\(\d{2,4}\)\s*/, '')
+                .toLocaleLowerCase('tr-TR')
+                .replace(/[’'`]/g, "'")
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            const isSel = /(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)\b/i.test(norm);
+            const numMatch = norm.match(/(\d+)\s*$/);
+            const num = numMatch ? parseInt(numMatch[1], 10) : 0;
+
+            // 1. AÖİHL Alan & Meslek Dersleri
+            if (/(fıkıh|fikih|siyer|kelam|hadis|tefsir|hitabet|kur'an okuma|kur'an'ın ana|dinî musiki|dini musiki|hüsnühat|ebru|tezhip|islam felsefesi|islam tarihi)/i.test(norm)) {
+                return 2;
+            }
+            if (/(dinler tarihi|akaid|islam ahlakı|tasavvuf kültürü)/i.test(norm)) {
+                return 1;
+            }
+            if (/mesleki arapça|mesleki arapca/i.test(norm)) {
+                return (num && num >= 7) ? 2 : 3;
+            }
+            if (!isSel && /(^|\s)(arapça|arapca)\b/i.test(norm)) {
+                return (num && num <= 2) ? 4 : 3;
+            }
+            if (!isSel && /kur'an-ı kerim|kuran-ı kerim/i.test(norm)) {
+                if (num && num <= 2) return 5;
+                if (num && num >= 7) return 3;
+                return 4;
+            }
+            if (/temel dinî bilgiler|temel dini bilgiler/i.test(norm)) {
+                return isSel ? 2 : (isIhl ? 1 : 2);
+            }
+            if (/osmanlı türkçesi|osmanli turkcesi/i.test(norm)) {
+                return isSel ? 2 : (isIhl ? 1 : 2);
+            }
+
+            // 2. Seçmeli Dersler (AÖL TTKB 18/10/2023-64 + AÖİHL Seçmeli)
+            if (isSel) {
+                if (/birinci yabancı dil|1\.?\s*yabancı dil/i.test(norm)) return 12;
+                if (/temel matematik/i.test(norm)) return 2;
+                if (/matematik uygulamaları/i.test(norm)) return 3;
+                if (/matematik/i.test(norm)) return 6;
+                if (/ortak türk edebiyatı/i.test(norm)) return 2;
+                if (/türk dili|edebiyat/i.test(norm)) return 5;
+                if (/çağdaş türk|cagdas turk/i.test(norm)) return 4;
+                if (/türk kültür ve medeniyet/i.test(norm)) return 4;
+                if (/proje tasarımı/i.test(norm)) return 4;
+                if (/ikinci yabancı dil|2\.?\s*yabancı dil/i.test(norm)) return 4;
+                if (/(fizik|kimya|biyoloji)/i.test(norm)) return 4;
+                if (/türk dünyası coğrafyası/i.test(norm)) return 2;
+                if (/coğrafya|cografya/i.test(norm)) return 4;
+                if (/(ortak türk tarihi|türk düşünce tarihi|islam bilim tarihi|islam tarihi)/i.test(norm)) return 2;
+                if (/tarih/i.test(norm)) return 4;
+                if (/(fen bilimleri uygulamaları|sosyal bilim çalışmaları)/i.test(norm)) return 3;
+                if (/bilişim teknolojileri|bilisim teknolojileri/i.test(norm)) return (num && num <= 2) ? 1 : 3;
+                if (/(spor eğitimi|sanat eğitimi)/i.test(norm)) return (num && num >= 5) ? 2 : 3;
+                if (/(demokrasi ve insan hakları|adabı muaşeret|adabımuaşeret)/i.test(norm)) return 1;
+                return 2;
+            }
+
+            // 3. Ortak (Zorunlu) Dersler
+            if (/matematik/i.test(norm)) return 6;
+            if (/türk dili|edebiyat/i.test(norm)) return 5;
+            if (/(yabancı dil|ingilizce|almanca|fransızca|fransizca)/i.test(norm)) {
+                return isIhl ? ((num && num <= 2) ? 5 : 2) : 4;
+            }
+            if (/(sağlık bilgisi|saglik bilgisi|trafik kültürü)/i.test(norm)) return 1;
+            if (/(din kültürü|din kulturu|tarih|inkılap|inkilap|ink\.|coğrafya|cografya|fizik|kimya|biyoloji|felsefe)/i.test(norm)) return 2;
+
+            return 2;
+        }
+
         function recalcStudentRecordStats(rec) {
             const res = rec.results || [];
+            const isIhl = isIhlCourseList(res);
+            let earnedCredits = 0;
+            let totalCredits = 0;
+            for (const r of res) {
+                const cr = getCourseCredit(r.courseName, isIhl);
+                r.credit = cr;
+                r.earnedCredit = r.score >= 50 ? cr : 0;
+                totalCredits += cr;
+                earnedCredits += r.earnedCredit;
+            }
+            rec.isIhl = isIhl;
+            rec.earnedCredits = earnedCredits;
+            rec.totalCredits = totalCredits;
             rec.totalCorrect = res.reduce((s, r) => s + r.correct, 0);
             rec.totalWrong = res.reduce((s, r) => s + r.wrong, 0);
             rec.totalEmpty = res.reduce((s, r) => s + r.empty, 0);
@@ -7663,12 +7765,17 @@
         omrState.activeCourseFilter = '';
 
         function sortClassRecordsFair(list) {
+            // Resmî AÖL Kredi Esaslı Sıralama:
+            // 1) Kazanılan Gerçek Kredi -> 2) Toplam Doğru (Net) -> 3) Geçme Oranı (%) -> 4) Ortalama -> İsim
             return [...list].sort((a, b) => {
+                const ecA = Number(a.earnedCredits) || 0;
+                const ecB = Number(b.earnedCredits) || 0;
+                if (ecB !== ecA) return ecB - ecA;
+                if ((b.totalCorrect || 0) !== (a.totalCorrect || 0)) return (b.totalCorrect || 0) - (a.totalCorrect || 0);
                 const rateA = a.totalCourses > 0 ? (a.passedCount / a.totalCourses) : 0;
                 const rateB = b.totalCourses > 0 ? (b.passedCount / b.totalCourses) : 0;
                 if (Math.abs(rateB - rateA) > 0.0001) return rateB - rateA;
-                if (b.avgScore !== a.avgScore) return b.avgScore - a.avgScore;
-                if (b.totalCorrect !== a.totalCorrect) return b.totalCorrect - a.totalCorrect;
+                if ((b.avgScore || 0) !== (a.avgScore || 0)) return (b.avgScore || 0) - (a.avgScore || 0);
                 return a.studentName.localeCompare(b.studentName, 'tr');
             });
         }
@@ -8063,6 +8170,9 @@
             const classAvg = activeRecs.length > 0
                 ? (activeRecs.reduce((s, r) => s + r.avgScore, 0) / activeRecs.length).toFixed(1).replace('.', ',')
                 : '0,0';
+            const classCreditAvg = activeRecs.length > 0
+                ? (activeRecs.reduce((s, r) => s + (r.earnedCredits || 0), 0) / activeRecs.length).toFixed(1).replace('.', ',')
+                : '0,0';
 
             if (viewMode === 'course') {
                 const cAvg = activeRecs.length > 0
@@ -8070,9 +8180,9 @@
                     : '0,0';
                 subtitle.textContent = `${selectedCourse} Dersi Sıralaması • ${activeRecs.length} Talebe • Ders Ortalaması: ${cAvg} Puan`;
             } else if (viewMode === 'group') {
-                subtitle.textContent = `${activeRecs.length} Talebe (${groupCourses.length} Ortak Ders) • Grup Ortalaması: ${classAvg} Puan • Sıralama: Geçme Oranı → Ortalama`;
+                subtitle.textContent = `${activeRecs.length} Talebe (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Toplam Doğru`;
             } else {
-                subtitle.textContent = `${allRecs.length} Talebe (${groups.length} Farklı Ders Grubu) • Genel Ortalama: ${classAvg} Puan • Detaylı ders puanları için yukarıdan grup seçin`;
+                subtitle.textContent = `${allRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Genel Ort: ${classAvg} Puan • Sıralama: Kazanılan Kredi → Toplam Doğru`;
             }
 
             // Üstteki indirme butonları ve ders filtresi kısayolunu aktif seçime göre canlı güncelle
@@ -8167,8 +8277,9 @@
                         <th class="py-2 px-2 font-semibold">Talebe Adı Soyadı</th>
                         <th class="py-2 px-2 font-semibold">Girdiği Ders Paketi</th>
                         <th class="py-2 px-2 text-center font-semibold">D / Y / B</th>
-                        <th class="py-2 px-2 text-center font-semibold">Geçilen (%)</th>
-                        <th class="py-2 px-2 text-center font-bold text-slate-900">Ortalama</th>
+                        <th class="py-2 px-2 text-center font-semibold">Geçilen</th>
+                        <th class="py-2 px-2 text-center font-extrabold text-indigo-800">Kredi ★</th>
+                        <th class="py-2 px-2 text-center font-semibold text-slate-600">Ort.</th>
                         <th class="py-2 pl-2 text-right font-semibold">İşlem</th>
                     </tr>
                 `;
@@ -8177,6 +8288,9 @@
                     const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`));
                     const scoreCls = rec.avgScore >= 60 ? 'text-emerald-700' : (rec.avgScore >= 50 ? 'text-blue-700' : 'text-rose-600');
                     const passPct = rec.totalCourses > 0 ? Math.round((rec.passedCount / rec.totalCourses) * 100) : 0;
+                    const ec = rec.earnedCredits || 0;
+                    const tc = rec.totalCredits || 0;
+                    const crCls = (tc > 0 && ec === tc) ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : (ec >= tc * 0.5 ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200');
                     const grp = groups.find(g => g.key === getRecordCoursePackKey(rec));
                     const packLabel = grp ? grp.shortLabel : `${rec.totalCourses} Ders`;
                     return `
@@ -8187,10 +8301,11 @@
                             </td>
                             <td class="py-2 px-2 text-[11px] text-slate-600">${packLabel}</td>
                             <td class="py-2 px-2 text-center text-slate-600 font-medium whitespace-nowrap">${rec.totalCorrect} / ${rec.totalWrong} / ${rec.totalEmpty}</td>
+                            <td class="py-2 px-2 text-center whitespace-nowrap text-[11px] font-semibold text-slate-700">${rec.passedCount}/${rec.totalCourses} <span class="text-slate-400">(%${passPct})</span></td>
                             <td class="py-2 px-2 text-center whitespace-nowrap">
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${passPct === 100 ? 'bg-emerald-100 text-emerald-800' : (passPct >= 50 ? 'bg-blue-50 text-blue-800' : 'bg-rose-50 text-rose-700')}">${rec.passedCount}/${rec.totalCourses} (%${passPct})</span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${crCls}">${ec} / ${tc}</span>
                             </td>
-                            <td class="py-2 px-2 text-center font-extrabold ${scoreCls}">${rec.avgScore}</td>
+                            <td class="py-2 px-2 text-center font-bold ${scoreCls}">${rec.avgScore}</td>
                             <td class="py-2 pl-2 text-right whitespace-nowrap">
                                 <button type="button" onclick="downloadSingleKarneById('${rec.id}')" class="text-[11px] font-semibold bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 px-2 py-1 rounded-lg transition mr-1">Karne</button>
                                 <button type="button" onclick="removeClassRecordById('${rec.id}')" class="text-[11px] font-semibold bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 px-1.5 py-1 rounded-lg transition" title="Listeden çıkar">×</button>
@@ -8206,8 +8321,8 @@
                         <th class="py-2 px-2 font-semibold whitespace-nowrap">Talebe Adı Soyadı</th>
                         ${groupCourses.map(cn => `<th class="py-2 px-1.5 text-center font-semibold text-slate-700 text-[11px] leading-tight">${cn}</th>`).join('')}
                         <th class="py-2 px-2 text-center font-semibold text-slate-600 whitespace-nowrap">D / Y / B</th>
-                        <th class="py-2 px-2 text-center font-semibold whitespace-nowrap">Geçilen</th>
-                        <th class="py-2 px-2 text-center font-bold text-slate-900">Ort.</th>
+                        <th class="py-2 px-2 text-center font-extrabold text-indigo-800 whitespace-nowrap">Kredi ★</th>
+                        <th class="py-2 px-2 text-center font-semibold text-slate-600">Ort.</th>
                         <th class="py-2 pl-2 text-right font-semibold">İşlem</th>
                     </tr>
                 `;
@@ -8215,6 +8330,9 @@
                     const rank = i + 1;
                     const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`));
                     const scoreCls = rec.avgScore >= 60 ? 'text-emerald-700' : (rec.avgScore >= 50 ? 'text-blue-700' : 'text-rose-600');
+                    const ec = rec.earnedCredits || 0;
+                    const tc = rec.totalCredits || 0;
+                    const crCls = (tc > 0 && ec === tc) ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : (ec >= tc * 0.5 ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200');
                     const courseCells = groupCourses.map(cn => {
                         const found = (rec.results || []).find(r => r.courseName === cn);
                         if (!found) return `<td class="py-2 px-1.5 text-center text-slate-300">-</td>`;
@@ -8231,9 +8349,9 @@
                             ${courseCells}
                             <td class="py-2 px-2 text-center text-slate-600 font-medium whitespace-nowrap">${rec.totalCorrect} / ${rec.totalWrong} / ${rec.totalEmpty}</td>
                             <td class="py-2 px-2 text-center whitespace-nowrap">
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${rec.passedCount === rec.totalCourses && rec.totalCourses > 0 ? 'bg-emerald-100 text-emerald-800' : (rec.passedCount > 0 ? 'bg-blue-50 text-blue-800' : 'bg-rose-50 text-rose-700')}">${rec.passedCount}/${rec.totalCourses}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${crCls}">${ec}/${tc}</span>
                             </td>
-                            <td class="py-2 px-2 text-center font-extrabold ${scoreCls}">${rec.avgScore}</td>
+                            <td class="py-2 px-2 text-center font-bold ${scoreCls}">${rec.avgScore}</td>
                             <td class="py-2 pl-2 text-right whitespace-nowrap">
                                 <button type="button" onclick="downloadSingleKarneById('${rec.id}')" class="text-[11px] font-semibold bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 px-2 py-1 rounded-lg transition mr-1">Karne</button>
                                 <button type="button" onclick="removeClassRecordById('${rec.id}')" class="text-[11px] font-semibold bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 px-1.5 py-1 rounded-lg transition" title="Listeden çıkar">×</button>
@@ -8372,13 +8490,15 @@
                 ctx.fillText(badgeText, bx + bw / 2, curY + 21 * scale);
             }
 
-            // 3. 4 Özet KPI Kutusu
+            // 3. 4 Özet KPI Kutusu (Kazanılan Kredi Öncelikli)
             curY += 54 * scale;
+            const ecRec = record.earnedCredits ?? (record.results || []).reduce((s, r) => s + (r.score >= 50 ? getCourseCredit(r.courseName, record.isIhl) : 0), 0);
+            const tcRec = record.totalCredits ?? (record.results || []).reduce((s, r) => s + getCourseCredit(r.courseName, record.isIhl), 0);
             const kpis = [
-                { label: 'ORTALAMA PUAN', val: `${record.avgScore} / 100`, bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8' },
-                { label: 'TOPLAM DOĞRU', val: String(record.totalCorrect), bg: '#ecfdf5', border: '#a7f3d0', color: '#047857' },
-                { label: 'YANLIŞ / BOŞ', val: `${record.totalWrong} Y  /  ${record.totalEmpty} B`, bg: '#fff1f2', border: '#fecdd3', color: '#be123c' },
-                { label: 'GEÇİLEN DERS', val: `${record.passedCount} / ${record.totalCourses}`, bg: '#f8fafc', border: '#cbd5e1', color: '#0f172a' }
+                { label: 'KAZANILAN KREDİ', val: `${ecRec} / ${tcRec}`, bg: '#eef2ff', border: '#c7d2fe', color: '#3730a3' },
+                { label: 'TOPLAM DOĞRU', val: `${record.totalCorrect} Doğru`, bg: '#ecfdf5', border: '#a7f3d0', color: '#047857' },
+                { label: 'GEÇİLEN DERS', val: `${record.passedCount} / ${record.totalCourses}`, bg: '#f8fafc', border: '#cbd5e1', color: '#0f172a' },
+                { label: 'ORTALAMA PUAN', val: `${record.avgScore} / 100`, bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8' }
             ];
             const kpiGap = 10 * scale;
             const kpiW = (contentW - kpiGap * 3) / 4;
@@ -8402,12 +8522,12 @@
                 ctx.fillText(k.val, kx + kpiW / 2, curY + 34 * scale);
             });
 
-            // 4. Ders Bazlı Performans Tablosu + Görsel Bar
+            // 4. Ders Bazlı Performans Tablosu + Görsel Bar + Kredi
             curY += kpiH + 20 * scale;
             ctx.fillStyle = '#0f172a';
             ctx.textAlign = 'left';
             ctx.font = `bold ${Math.round(10.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText('DERS BAZLI PERFORMANS TABLOSU', m, curY);
+            ctx.fillText('DERS BAZLI PERFORMANS VE KREDİ TABLOSU', m, curY);
             curY += 12 * scale;
 
             const thH = 22 * scale;
@@ -8419,11 +8539,12 @@
             ctx.textAlign = 'left';
             ctx.fillText('Ders Adı', m + 10 * scale, curY + thH / 2);
             ctx.textAlign = 'center';
-            ctx.fillText('Doğru', m + 195 * scale, curY + thH / 2);
-            ctx.fillText('Yanlış', m + 235 * scale, curY + thH / 2);
-            ctx.fillText('Boş', m + 275 * scale, curY + thH / 2);
-            ctx.fillText('Başarı Grafiği', m + 355 * scale, curY + thH / 2);
-            ctx.fillText('Puan', m + 440 * scale, curY + thH / 2);
+            ctx.fillText('Doğru', m + 184 * scale, curY + thH / 2);
+            ctx.fillText('Yanlış', m + 218 * scale, curY + thH / 2);
+            ctx.fillText('Boş', m + 250 * scale, curY + thH / 2);
+            ctx.fillText('Başarı Grafiği', m + 318 * scale, curY + thH / 2);
+            ctx.fillText('Puan', m + 390 * scale, curY + thH / 2);
+            ctx.fillText('Kredi', m + 436 * scale, curY + thH / 2);
             ctx.fillText('Durum', m + 492 * scale, curY + thH / 2);
             curY += thH;
 
@@ -8443,6 +8564,7 @@
 
             record.results.forEach((r, idx) => {
                 const passed = r.score >= 50;
+                const crVal = r.credit || getCourseCredit(r.courseName, record.isIhl);
                 ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
                 ctx.fillRect(m, curY, contentW, rowH);
                 ctx.strokeStyle = '#e2e8f0';
@@ -8453,20 +8575,20 @@
                 ctx.fillStyle = '#0f172a';
                 ctx.textAlign = 'left';
                 ctx.font = `bold ${tblFontPx}px Inter, sans-serif`;
-                const dName = r.courseName.length > 26 ? r.courseName.slice(0, 25) + '…' : r.courseName;
+                const dName = r.courseName.length > 25 ? r.courseName.slice(0, 24) + '…' : r.courseName;
                 ctx.fillText(dName, m + 10 * scale, midY);
 
                 ctx.textAlign = 'center';
                 ctx.fillStyle = '#047857';
-                ctx.fillText(String(r.correct), m + 195 * scale, midY);
+                ctx.fillText(String(r.correct), m + 184 * scale, midY);
                 ctx.fillStyle = '#be123c';
-                ctx.fillText(String(r.wrong), m + 235 * scale, midY);
+                ctx.fillText(String(r.wrong), m + 218 * scale, midY);
                 ctx.fillStyle = '#64748b';
-                ctx.fillText(String(r.empty), m + 275 * scale, midY);
+                ctx.fillText(String(r.empty), m + 250 * scale, midY);
 
                 // Görsel Puan Çubuğu
-                const barX = m + 305 * scale;
-                const barW = 100 * scale;
+                const barX = m + 276 * scale;
+                const barW = 84 * scale;
                 ctx.fillStyle = '#e2e8f0';
                 ctx.fillRect(barX, midY - barH / 2, barW, barH);
                 ctx.fillStyle = passed ? '#10b981' : '#f43f5e';
@@ -8474,7 +8596,12 @@
 
                 ctx.fillStyle = '#0f172a';
                 ctx.font = `800 ${scoreFontPx}px Inter, sans-serif`;
-                ctx.fillText(String(r.score), m + 440 * scale, midY);
+                ctx.fillText(String(r.score), m + 390 * scale, midY);
+
+                // Kredi Hücresi (+5 veya 0/5)
+                ctx.fillStyle = passed ? '#3730a3' : '#94a3b8';
+                ctx.font = `bold ${tblFontPx}px Inter, sans-serif`;
+                ctx.fillText(passed ? `+${crVal}` : `0/${crVal}`, m + 436 * scale, midY);
 
                 // Geçti/Kaldı Rozeti
                 const bW = 46 * scale;
@@ -8986,6 +9113,8 @@
 
                 const classAvgNum = recs.reduce((s, r) => s + r.avgScore, 0) / recs.length;
                 const classAvgStr = classAvgNum.toFixed(1).replace('.', ',');
+                const avgCreditNum = recs.reduce((s, r) => s + (r.earnedCredits || 0), 0) / recs.length;
+                const avgCreditStr = avgCreditNum.toFixed(1).replace('.', ',');
                 const topStudent = recs[0];
                 const totalCoursesAll = recs.reduce((s, r) => s + (r.totalCourses || 0), 0);
                 const totalPassedAll = recs.reduce((s, r) => s + (r.passedCount || 0), 0);
@@ -9029,7 +9158,7 @@
 
                     ctx.fillStyle = '#475569';
                     ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
-                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Toplam ${uniqueCoursesCount} Farklı Ders  |  Sıralama: Geçme Oranı → Ortalama Puan`, m, 62 * scale);
+                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  ${uniqueCoursesCount} Farklı Ders  |  Sıralama: Kazanılan Kredi → Toplam Doğru`, m, 62 * scale);
 
                     let curY = 78 * scale;
 
@@ -9043,8 +9172,8 @@
                         ctx.strokeRect(m, curY, contentW, kpiH);
 
                         const kpis = [
-                            { label: 'Sınıf Ortalaması', val: classAvgStr, sub: '100 puan üzerinden' },
-                            { label: 'Sınıf Birincisi', val: String(topStudent.avgScore), sub: topStudent.studentName.slice(0, 22) },
+                            { label: 'Ortalama Kredi', val: `${avgCreditStr} Kredi`, sub: `Ort. Puan: ${classAvgStr}` },
+                            { label: 'Sınıf Birincisi', val: `${topStudent.earnedCredits || 0} Kredi`, sub: topStudent.studentName.slice(0, 22) },
                             { label: 'Genel Geçme Oranı', val: avgPassPctStr, sub: `${totalPassedAll}/${totalCoursesAll} ders geçildi` },
                             { label: 'Tüm Dersleri Geçen', val: `${allPassedCount} / ${recs.length}`, sub: 'eksiksiz başarılı' }
                         ];
@@ -9068,17 +9197,17 @@
                         curY += kpiH + 14 * scale;
                     }
 
-                    // Tablo Başlığı (7 Temiz Sütun)
+                    // Tablo Başlığı (7 Temiz Sütun — Kredi Öncelikli)
                     const thH = 24 * scale;
                     ctx.fillStyle = '#14304a';
                     ctx.fillRect(m, curY, contentW, thH);
 
                     const colSira = m + 16 * scale;
                     const colName = m + 36 * scale;
-                    const colDers = m + 258 * scale;
-                    const colDYB = m + 324 * scale;
-                    const colGec = m + 398 * scale;
-                    const colPct = m + 458 * scale;
+                    const colDers = m + 252 * scale;
+                    const colDYB = m + 318 * scale;
+                    const colGec = m + 388 * scale;
+                    const colKredi = m + 452 * scale;
                     const colOrt = m + contentW - 22 * scale;
 
                     ctx.fillStyle = '#ffffff';
@@ -9092,7 +9221,7 @@
                     ctx.fillText('Ders', colDers, curY + thH / 2);
                     ctx.fillText('D / Y / B', colDYB, curY + thH / 2);
                     ctx.fillText('Geçilen', colGec, curY + thH / 2);
-                    ctx.fillText('Başarı %', colPct, curY + thH / 2);
+                    ctx.fillText('Kredi', colKredi, curY + thH / 2);
                     ctx.fillText('Ort.', colOrt, curY + thH / 2);
                     curY += thH;
 
@@ -9115,7 +9244,7 @@
                         ctx.textAlign = 'left';
                         ctx.fillStyle = '#0f172a';
                         ctx.font = `bold ${Math.round(7.9 * scale)}px Inter, sans-serif`;
-                        const dispName = rec.studentName.length > 34 ? rec.studentName.slice(0, 33) + '…' : rec.studentName;
+                        const dispName = rec.studentName.length > 33 ? rec.studentName.slice(0, 32) + '…' : rec.studentName;
                         ctx.fillText(dispName, colName, midY);
 
                         ctx.textAlign = 'center';
@@ -9128,13 +9257,18 @@
                         ctx.fillText(`${rec.totalCorrect} / ${rec.totalWrong} / ${rec.totalEmpty}`, colDYB, midY);
 
                         const passPct = rec.totalCourses > 0 ? Math.round((rec.passedCount / rec.totalCourses) * 100) : 0;
-                        ctx.fillStyle = passPct === 100 ? '#047857' : (passPct >= 50 ? '#1d4ed8' : '#dc2626');
-                        ctx.font = `bold ${Math.round(7.6 * scale)}px Inter, sans-serif`;
+                        ctx.fillStyle = passPct === 100 ? '#047857' : (passPct >= 50 ? '#334155' : '#dc2626');
+                        ctx.font = `600 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
                         ctx.fillText(`${rec.passedCount} / ${rec.totalCourses}`, colGec, midY);
-                        ctx.fillText(`%${passPct}`, colPct, midY);
 
-                        ctx.fillStyle = rec.avgScore >= 50 ? '#0f2942' : '#dc2626';
-                        ctx.font = `800 ${Math.round(8.4 * scale)}px Inter, sans-serif`;
+                        const ec = rec.earnedCredits || 0;
+                        const tc = rec.totalCredits || 0;
+                        ctx.fillStyle = (tc > 0 && ec === tc) ? '#047857' : (ec >= tc * 0.5 ? '#3730a3' : '#dc2626');
+                        ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(`${ec} / ${tc}`, colKredi, midY);
+
+                        ctx.fillStyle = rec.avgScore >= 50 ? '#334155' : '#dc2626';
+                        ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
                         ctx.fillText(String(rec.avgScore), colOrt, midY);
 
                         curY += rowH;
@@ -9154,8 +9288,10 @@
                         ctx.font = `bold ${Math.round(7.8 * scale)}px Inter, sans-serif`;
                         ctx.fillText(`SINIF GENEL ORTALAMASI (${recs.length} Talebe)`, colName, midY);
                         ctx.textAlign = 'center';
-                        ctx.fillText(avgPassPctStr, colPct, midY);
-                        ctx.font = `800 ${Math.round(8.4 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(avgPassPctStr, colGec, midY);
+                        ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(avgCreditStr, colKredi, midY);
+                        ctx.font = `bold ${Math.round(7.8 * scale)}px Inter, sans-serif`;
                         ctx.fillText(classAvgStr, colOrt, midY);
                     }
 
@@ -9432,16 +9568,16 @@
             const colLetter = (cIdx) => XLSX.utils.encode_col(cIdx);
 
             // ================================================================
-            // SEKME 1: SINIF SIRALAMASI (ÖZET + DERS PUANLARI + FORMÜLLER)
+            // SEKME 1: SINIF SIRALAMASI (ÖZET + DERS PUANLARI + KREDİ + FORMÜLLER)
             // ================================================================
             const ws1 = {};
-            const totalCols1 = 2 + courseNames.length + 6; // Sıra, Ad + Dersler + D, Y, B, Geçilen, Ort, Tarih
+            const totalCols1 = 2 + courseNames.length + 7; // Sıra, Ad + Dersler + D, Y, B, Geçilen, Kredi, Ort, Tarih
 
             // Satır 0-1: Kurumsal Başlık Bandı
             setCell(ws1, 0, 0, dormTitle ? `${dormTitle}  •  AÇIK LİSE DENEME SINAVI` : 'AÇIK LİSE DENEME SINAVI', stBanner);
             for (let c = 1; c < totalCols1; c++) setCell(ws1, 0, c, '', stBanner);
 
-            setCell(ws1, 1, 0, `Sınıf Başarı Sıralaması ve Analiz Raporu  |  Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Sıralama: Geçilen Ders → Ortalama`, stSubBanner);
+            setCell(ws1, 1, 0, `Sınıf Başarı Sıralaması ve Analiz Raporu  |  Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Sıralama: Kazanılan Kredi → Toplam Doğru`, stSubBanner);
             for (let c = 1; c < totalCols1; c++) setCell(ws1, 1, c, '', stSubBanner);
 
             // Satır 3-4: 4 Özet KPI Kutusu
@@ -9473,7 +9609,7 @@
 
             // Satır 6: Tablo Başlıkları
             const headerRow1 = 6;
-            const headers1 = ['Sıra', 'Talebe Adı Soyadı', ...courseNames, 'Doğru', 'Yanlış', 'Boş', 'Geçilen', 'Ortalama', 'Tarih'];
+            const headers1 = ['Sıra', 'Talebe Adı Soyadı', ...courseNames, 'Doğru', 'Yanlış', 'Boş', 'Geçilen', 'Kazanılan Kredi', 'Ortalama', 'Tarih'];
             headers1.forEach((h, idx) => {
                 setCell(ws1, headerRow1, idx, h, idx === 1 ? stThLeft : stTh);
             });
@@ -9515,13 +9651,20 @@
                 const passFg = rec.passedCount === rec.totalCourses && rec.totalCourses > 0 ? '15803D' : (rec.passedCount > 0 ? '1D4ED8' : 'BE123C');
                 setCell(ws1, r, baseC + 3, `${rec.passedCount}/${rec.totalCourses}`, makeCellStyle(passBg, passFg, true, 'center'));
 
+                // Kazanılan Kredi
+                const ec = rec.earnedCredits || 0;
+                const tc = rec.totalCredits || 0;
+                const crBg = (tc > 0 && ec === tc) ? 'DCFCE7' : (ec >= tc * 0.5 ? 'E0E7FF' : 'FFE4E6');
+                const crFg = (tc > 0 && ec === tc) ? '15803D' : (ec >= tc * 0.5 ? '3730A3' : 'BE123C');
+                setCell(ws1, r, baseC + 4, ec, makeCellStyle(crBg, crFg, true, 'center', '0'));
+
                 // Ortalama Puan
                 const avgBg = rec.avgScore >= 60 ? 'DCFCE7' : (rec.avgScore >= 50 ? 'EFF6FF' : 'FFE4E6');
                 const avgFg = rec.avgScore >= 60 ? '15803D' : (rec.avgScore >= 50 ? '1D4ED8' : 'BE123C');
-                setCell(ws1, r, baseC + 4, rec.avgScore, makeCellStyle(avgBg, avgFg, true, 'center', '0'));
+                setCell(ws1, r, baseC + 5, rec.avgScore, makeCellStyle(avgBg, avgFg, true, 'center', '0'));
 
                 // Tarih
-                setCell(ws1, r, baseC + 5, rec.dateStr, makeCellStyle(zebraBg, '475569', false, 'center'));
+                setCell(ws1, r, baseC + 6, rec.dateStr, makeCellStyle(zebraBg, '475569', false, 'center'));
             });
 
             // Alt Toplam / Sınıf Ortalaması Satırı (Canlı Excel Formülleriyle)
@@ -9563,9 +9706,12 @@
                 setCell(ws1, avgRow1, col, val, stFooterNum, `AVERAGE(${cl}${excelFirstDataRow}:${cl}${excelLastDataRow})`);
             });
             setCell(ws1, avgRow1, baseC1 + 3, `${allPassedCount}/${recs.length} tam`, { ...stFooterNum, numFmt: undefined });
-            const avgColLetter = colLetter(baseC1 + 4);
-            setCell(ws1, avgRow1, baseC1 + 4, classAvgNum, stFooterNum, `AVERAGE(${avgColLetter}${excelFirstDataRow}:${avgColLetter}${excelLastDataRow})`);
-            setCell(ws1, avgRow1, baseC1 + 5, dateStr, { ...stFooterNum, numFmt: undefined });
+            const crColLetter = colLetter(baseC1 + 4);
+            const avgCreditExcel = Number((recs.reduce((s, r) => s + (r.earnedCredits || 0), 0) / recs.length).toFixed(1));
+            setCell(ws1, avgRow1, baseC1 + 4, avgCreditExcel, stFooterNum, `AVERAGE(${crColLetter}${excelFirstDataRow}:${crColLetter}${excelLastDataRow})`);
+            const avgColLetter = colLetter(baseC1 + 5);
+            setCell(ws1, avgRow1, baseC1 + 5, classAvgNum, stFooterNum, `AVERAGE(${avgColLetter}${excelFirstDataRow}:${avgColLetter}${excelLastDataRow})`);
+            setCell(ws1, avgRow1, baseC1 + 6, dateStr, { ...stFooterNum, numFmt: undefined });
 
             ws1['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: avgRow1, c: totalCols1 - 1 } });
             ws1['!merges'] = merges1;
@@ -9580,6 +9726,7 @@
                 { wch: 9 },
                 { wch: 8 },
                 { wch: 11 },
+                { wch: 15 },
                 { wch: 12 },
                 { wch: 13 }
             ];
@@ -9816,13 +9963,16 @@
 
             const results = record.results || [];
             const analysis = analyzeStudentPerformance(record);
+            const ec = record.earnedCredits || 0;
+            const tc = record.totalCredits || 0;
             const pageSuffix = (record.pageSignatures && record.pageSignatures.length > 1)
                 ? ` • ${record.totalCourses} Ders / ${record.pageSignatures.length} Sayfa`
                 : '';
-            title.textContent = `${record.studentName} — Sınav Sonuç Raporu (Ort: ${record.avgScore}${pageSuffix})`;
+            title.textContent = `${record.studentName} — Sınav Sonuç Raporu (${ec}/${tc} Kredi • Ort: ${record.avgScore}${pageSuffix})`;
 
             tbody.innerHTML = results.map(r => {
                 const passed = r.score >= 50;
+                const crVal = r.credit || getCourseCredit(r.courseName, record.isIhl);
                 return `
                     <tr>
                         <td class="py-2 pr-3 font-bold text-slate-800">${r.courseName}</td>
@@ -9830,6 +9980,7 @@
                         <td class="py-2 px-2 text-center font-bold text-rose-600">${r.wrong}</td>
                         <td class="py-2 px-2 text-center text-slate-500">${r.empty}</td>
                         <td class="py-2 px-2 text-center font-extrabold text-slate-900">${r.score}</td>
+                        <td class="py-2 px-2 text-center font-extrabold ${passed ? 'text-indigo-700' : 'text-slate-400'}">${passed ? `+${crVal}` : `0 / ${crVal}`}</td>
                         <td class="py-2 pl-2 text-center">
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${passed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
                                 ${passed ? 'GEÇTİ' : 'KALDI'}
@@ -10171,11 +10322,15 @@
             const activeResults = activeRec?.results || omrState.lastResults;
             if (!activeResults || activeResults.length === 0) return;
             const studentName = activeRec?.studentName || omrState.qrData?.s || 'Talebe';
+            const ec = activeRec?.earnedCredits || 0;
+            const tc = activeRec?.totalCredits || 0;
             const lines = [
                 `📋 *${studentName} — AÖL Sınav Sonuçları*`,
-                ...activeResults.map(r =>
-                    `• ${r.courseName}: ${r.correct}D ${r.wrong}Y ${r.empty}B → *${r.score} Puan* (${r.score >= 50 ? 'GEÇTİ ✅' : 'KALDI ❌'})`
-                )
+                `🎓 Kazanılan Kredi: *${ec} / ${tc} Kredi*  |  Toplam Doğru: *${activeRec?.totalCorrect || 0}*`,
+                ...activeResults.map(r => {
+                    const crVal = r.credit || getCourseCredit(r.courseName, activeRec?.isIhl);
+                    return `• ${r.courseName}: ${r.correct}D ${r.wrong}Y ${r.empty}B → *${r.score} Puan* (${r.score >= 50 ? `GEÇTİ ✅ +${crVal} Kredi` : `KALDI ❌ 0/${crVal}`})`;
+                })
             ];
             try {
                 await navigator.clipboard.writeText(lines.join('\n'));
@@ -10416,6 +10571,8 @@
             trackEvent,
             presentExportOutput,
             validateBeforeExport,
+            getCourseCredit,
+            isIhlCourseList,
             getOmrClassRecords: () => omrState.classRecords || [],
             drawEmblem: (ctx, x, y, size) => {
                 ctx.save();
