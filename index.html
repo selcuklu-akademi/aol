@@ -639,7 +639,7 @@
                             <button type="button" id="btn-zoom-out" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 transition" title="Uzaklaştır (-)">
                                 <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
                             </button>
-                            <span id="zoom-level" class="text-xs font-semibold text-slate-600 w-10 text-center">100%</span>
+                            <button type="button" id="zoom-level" title="Sayfaya sığdır (tıklayın)" class="text-xs font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 px-1.5 py-1 rounded-md min-w-[44px] text-center transition">78%</button>
                             <button type="button" id="btn-zoom-in" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 transition" title="Yakınlaştır (+)">
                                 <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
                             </button>
@@ -816,28 +816,42 @@
 
                 <!-- SAĞ: Köşe Hizalama & Sonuç Ekranı -->
                 <div class="min-w-0 space-y-5">
-                    <!-- Fotoğraf & 4 Köşe Hizalama Alanı -->
+                    <!-- Fotoğraf & 4 Köşe Hizalama Alanı (Kompakt + Alt Thumbnail Film Şeridi) -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="crop" class="w-4 h-4 text-blue-600"></i>
-                                <h3 class="font-bold text-xs sm:text-sm text-slate-800" id="omr-canvas-title">4 Köşe Hizalama (Mavi noktaları siyah karelere oturtun)</h3>
+                        <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i data-lucide="crop" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-800 truncate" id="omr-canvas-title">4 Köşe Hizalama (Mavi noktaları siyah karelere oturtun)</h3>
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
                                 <div id="omr-student-pages-bar" class="hidden flex items-center gap-1 mr-1"></div>
                                 <button id="btn-omr-view-align" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold transition">Hizalama</button>
                                 <button id="btn-omr-view-result" class="px-2.5 py-1 rounded-lg bg-white text-slate-600 border border-slate-200 font-semibold transition hidden">Okuma Sonucu</button>
-                                <button id="btn-omr-clear-screen" title="Mevcut fotoğrafı temizle (Sınıf listesi korunur)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 font-semibold transition">Ekranı Temizle</button>
+                                <button id="btn-omr-toggle-size" title="Önizlemeyi büyüt veya kompakt boyuta getir" class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200 font-semibold transition flex items-center gap-1">
+                                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                    <span id="omr-toggle-size-lbl">Büyüt</span>
+                                </button>
+                                <button id="btn-omr-toggle-collapse" title="Form fotoğrafını daralt veya aç" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold transition">Gizle</button>
+                                <button id="btn-omr-clear-screen" title="Mevcut fotoğrafı temizle (Sınıf listesi korunur)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 font-semibold transition">Temizle</button>
                             </div>
                         </div>
 
-                        <div class="p-4 bg-slate-100 flex justify-center items-center min-h-[380px] overflow-auto">
-                            <div id="omr-placeholder" class="text-center text-slate-400 py-12">
-                                <i data-lucide="scan-line" class="w-12 h-12 mx-auto mb-2 opacity-40"></i>
+                        <div id="omr-preview-stage" class="p-3 sm:p-4 bg-slate-100/90 flex justify-center items-center min-h-[240px] overflow-auto">
+                            <div id="omr-placeholder" class="text-center text-slate-400 py-10">
+                                <i data-lucide="scan-line" class="w-11 h-11 mx-auto mb-2 opacity-40"></i>
                                 <p class="text-sm font-medium">Başlamak için sol taraftan dolu optik form fotoğrafı yükleyin</p>
                             </div>
-                            <canvas id="omr-align-canvas" class="hidden max-w-full rounded-lg shadow-md border border-slate-300 cursor-crosshair touch-none"></canvas>
-                            <canvas id="omr-warped-canvas" class="hidden max-w-full rounded-lg shadow-md border border-slate-300"></canvas>
+                            <canvas id="omr-align-canvas" class="hidden max-w-full max-h-[430px] w-auto h-auto rounded-lg shadow-md border border-slate-300 cursor-crosshair touch-none"></canvas>
+                            <canvas id="omr-warped-canvas" class="hidden max-w-full max-h-[410px] w-auto h-auto rounded-lg shadow-md border border-slate-300"></canvas>
+                        </div>
+
+                        <!-- Taranan Formlar Alt Thumbnail Film Şeridi (Sınav Hazırla ile aynı ferah mantık) -->
+                        <div id="omr-thumbnail-filmstrip-wrap" class="hidden bg-white border-t border-slate-200 px-3 py-2">
+                            <div class="flex items-center justify-between gap-2 mb-1.5 px-1">
+                                <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500" id="omr-thumb-count-lbl">Okutulan Formlar</span>
+                                <span class="text-[10.5px] text-slate-400">Tıklayıp o talebenin kağıdına geçin</span>
+                            </div>
+                            <div id="omr-thumbnail-strip" class="flex flex-nowrap items-end gap-2 overflow-x-auto thin-x-scroll pb-1 px-0.5"></div>
                         </div>
                     </div>
 
@@ -904,52 +918,52 @@
                             </button>
                         </div>
 
-                        <!-- Açık ve Renkli İndirme & Paylaşım Araç Çubuğu -->
+                        <!-- Açık ve Renkli İndirme & Paylaşım Araç Çubuğu (Kesilmesiz, Seçili Derse Duyarlı) -->
                         <div class="px-4 py-3 bg-gradient-to-r from-slate-50 via-blue-50/40 to-indigo-50/40 border-b border-slate-200">
-                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                                <button id="btn-omr-export-ranking-pdf" class="group text-left px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
+                                <button id="btn-omr-export-ranking-pdf" class="group text-left px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                                         <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
                                     </div>
-                                    <div class="min-w-0">
-                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Sıralama PDF İndir</div>
-                                        <div class="text-[10px] text-slate-300 truncate">Tüm sınıf tek liste</div>
+                                    <div class="min-w-0 leading-tight">
+                                        <div id="omr-rank-pdf-title" class="text-[11px] font-extrabold">Sıralama PDF</div>
+                                        <div id="omr-rank-pdf-sub" class="text-[9.5px] text-slate-300 truncate">Tüm sınıf tek liste</div>
                                     </div>
                                 </button>
-                                <button id="btn-omr-export-all-karneler" class="group text-left px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                <button id="btn-omr-export-all-karneler" class="group text-left px-2.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                                         <i data-lucide="download" class="w-4 h-4 text-white"></i>
                                     </div>
-                                    <div class="min-w-0">
-                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Karneleri İndir</div>
-                                        <div class="text-[10px] text-blue-100 truncate">Hepsi tek PDF</div>
+                                    <div class="min-w-0 leading-tight">
+                                        <div class="text-[11px] font-extrabold">Tüm Karneler</div>
+                                        <div class="text-[9.5px] text-blue-100 truncate">Hepsi tek PDF</div>
                                     </div>
                                 </button>
-                                <button id="btn-omr-export-class-xlsx" class="group text-left px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                <button id="btn-omr-export-class-xlsx" class="group text-left px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                                         <i data-lucide="download" class="w-4 h-4 text-white"></i>
                                     </div>
-                                    <div class="min-w-0">
-                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Excel İndir</div>
-                                        <div class="text-[10px] text-emerald-100 truncate">Detaylı puan tablosu</div>
+                                    <div class="min-w-0 leading-tight">
+                                        <div id="omr-excel-title" class="text-[11px] font-extrabold">Excel İndir</div>
+                                        <div id="omr-excel-sub" class="text-[9.5px] text-emerald-100 truncate">Detaylı puan tablosu</div>
                                     </div>
                                 </button>
-                                <button id="btn-omr-export-pack" class="group text-left px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-2.5" title="Okutulan sonuçları başka cihaza WhatsApp/dosya ile göndermek için paketle">
-                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                <button id="btn-omr-export-pack" class="group text-left px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-2" title="Okutulan sonuçları başka cihaza WhatsApp/dosya ile göndermek için paketle">
+                                    <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                                         <i data-lucide="share-2" class="w-4 h-4 text-white"></i>
                                     </div>
-                                    <div class="min-w-0">
-                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Paketi Paylaş</div>
-                                        <div class="text-[10px] text-indigo-100 truncate">Başka cihazla birleştir</div>
+                                    <div class="min-w-0 leading-tight">
+                                        <div class="text-[11px] font-extrabold">Paketi Paylaş</div>
+                                        <div class="text-[9.5px] text-indigo-100 truncate">Başka cihazla birleştir</div>
                                     </div>
                                 </button>
-                                <button id="btn-omr-save-archive" class="group text-left px-3 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-sm transition flex items-center gap-2.5 col-span-2 sm:col-span-1" title="Bugünkü sınavı Gelişim & Kıyaslama arşivine kaydet">
-                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                <button id="btn-omr-save-archive" class="group text-left px-2.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-sm transition flex items-center gap-2 col-span-2 sm:col-span-1" title="Bugünkü sınavı Gelişim & Kıyaslama arşivine kaydet">
+                                    <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                                         <i data-lucide="trending-up" class="w-4 h-4 text-white"></i>
                                     </div>
-                                    <div class="min-w-0">
-                                        <div class="text-[11.5px] font-extrabold leading-tight truncate">Arşive Kaydet</div>
-                                        <div class="text-[10px] text-rose-100 truncate">Kıyaslamaya ekle</div>
+                                    <div class="min-w-0 leading-tight">
+                                        <div class="text-[11px] font-extrabold">Arşive Kaydet</div>
+                                        <div class="text-[9.5px] text-rose-100 truncate">Kıyaslamaya ekle</div>
                                     </div>
                                 </button>
                             </div>
@@ -958,11 +972,15 @@
                         <!-- Otomatik Grup & Ders Filtre Çubuğu -->
                         <div id="omr-class-filter-bar" class="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                             <div id="omr-class-group-pills" class="flex flex-wrap items-center gap-1.5"></div>
-                            <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                                 <span class="text-slate-500 font-semibold">Derse Göre:</span>
                                 <select id="omr-course-filter-select" class="text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500">
                                     <option value="">Tüm Dersler</option>
                                 </select>
+                                <button type="button" id="btn-omr-course-quick-pdf" class="hidden px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] transition flex items-center gap-1 shadow-2xs" title="Seçili dersin sıralamasını PDF olarak indir">
+                                    <i data-lucide="download" class="w-3 h-3 text-amber-300"></i>
+                                    <span id="omr-course-quick-pdf-lbl">Ders PDF</span>
+                                </button>
                             </div>
                         </div>
 
@@ -1858,7 +1876,8 @@
             activeSessionFilter: 'all',
             includeBlankForm: true,
             fillOpticForm: false,
-            zoom: 1.0,
+            zoom: 0.78,
+            userAdjustedZoom: false,
             redThreshold: 22,
             contrast: 120,
             exportScale: 3.0,
@@ -4636,9 +4655,29 @@
             }
         }
 
+        function fitPreviewZoomToStage() {
+            const area = document.getElementById('canvas-scroll-area');
+            const cnv = el.canvasClean;
+            if (!area || !cnv || !cnv.offsetHeight || !cnv.offsetWidth) return;
+            const availH = Math.max(260, area.clientHeight - 36);
+            const availW = Math.max(280, area.clientWidth - 36);
+            const fitH = availH / cnv.offsetHeight;
+            const fitW = availW / cnv.offsetWidth;
+            const ideal = Math.max(0.52, Math.min(0.84, Math.min(fitH, fitW)));
+            state.zoom = Math.round(ideal * 100) / 100;
+        }
+
         function applyZoom() {
+            if (!state.userAdjustedZoom) {
+                fitPreviewZoomToStage();
+            }
             el.canvasWrapper.style.transform = `scale(${state.zoom})`;
-            document.getElementById('zoom-level').textContent = `${Math.round(state.zoom * 100)}%`;
+            const rawH = el.canvasClean?.offsetHeight || 0;
+            el.canvasWrapper.style.marginBottom = (rawH > 0 && state.zoom < 1)
+                ? `${Math.round(rawH * (state.zoom - 1))}px`
+                : '';
+            const zoomEl = document.getElementById('zoom-level');
+            if (zoomEl) zoomEl.textContent = `${Math.round(state.zoom * 100)}%`;
         }
 
         function renderBlankFormPreview() {
@@ -5468,8 +5507,9 @@
             }
         });
 
-        document.getElementById('btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(2.0, state.zoom + 0.15); applyZoom(); });
-        document.getElementById('btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.5, state.zoom - 0.15); applyZoom(); });
+        document.getElementById('btn-zoom-in').addEventListener('click', () => { state.userAdjustedZoom = true; state.zoom = Math.min(2.0, state.zoom + 0.12); applyZoom(); });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => { state.userAdjustedZoom = true; state.zoom = Math.max(0.45, state.zoom - 0.12); applyZoom(); });
+        document.getElementById('zoom-level').addEventListener('click', () => { state.userAdjustedZoom = false; applyZoom(); });
 
         let isDraggingCompare = false;
         el.compareHandle.addEventListener('mousedown', () => { isDraggingCompare = true; });
@@ -7458,6 +7498,17 @@
                 snapCnv.width = warpCnv.width;
                 snapCnv.height = warpCnv.height;
                 snapCnv.getContext('2d').drawImage(warpCnv, 0, 0);
+
+                // Alt film şeridi için hafif 110px önizleme thumbnail üret (60 talebede bile belleği yormaz)
+                const thumbCnv = document.createElement('canvas');
+                thumbCnv.width = 110;
+                thumbCnv.height = Math.round(110 * (warpCnv.height / Math.max(1, warpCnv.width)));
+                const tCtx = thumbCnv.getContext('2d');
+                tCtx.imageSmoothingEnabled = true;
+                tCtx.imageSmoothingQuality = 'high';
+                tCtx.drawImage(warpCnv, 0, 0, thumbCnv.width, thumbCnv.height);
+                const thumbUrl = thumbCnv.toDataURL('image/jpeg', 0.72);
+
                 const pageSig = getOmrPageSignature(results);
                 const pageEntry = {
                     sig: pageSig,
@@ -7466,7 +7517,8 @@
                     corners: (omrState.corners || []).map(c => ({ x: c.x, y: c.y })),
                     qrData: omrState.qrData ? JSON.parse(JSON.stringify(omrState.qrData)) : null,
                     threshold: omrState.threshold,
-                    warpedCnv: snapCnv
+                    warpedCnv: snapCnv,
+                    thumbUrl
                 };
                 const recId = omrState.currentRecord.id;
                 let mediaBucket = omrState.studentMedia[recId];
@@ -7485,6 +7537,7 @@
                 }
                 if (!batchSilent) {
                     renderStudentMediaPagesBar(recId);
+                    renderOmrThumbnailStrip();
                 }
             }
 
@@ -7734,7 +7787,77 @@
             return names;
         }
 
+        function renderOmrThumbnailStrip() {
+            const wrap = document.getElementById('omr-thumbnail-filmstrip-wrap');
+            const strip = document.getElementById('omr-thumbnail-strip');
+            const countLbl = document.getElementById('omr-thumb-count-lbl');
+            if (!wrap || !strip) return;
+
+            const items = [];
+            for (const rec of (omrState.classRecords || [])) {
+                const bucket = omrState.studentMedia[rec.id];
+                if (bucket && Array.isArray(bucket.pages) && bucket.pages.length > 0) {
+                    bucket.pages.forEach((p, pIdx) => {
+                        if (p.thumbUrl) {
+                            items.push({
+                                recId: rec.id,
+                                pageIdx: pIdx,
+                                totalPages: bucket.pages.length,
+                                name: rec.studentName,
+                                avgScore: rec.avgScore,
+                                thumbUrl: p.thumbUrl,
+                                isActive: omrState.currentRecord?.id === rec.id && bucket.activePageIdx === pIdx
+                            });
+                        }
+                    });
+                }
+            }
+
+            if (items.length === 0) {
+                wrap.classList.add('hidden');
+                strip.innerHTML = '';
+                return;
+            }
+
+            wrap.classList.remove('hidden');
+            if (countLbl) countLbl.textContent = `Okutulan Formlar (${items.length} Kağıt)`;
+
+            strip.innerHTML = items.map(it => {
+                const shortName = it.name.length > 13 ? it.name.slice(0, 12) + '…' : it.name;
+                const pageTag = it.totalPages > 1 ? ` • S${it.pageIdx + 1}` : '';
+                const scoreCls = it.avgScore >= 50 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white';
+                return `
+                    <button type="button" onclick="selectStudentThumbPage('${it.recId}', ${it.pageIdx})" title="${it.name} (Ort: ${it.avgScore})"
+                            class="group shrink-0 w-[68px] flex flex-col items-center rounded-xl p-1 border-2 transition ${it.isActive ? 'border-emerald-600 bg-emerald-50/70 shadow-sm' : 'border-slate-200 bg-slate-50/60 hover:border-blue-400 hover:bg-white'}">
+                        <div class="relative w-full aspect-[595/842] rounded-md overflow-hidden bg-white border border-slate-200/80">
+                            <img src="${it.thumbUrl}" alt="${it.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150">
+                            <span class="absolute top-0.5 right-0.5 px-1 py-0.2 rounded text-[8.5px] font-extrabold ${scoreCls} shadow-2xs">${it.avgScore}</span>
+                        </div>
+                        <span class="mt-1 text-[9.5px] font-bold text-slate-700 truncate w-full text-center leading-tight">${shortName}${pageTag}</span>
+                    </button>`;
+            }).join('');
+        }
+
+        window.selectStudentThumbPage = function(id, pageIdx) {
+            const rec = omrState.classRecords.find(r => r.id === id);
+            if (!rec) return;
+            omrState.currentRecord = rec;
+            omrState.lastResults = rec.results;
+            displayStudentRecordInCard(rec);
+            renderStudentTabsBar();
+            // Kapalıysa fotoğraf sahnesini otomatik aç
+            const stage = document.getElementById('omr-preview-stage');
+            const collapseBtn = document.getElementById('btn-omr-toggle-collapse');
+            if (stage && stage.classList.contains('hidden')) {
+                stage.classList.remove('hidden');
+                if (collapseBtn) collapseBtn.textContent = 'Gizle';
+            }
+            selectStudentMediaPage(id, pageIdx);
+            renderOmrThumbnailStrip();
+        };
+
         function renderStudentTabsBar() {
+            renderOmrThumbnailStrip();
             const bar = document.getElementById('omr-student-tabs-bar');
             if (!bar) return;
             const recs = omrState.classRecords || [];
@@ -7950,6 +8073,33 @@
                 subtitle.textContent = `${activeRecs.length} Talebe (${groupCourses.length} Ortak Ders) • Grup Ortalaması: ${classAvg} Puan • Sıralama: Geçme Oranı → Ortalama`;
             } else {
                 subtitle.textContent = `${allRecs.length} Talebe (${groups.length} Farklı Ders Grubu) • Genel Ortalama: ${classAvg} Puan • Detaylı ders puanları için yukarıdan grup seçin`;
+            }
+
+            // Üstteki indirme butonları ve ders filtresi kısayolunu aktif seçime göre canlı güncelle
+            const rankPdfTitle = document.getElementById('omr-rank-pdf-title');
+            const rankPdfSub = document.getElementById('omr-rank-pdf-sub');
+            const excelSub = document.getElementById('omr-excel-sub');
+            const quickPdfBtn = document.getElementById('btn-omr-course-quick-pdf');
+            const quickPdfLbl = document.getElementById('omr-course-quick-pdf-lbl');
+            if (viewMode === 'course') {
+                const shortC = selectedCourse.length > 15 ? selectedCourse.slice(0, 14) + '…' : selectedCourse;
+                if (rankPdfTitle) rankPdfTitle.textContent = `${shortC} PDF`;
+                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} talebe • Ders sıralaması`;
+                if (excelSub) excelSub.textContent = `${shortC} + Tüm sınıf`;
+                if (quickPdfBtn && quickPdfLbl) {
+                    quickPdfLbl.textContent = `${shortC} PDF`;
+                    quickPdfBtn.classList.remove('hidden');
+                }
+            } else if (viewMode === 'group' && groups.length > 1) {
+                if (rankPdfTitle) rankPdfTitle.textContent = 'Grup PDF İndir';
+                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} talebe • Grup tablosu`;
+                if (excelSub) excelSub.textContent = 'Detaylı puan tablosu';
+                quickPdfBtn?.classList.add('hidden');
+            } else {
+                if (rankPdfTitle) rankPdfTitle.textContent = 'Sıralama PDF';
+                if (rankPdfSub) rankPdfSub.textContent = `Tüm sınıf (${allRecs.length} talebe)`;
+                if (excelSub) excelSub.textContent = 'Detaylı puan tablosu';
+                quickPdfBtn?.classList.add('hidden');
             }
 
             // Ders ortalamaları şeridi (yalnızca aktif görünümdeki kayıtlar için)
@@ -9581,18 +9731,79 @@
             ];
 
             const wb = XLSX.utils.book_new();
+            const activeCourse = omrState.activeCourseFilter || '';
+            if (activeCourse) {
+                const cRecs = recs
+                    .filter(r => (r.results || []).some(x => x.courseName === activeCourse))
+                    .sort((a, b) => {
+                        const sa = a.results.find(x => x.courseName === activeCourse)?.score || 0;
+                        const sb = b.results.find(x => x.courseName === activeCourse)?.score || 0;
+                        if (sb !== sa) return sb - sa;
+                        return b.avgScore - a.avgScore;
+                    });
+                if (cRecs.length > 0) {
+                    const wsC = {};
+                    const cCols = 7;
+                    setCell(wsC, 0, 0, dormTitle ? `${dormTitle}  •  ${activeCourse.toLocaleUpperCase('tr-TR')} SIRALAMASI` : `${activeCourse.toLocaleUpperCase('tr-TR')} SIRALAMASI`, stBanner);
+                    for (let c = 1; c < cCols; c++) setCell(wsC, 0, c, '', stBanner);
+                    const cAvgNum = Number((cRecs.reduce((s, r) => s + (r.results.find(x => x.courseName === activeCourse)?.score || 0), 0) / cRecs.length).toFixed(1));
+                    const cPassCnt = cRecs.filter(r => (r.results.find(x => x.courseName === activeCourse)?.score || 0) >= 50).length;
+                    setCell(wsC, 1, 0, `Ders Bazlı Sıralama  |  Tarih: ${dateStr}  |  Katılımcı: ${cRecs.length} Talebe  |  Ders Ort: ${cAvgNum}  |  Geçen: ${cPassCnt}/${cRecs.length}`, stSubBanner);
+                    for (let c = 1; c < cCols; c++) setCell(wsC, 1, c, '', stSubBanner);
+
+                    const hRowC = 3;
+                    ['Sıra', 'Talebe Adı Soyadı', 'Doğru', 'Yanlış', 'Boş', 'Ders Puanı', 'Durum'].forEach((h, idx) => {
+                        setCell(wsC, hRowC, idx, h, idx === 1 ? stThLeft : stTh);
+                    });
+                    cRecs.forEach((rec, i) => {
+                        const r = hRowC + 1 + i;
+                        const zBg = i % 2 === 0 ? 'FFFFFF' : 'F8FAFC';
+                        const cr = rec.results.find(x => x.courseName === activeCourse);
+                        const passed = cr.score >= 50;
+                        setCell(wsC, r, 0, i + 1, makeCellStyle(zBg, '334155', true, 'center'));
+                        setCell(wsC, r, 1, rec.studentName, makeCellStyle(zBg, '0F172A', true, 'left'));
+                        setCell(wsC, r, 2, cr.correct, makeCellStyle(zBg, '047857', true, 'center', '0'));
+                        setCell(wsC, r, 3, cr.wrong, makeCellStyle(zBg, 'BE123C', true, 'center', '0'));
+                        setCell(wsC, r, 4, cr.empty, makeCellStyle(zBg, '64748B', false, 'center', '0'));
+                        setCell(wsC, r, 5, cr.score, makeCellStyle(passed ? 'DCFCE7' : 'FFE4E6', passed ? '15803D' : 'BE123C', true, 'center', '0'));
+                        setCell(wsC, r, 6, passed ? 'GEÇTİ' : 'KALDI', makeCellStyle(passed ? 'DCFCE7' : 'FFE4E6', passed ? '15803D' : 'BE123C', true, 'center'));
+                    });
+                    const avgRowC = hRowC + 1 + cRecs.length;
+                    setCell(wsC, avgRowC, 0, '', stFooterNum);
+                    setCell(wsC, avgRowC, 1, `${activeCourse} ORTALAMASI`, stFooterLeft);
+                    setCell(wsC, avgRowC, 2, Number((cRecs.reduce((s, r) => s + r.results.find(x => x.courseName === activeCourse).correct, 0) / cRecs.length).toFixed(1)), stFooterNum);
+                    setCell(wsC, avgRowC, 3, Number((cRecs.reduce((s, r) => s + r.results.find(x => x.courseName === activeCourse).wrong, 0) / cRecs.length).toFixed(1)), stFooterNum);
+                    setCell(wsC, avgRowC, 4, Number((cRecs.reduce((s, r) => s + r.results.find(x => x.courseName === activeCourse).empty, 0) / cRecs.length).toFixed(1)), stFooterNum);
+                    setCell(wsC, avgRowC, 5, cAvgNum, stFooterNum);
+                    setCell(wsC, avgRowC, 6, `${cPassCnt}/${cRecs.length} geçti`, { ...stFooterNum, numFmt: undefined });
+                    wsC['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: avgRowC, c: cCols - 1 } });
+                    wsC['!merges'] = [
+                        { s: { r: 0, c: 0 }, e: { r: 0, c: cCols - 1 } },
+                        { s: { r: 1, c: 0 }, e: { r: 1, c: cCols - 1 } }
+                    ];
+                    wsC['!cols'] = [{ wch: 7 }, { wch: maxNameLen }, { wch: 9 }, { wch: 9 }, { wch: 8 }, { wch: 13 }, { wch: 12 }];
+                    wsC['!rows'] = [{ hpt: 28 }, { hpt: 20 }, { hpt: 8 }, { hpt: 24 }, ...cRecs.map(() => ({ hpt: 22 })), { hpt: 24 }];
+                    const safeSheetName = activeCourse.replace(/[\\/*?:[\]]/g, '').slice(0, 31) || 'Ders Sıralaması';
+                    XLSX.utils.book_append_sheet(wb, wsC, safeSheetName);
+                }
+            }
             XLSX.utils.book_append_sheet(wb, ws1, 'Sınıf Sıralaması');
             XLSX.utils.book_append_sheet(wb, ws2, 'Ders Bazlı Analiz');
             XLSX.utils.book_append_sheet(wb, ws3, 'Ders Bazlı Detaylar');
 
             const dormClean = (state.dormitoryName || 'Sinif').trim().replace(/[\\/:*?"<>|]/g, '');
-            const xlsxName = `${dormClean} - AÖL Sınıf Başarı Raporu.xlsx`;
+            const courseSuffix = activeCourse ? ` - ${activeCourse.replace(/[\\/:*?"<>|]/g, '')}` : '';
+            const xlsxName = `${dormClean}${courseSuffix} - AÖL Sınıf Başarı Raporu.xlsx`;
             const xlsxArr = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
             const xlsxBlob = new Blob([xlsxArr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
             presentExportOutput({
-                title: `Excel Sınıf Başarı Raporu (${recs.length} Talebe)`,
+                title: activeCourse
+                    ? `${activeCourse} & Sınıf Excel Raporu (${recs.length} Talebe)`
+                    : `Excel Sınıf Başarı Raporu (${recs.length} Talebe)`,
                 files: [{ name: xlsxName, blob: xlsxBlob, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }],
-                toastMessage: 'Tasarımlı ve formüllü 3 sekmeli Excel (.xlsx) raporu indirildi!'
+                toastMessage: activeCourse
+                    ? `${activeCourse} ders sıralaması (1. sekme) ve tüm sınıf Excel raporu indirildi!`
+                    : 'Tasarımlı ve formüllü 3 sekmeli Excel (.xlsx) raporu indirildi!'
             });
         }
 
@@ -9888,7 +10099,40 @@
             if (omrState.lastResults.length > 0) runOMRScan();
         });
 
+        document.getElementById('btn-omr-course-quick-pdf')?.addEventListener('click', exportClassRankingPDF);
+
+        // Optik Okuyucu Önizleme Büyüt / Küçült & Gizle / Göster Kontrolleri
+        omrState.previewExpanded = false;
+        document.getElementById('btn-omr-toggle-size')?.addEventListener('click', () => {
+            omrState.previewExpanded = !omrState.previewExpanded;
+            const alignCnv = document.getElementById('omr-align-canvas');
+            const warpCnv = document.getElementById('omr-warped-canvas');
+            const lbl = document.getElementById('omr-toggle-size-lbl');
+            if (omrState.previewExpanded) {
+                alignCnv?.classList.remove('max-h-[430px]');
+                warpCnv?.classList.remove('max-h-[410px]');
+                if (lbl) lbl.textContent = 'Küçült';
+            } else {
+                alignCnv?.classList.add('max-h-[430px]');
+                warpCnv?.classList.add('max-h-[410px]');
+                if (lbl) lbl.textContent = 'Büyüt';
+            }
+        });
+        document.getElementById('btn-omr-toggle-collapse')?.addEventListener('click', (e) => {
+            const stage = document.getElementById('omr-preview-stage');
+            if (!stage) return;
+            const willHide = !stage.classList.contains('hidden');
+            stage.classList.toggle('hidden', willHide);
+            e.currentTarget.textContent = willHide ? 'Göster' : 'Gizle';
+        });
+
         document.getElementById('btn-omr-view-align').addEventListener('click', () => {
+            const stage = document.getElementById('omr-preview-stage');
+            if (stage?.classList.contains('hidden')) {
+                stage.classList.remove('hidden');
+                const cb = document.getElementById('btn-omr-toggle-collapse');
+                if (cb) cb.textContent = 'Gizle';
+            }
             document.getElementById('omr-align-canvas').classList.remove('hidden');
             document.getElementById('omr-warped-canvas').classList.add('hidden');
             document.getElementById('btn-omr-view-align').className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold transition';
