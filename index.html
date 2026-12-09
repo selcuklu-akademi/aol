@@ -8873,6 +8873,8 @@
 
                 const classAvgNum = recs.reduce((s, r) => s + r.avgScore, 0) / recs.length;
                 const classAvgStr = classAvgNum.toFixed(1).replace('.', ',');
+                const avgCreditNum = recs.reduce((s, r) => s + (r.earnedCredits || 0), 0) / recs.length;
+                const avgCreditStr = avgCreditNum.toFixed(1).replace('.', ',');
                 const topStudent = recs[0];
                 const avgCorrectStr = (recs.reduce((s, r) => s + r.totalCorrect, 0) / recs.length).toFixed(1).replace('.', ',');
                 const allPassedCount = recs.filter(r => r.passedCount === r.totalCourses && r.totalCourses > 0).length;
@@ -8928,8 +8930,8 @@
                         ctx.strokeRect(m, curY, contentW, kpiH);
 
                         const kpis = [
-                            { label: 'Grup Ortalaması', val: classAvgStr, sub: '100 puan üzerinden' },
-                            { label: 'Grup Birincisi', val: String(topStudent.avgScore), sub: topStudent.studentName.slice(0, 24) },
+                            { label: 'Ortalama Kredi', val: `${avgCreditStr} Kredi`, sub: `Ort. Puan: ${classAvgStr}` },
+                            { label: 'Grup Birincisi', val: `${topStudent.earnedCredits || 0} Kredi`, sub: topStudent.studentName.slice(0, 24) },
                             { label: 'Ortalama Doğru', val: avgCorrectStr, sub: `${totalQPerStudent} soru üzerinden` },
                             { label: 'Tüm Dersleri Geçen', val: `${allPassedCount} / ${recs.length}`, sub: `${courseNames.length} dersten başarılı` }
                         ];
@@ -8959,19 +8961,21 @@
                     ctx.fillRect(m, curY, contentW, thH);
 
                     const colSiraW = 24 * scale;
-                    const colNameW = (isLandscape ? 132 : 124) * scale;
-                    const colDYBW = 52 * scale;
-                    const colGecW = 42 * scale;
-                    const colOrtW = 40 * scale;
+                    const colNameW = (isLandscape ? 128 : 118) * scale;
+                    const colDYBW = 48 * scale;
+                    const colGecW = 36 * scale;
+                    const colKrediW = 40 * scale;
+                    const colOrtW = 34 * scale;
                     const courseAreaX = m + colSiraW + colNameW;
-                    const courseAreaW = Math.max(80 * scale, contentW - colSiraW - colNameW - colDYBW - colGecW - colOrtW);
+                    const courseAreaW = Math.max(80 * scale, contentW - colSiraW - colNameW - colDYBW - colGecW - colKrediW - colOrtW);
                     const courseStep = courseNames.length > 0 ? courseAreaW / courseNames.length : 0;
 
                     const colSira = m + colSiraW / 2;
                     const colName = m + colSiraW + 4 * scale;
                     const colDYB = courseAreaX + courseAreaW + colDYBW / 2;
                     const colGec = courseAreaX + courseAreaW + colDYBW + colGecW / 2;
-                    const colOrt = courseAreaX + courseAreaW + colDYBW + colGecW + colOrtW / 2;
+                    const colKredi = courseAreaX + courseAreaW + colDYBW + colGecW + colKrediW / 2;
+                    const colOrt = courseAreaX + courseAreaW + colDYBW + colGecW + colKrediW + colOrtW / 2;
 
                     ctx.fillStyle = '#ffffff';
                     ctx.textBaseline = 'middle';
@@ -9006,6 +9010,7 @@
                     ctx.font = `bold ${Math.round(7.4 * scale)}px Inter, sans-serif`;
                     ctx.fillText('D/Y/B', colDYB, curY + thH / 2);
                     ctx.fillText('Geçilen', colGec, curY + thH / 2);
+                    ctx.fillText('Kredi', colKredi, curY + thH / 2);
                     ctx.fillText('Ort.', colOrt, curY + thH / 2);
                     curY += thH;
 
@@ -9044,11 +9049,17 @@
                         ctx.font = `500 ${Math.round(7.2 * scale)}px Inter, sans-serif`;
                         ctx.fillText(`${rec.totalCorrect}/${rec.totalWrong}/${rec.totalEmpty}`, colDYB, midY);
 
-                        ctx.font = `bold ${Math.round(7.4 * scale)}px Inter, sans-serif`;
+                        ctx.font = `600 ${Math.round(7.2 * scale)}px Inter, sans-serif`;
                         ctx.fillText(`${rec.passedCount}/${rec.totalCourses}`, colGec, midY);
 
-                        ctx.fillStyle = rec.avgScore >= 50 ? '#0f2942' : '#dc2626';
-                        ctx.font = `800 ${Math.round(8 * scale)}px Inter, sans-serif`;
+                        const ec = rec.earnedCredits || 0;
+                        const tc = rec.totalCredits || 0;
+                        ctx.fillStyle = (tc > 0 && ec === tc) ? '#047857' : (ec >= tc * 0.5 ? '#3730a3' : '#dc2626');
+                        ctx.font = `800 ${Math.round(7.8 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(`${ec}/${tc}`, colKredi, midY);
+
+                        ctx.fillStyle = rec.avgScore >= 50 ? '#334155' : '#dc2626';
+                        ctx.font = `bold ${Math.round(7.6 * scale)}px Inter, sans-serif`;
                         ctx.fillText(String(rec.avgScore), colOrt, midY);
 
                         curY += rowH;
@@ -9080,7 +9091,11 @@
                             ctx.fillStyle = (cnt && sum / cnt >= 50) ? '#047857' : '#dc2626';
                             ctx.fillText(avg, courseAreaX + courseStep * (idx + 0.5), midY);
                         });
+                        ctx.fillStyle = '#3730a3';
+                        ctx.font = `800 ${Math.round(7.8 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(avgCreditStr, colKredi, midY);
                         ctx.fillStyle = '#0f2942';
+                        ctx.font = `bold ${Math.round(7.6 * scale)}px Inter, sans-serif`;
                         ctx.fillText(classAvgStr, colOrt, midY);
                     }
 
