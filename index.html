@@ -853,6 +853,21 @@
                             </div>
                             <div id="omr-thumbnail-strip" class="flex flex-nowrap items-end gap-2 overflow-x-auto thin-x-scroll pb-1 px-0.5"></div>
                         </div>
+
+                        <!-- Okunamayan / Hatalı Kağıtlar Şeridi (QR okunamayan veya atlanan formları görünür kılar) -->
+                        <div id="omr-failed-pages-wrap" class="hidden bg-rose-50/90 border-t-2 border-rose-200 px-3 py-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-black">!</span>
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800" id="omr-failed-count-lbl">Okunamayan Kağıtlar (0)</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10.5px] text-rose-700/90">Tıklayıp talebeyi görün, 4 köşeyi düzeltip tekrar okutun</span>
+                                    <button type="button" onclick="clearFailedOmrPages()" class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-white border border-rose-200 text-rose-700 hover:bg-rose-100 transition">Listeyi Temizle</button>
+                                </div>
+                            </div>
+                            <div id="omr-failed-strip" class="flex flex-nowrap items-end gap-2 overflow-x-auto thin-x-scroll pb-1 px-0.5"></div>
+                        </div>
                     </div>
 
                     <!-- Puan & Net Sonuç Tablosu (Bireysel - Sekmeli Talebe Geçişli) -->
@@ -6321,7 +6336,9 @@
             draggingIdx: -1,
             qrData: null,
             threshold: 18,
-            lastResults: []
+            lastResults: [],
+            failedPages: [],
+            activeFailedId: null
         };
 
         // Üst Sekme Geçişleri (Yumuşak Geçiş Animasyonlu 4 Mod: Sınav Hazırla / Optik Okuyucu / Online Sınav / Gelişim & Kıyaslama)
@@ -6556,6 +6573,7 @@
 
                     // Perspektif düzeltme + puanlama (ara fotoğraflarda gereksiz DOM çizimini atla)
                     omrState.lastUpsertMeta = null;
+                    omrState.activeFailedId = null;
                     runOMRScan({ batchSilent: !isLast });
                     if (omrState.qrData && omrState.qrData.d && omrState.qrData.d.length > 0) {
                         successCount++;
@@ -6564,10 +6582,27 @@
                         }
                     } else {
                         failCount++;
+                        omrState.failedPages.push({
+                            id: 'fail_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 1000),
+                            label: queue[i].label || `Kağıt ${i + 1}`,
+                            reason: 'Karekod (QR) okunamadı',
+                            img,
+                            corners: omrState.corners ? omrState.corners.map(c => ({ x: c.x, y: c.y })) : null,
+                            thumbUrl: makeOmrImageThumb(img)
+                        });
                     }
                 } catch (err) {
                     console.error(err);
                     failCount++;
+                    const rawFallbackImg = queue[i].img || null;
+                    omrState.failedPages.push({
+                        id: 'fail_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 1000),
+                        label: queue[i].label || `Kağıt ${i + 1}`,
+                        reason: 'Görüntü işlenemedi',
+                        img: rawFallbackImg,
+                        corners: null,
+                        thumbUrl: rawFallbackImg ? makeOmrImageThumb(rawFallbackImg) : ''
+                    });
                 }
             }
 
@@ -6578,6 +6613,7 @@
                 renderStudentMediaPagesBar(omrState.currentRecord.id);
             }
             renderStudentTabsBar();
+            renderFailedPagesStrip();
 
             progBox.classList.add('hidden');
             const suspectNote = suspectCount > 0 ? ` (${suspectCount} kağıtta ⚠ hizalama kontrolü önerilir)` : '';
@@ -7435,7 +7471,9 @@
             }
 
             if (!omrState.qrData || !omrState.qrData.d || omrState.qrData.d.length === 0) {
-                showToast('QR kod okunamadı ve seçili ders yok. Lütfen QR kodun net göründüğü bir fotoğraf yükleyin.', 'warning');
+                if (!batchSilent) {
+                    showToast('QR kod okunamadı ve seçili ders yok. Lütfen QR kodun net göründüğü bir fotoğraf yükleyin.', 'warning');
+                }
                 return;
             }
 
@@ -7604,6 +7642,19 @@
             omrState.lastResults = results;
             renderOMRResults(results, { batchSilent });
 
+            // Eğer hatalı/okunamayan kağıtlardan biri manuel hizalama sonrası başarıyla okunduysa listeden çıkar
+            if (omrState.activeFailedId) {
+                const fIdx = (omrState.failedPages || []).findIndex(f => f.id === omrState.activeFailedId);
+                if (fIdx >= 0) {
+                    omrState.failedPages.splice(fIdx, 1);
+                    omrState.activeFailedId = null;
+                    renderFailedPagesStrip();
+                    if (!batchSilent) {
+                        showToast('Hatalı kağıt başarıyla okundu ve sınıf listesine eklendi!', 'success');
+                    }
+                }
+            }
+
             // Taranan talebenin ham fotoğrafı, 4 köşe koordinatı, QR verisi ve sonuç canvas'ını sayfa bazlı kaydet
             // (Çok sayfalı formlarda aynı talebenin 1. ve 2. sayfaları arasında geçiş yapılıp düzeltilebilsin)
             if (omrState.currentRecord && omrState.img) {
@@ -7750,7 +7801,7 @@
         function isIhlCourseList(results) {
             return (results || []).some(r => {
                 const raw = String(r?.courseName || '').toLocaleLowerCase('tr-TR');
-                const isSel = /(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)\b/i.test(raw);
+                const isSel = /(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)(?=\s|$)/i.test(raw);
                 if (/(fıkıh|fikih|siyer|akaid|kelam|dinler tarihi|hadis|tefsir|hitabet|mesleki arapça|mesleki arapca)/i.test(raw)) return true;
                 if (!isSel && /(^|\s)(arapça|arapca|kur['’`]?an-ı kerim|kuran-ı kerim)/i.test(raw)) return true;
                 return false;
@@ -7767,7 +7818,7 @@
                 .replace(/\s+/g, ' ')
                 .trim();
 
-            const isSel = /(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)\b/i.test(norm);
+            const isSel = /(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)(?=\s|$)/i.test(norm);
             const numMatch = norm.match(/(\d+)\s*$/);
             const num = numMatch ? parseInt(numMatch[1], 10) : 0;
 
@@ -7789,7 +7840,7 @@
                 if (num && num >= 7) return 3;
                 return 4;
             }
-            if (/temel dinî bilgiler|temel dini bilgiler/i.test(norm)) {
+            if (/temel dinî bilgiler|temel dini bilgiler|temel dini bilg/i.test(norm)) {
                 return isSel ? 2 : (isIhl ? 1 : 2);
             }
             if (/osmanlı türkçesi|osmanli turkcesi/i.test(norm)) {
@@ -7804,19 +7855,19 @@
                 if (/matematik/i.test(norm)) return 6;
                 if (/ortak türk edebiyatı/i.test(norm)) return 2;
                 if (/türk dili|edebiyat/i.test(norm)) return 5;
-                if (/çağdaş türk|cagdas turk/i.test(norm)) return 4;
+                if (/çağdaş türk|cagdas turk|çağdaş tü|cagdas tu/i.test(norm)) return 4;
                 if (/türk kültür ve medeniyet/i.test(norm)) return 4;
                 if (/proje tasarımı/i.test(norm)) return 4;
                 if (/ikinci yabancı dil|2\.?\s*yabancı dil/i.test(norm)) return 4;
                 if (/(fizik|kimya|biyoloji)/i.test(norm)) return 4;
                 if (/türk dünyası coğrafyası/i.test(norm)) return 2;
                 if (/coğrafya|cografya/i.test(norm)) return 4;
-                if (/(ortak türk tarihi|türk düşünce tarihi|islam bilim tarihi|islam tarihi)/i.test(norm)) return 2;
+                if (/(ortak türk tar|türk düşünce tar|islam bilim tar|islam tar)/i.test(norm)) return 2;
                 if (/tarih/i.test(norm)) return 4;
                 if (/(fen bilimleri uygulamaları|sosyal bilim çalışmaları)/i.test(norm)) return 3;
                 if (/bilişim teknolojileri|bilisim teknolojileri/i.test(norm)) return (num && num <= 2) ? 1 : 3;
                 if (/(spor eğitimi|sanat eğitimi)/i.test(norm)) return (num && num >= 5) ? 2 : 3;
-                if (/(demokrasi ve insan hakları|adabı muaşeret|adabımuaşeret)/i.test(norm)) return 1;
+                if (/(demokrasi ve insan hakları|dem\.\s*ve\s*i|adabı muaşeret|adabımuaşeret)/i.test(norm)) return 1;
                 return 2;
             }
 
@@ -7925,9 +7976,9 @@
         }
 
         const CREDIT_TIERS_DEF = [
-            { key: 'tier_30plus', label: '30+ Kredi', fullTitle: '1. Kulvar — Tam Yük (30+ Kredi)', min: 30, max: 999 },
-            { key: 'tier_20_29', label: '20–29 Kredi', fullTitle: '2. Kulvar — Orta Yük (20–29 Kredi)', min: 20, max: 29 },
-            { key: 'tier_1_19', label: '1–19 Kredi', fullTitle: '3. Kulvar — Hafif / Mezuniyet (1–19 Kredi)', min: 1, max: 19 }
+            { key: 'tier_38plus', label: '38+ Kredi', fullTitle: '1. Kulvar — Ağır Yük (38+ Kredi)', min: 38, max: 999 },
+            { key: 'tier_34_37', label: '34–37 Kredi', fullTitle: '2. Kulvar — Standart Yük (34–37 Kredi)', min: 34, max: 37 },
+            { key: 'tier_1_33', label: '33 ve Altı', fullTitle: '3. Kulvar — Orta / Hafif Yük (1–33 Kredi)', min: 1, max: 33 }
         ];
 
         function getCreditTiers(recs) {
@@ -8047,6 +8098,124 @@
             return names;
         }
 
+        function makeOmrImageThumb(img) {
+            if (!img) return '';
+            try {
+                const nw = img.naturalWidth || img.width || 1;
+                const nh = img.naturalHeight || img.height || 1;
+                const tw = 110;
+                const th = Math.max(40, Math.round(tw * (nh / nw)));
+                const c = document.createElement('canvas');
+                c.width = tw;
+                c.height = th;
+                const ctx = c.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, tw, th);
+                return c.toDataURL('image/jpeg', 0.7);
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function renderFailedPagesStrip() {
+            const wrap = document.getElementById('omr-failed-pages-wrap');
+            const strip = document.getElementById('omr-failed-strip');
+            const countLbl = document.getElementById('omr-failed-count-lbl');
+            if (!wrap || !strip) return;
+
+            const list = omrState.failedPages || [];
+            if (list.length === 0) {
+                wrap.classList.add('hidden');
+                strip.innerHTML = '';
+                return;
+            }
+
+            wrap.classList.remove('hidden');
+            if (countLbl) countLbl.textContent = `Okunamayan Kağıtlar (${list.length})`;
+
+            strip.innerHTML = list.map((item, idx) => {
+                const isActive = omrState.activeFailedId === item.id;
+                const shortLbl = item.label.length > 15 ? '…' + item.label.slice(-14) : item.label;
+                const safeTitle = String(item.label || '').replace(/"/g, '&quot;');
+                const safeReason = String(item.reason || 'QR okunamadı').replace(/"/g, '&quot;');
+                return `
+                    <div class="relative group shrink-0 w-[82px] flex flex-col items-center rounded-xl p-1 border-2 transition ${isActive ? 'border-rose-600 bg-white shadow-sm' : 'border-rose-200 bg-white/90 hover:border-rose-400'}">
+                        <button type="button" onclick="removeFailedOmrPage('${item.id}', event)" title="Bu uyarıyı kaldır"
+                                class="absolute -top-1.5 -right-1.5 z-10 w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">×</button>
+                        <button type="button" onclick="openFailedOmrPage('${item.id}')" title="${safeTitle} — ${safeReason}" class="w-full flex flex-col items-center text-left">
+                            <div class="relative w-full aspect-[595/842] rounded-md overflow-hidden bg-slate-100 border border-rose-200/80 flex items-center justify-center">
+                                ${item.thumbUrl
+                                    ? `<img src="${item.thumbUrl}" alt="${safeTitle}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150">`
+                                    : `<span class="text-[10px] text-rose-500 font-bold">Önizleme Yok</span>`}
+                                <span class="absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8px] font-extrabold bg-rose-600 text-white shadow-2xs">QR ✕</span>
+                                <span class="absolute bottom-0.5 right-0.5 px-1 py-0.2 rounded text-[8px] font-bold bg-slate-900/75 text-white">#${idx + 1}</span>
+                            </div>
+                            <span class="mt-1 text-[9.5px] font-bold text-rose-900 truncate w-full text-center leading-tight">${shortLbl}</span>
+                        </button>
+                    </div>`;
+            }).join('');
+        }
+
+        window.openFailedOmrPage = function(failId) {
+            const item = (omrState.failedPages || []).find(f => f.id === failId);
+            if (!item || !item.img) {
+                showToast('Bu kağıdın görüntüsü açılamadı.', 'warning');
+                return;
+            }
+            omrState.activeFailedId = item.id;
+            omrState.img = item.img;
+            omrState.qrData = null;
+            omrState.qrBox = null;
+            omrState.cornersDirty = false;
+            omrState.corners = (item.corners && item.corners.length === 4)
+                ? item.corners.map(c => ({ x: c.x, y: c.y }))
+                : autoDetectOMRCorners(item.img).corners;
+
+            const stage = document.getElementById('omr-preview-stage');
+            const collapseBtn = document.getElementById('btn-omr-toggle-collapse');
+            if (stage && stage.classList.contains('hidden')) {
+                stage.classList.remove('hidden');
+                if (collapseBtn) collapseBtn.textContent = 'Gizle';
+            }
+
+            document.getElementById('omr-placeholder').classList.add('hidden');
+            document.getElementById('omr-warped-canvas').classList.add('hidden');
+            document.getElementById('omr-align-canvas').classList.remove('hidden');
+            document.getElementById('btn-omr-scan').disabled = false;
+            document.getElementById('btn-omr-view-align').className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold transition';
+            document.getElementById('btn-omr-view-result').className = 'px-2.5 py-1 rounded-lg bg-white text-slate-600 border border-slate-200 font-semibold transition';
+            document.getElementById('omr-canvas-title').textContent = `⚠ Okunamayan Kağıt: ${item.label} — Köşeleri düzeltip "Formu Oku ve Puanla"ya basın`;
+
+            const badge = document.getElementById('omr-qr-badge');
+            const metaBox = document.getElementById('omr-meta-box');
+            if (badge && metaBox) {
+                badge.textContent = 'QR Okunamadı ✕';
+                badge.className = 'text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full';
+                metaBox.innerHTML = `
+                    <div class="font-bold text-rose-800">${item.label}</div>
+                    <div class="text-rose-700 text-[11px] mt-0.5">${item.reason}. Önizlemeden talebenin adını görebilir, 4 köşeyi siyah karelere oturtup <b>Formu Oku ve Puanla</b> ile tekrar deneyebilirsiniz.</div>
+                `;
+            }
+
+            renderStudentMediaPagesBar(null);
+            drawOMRAlignCanvas();
+            renderFailedPagesStrip();
+        };
+
+        window.removeFailedOmrPage = function(failId, ev) {
+            if (ev) ev.stopPropagation();
+            omrState.failedPages = (omrState.failedPages || []).filter(f => f.id !== failId);
+            if (omrState.activeFailedId === failId) omrState.activeFailedId = null;
+            renderFailedPagesStrip();
+        };
+
+        window.clearFailedOmrPages = function() {
+            omrState.failedPages = [];
+            omrState.activeFailedId = null;
+            renderFailedPagesStrip();
+        };
+
         function renderOmrThumbnailStrip() {
             const wrap = document.getElementById('omr-thumbnail-filmstrip-wrap');
             const strip = document.getElementById('omr-thumbnail-strip');
@@ -8106,6 +8275,8 @@
         window.selectStudentThumbPage = function(id, pageIdx) {
             const rec = omrState.classRecords.find(r => r.id === id);
             if (!rec) return;
+            omrState.activeFailedId = null;
+            renderFailedPagesStrip();
             omrState.currentRecord = rec;
             omrState.lastResults = rec.results;
             displayStudentRecordInCard(rec);
@@ -10467,10 +10638,13 @@
         document.getElementById('btn-omr-export-ranking-pdf').addEventListener('click', exportClassRankingPDF);
         document.getElementById('btn-omr-export-class-xlsx').addEventListener('click', exportClassRankingExcel);
         document.getElementById('btn-omr-clear-class').addEventListener('click', () => {
-            if (omrState.classRecords.length === 0) return;
+            if (omrState.classRecords.length === 0 && (omrState.failedPages || []).length === 0) return;
             omrState.classRecords = [];
             omrState.studentMedia = {};
+            omrState.failedPages = [];
+            omrState.activeFailedId = null;
             renderStudentMediaPagesBar(null);
+            renderFailedPagesStrip();
             saveClassRecordsToStorage();
             renderClassRankingTable();
             showToast('Sınıf sıralama listesi temizlendi.', 'info');
