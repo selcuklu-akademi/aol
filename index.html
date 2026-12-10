@@ -7810,8 +7810,44 @@
             return groups;
         }
 
+        const CREDIT_TIERS_DEF = [
+            { key: 'tier_30plus', label: '30+ Kredi', fullTitle: '1. Kulvar — Tam Yük (30+ Kredi)', min: 30, max: 999 },
+            { key: 'tier_20_29', label: '20–29 Kredi', fullTitle: '2. Kulvar — Orta Yük (20–29 Kredi)', min: 20, max: 29 },
+            { key: 'tier_1_19', label: '1–19 Kredi', fullTitle: '3. Kulvar — Hafif / Mezuniyet (1–19 Kredi)', min: 1, max: 19 }
+        ];
+
+        function getCreditTiers(recs) {
+            const list = recs || [];
+            const out = [];
+            for (const def of CREDIT_TIERS_DEF) {
+                const matched = list.filter(r => {
+                    const tc = Number(r.totalCredits) || 0;
+                    return tc >= def.min && tc <= def.max;
+                });
+                if (matched.length > 0) {
+                    out.push({
+                        ...def,
+                        records: sortClassRecordsFair(matched)
+                    });
+                }
+            }
+            return out;
+        }
+
+        omrState.activeTierKey = 'all';
+
+        window.setClassTierFilter = function(tierKey) {
+            omrState.activeTierKey = tierKey || 'all';
+            omrState.activeGroupKey = 'all';
+            omrState.activeCourseFilter = '';
+            const sel = document.getElementById('omr-course-filter-select');
+            if (sel) sel.value = '';
+            renderClassRankingTable();
+        };
+
         window.setClassGroupFilter = function(key) {
             omrState.activeGroupKey = key;
+            omrState.activeTierKey = 'all';
             omrState.activeCourseFilter = '';
             const sel = document.getElementById('omr-course-filter-select');
             if (sel) sel.value = '';
@@ -7820,6 +7856,9 @@
 
         document.getElementById('omr-course-filter-select')?.addEventListener('change', (e) => {
             omrState.activeCourseFilter = e.target.value || '';
+            if (omrState.activeCourseFilter) {
+                omrState.activeTierKey = 'all';
+            }
             renderClassRankingTable();
         });
 
@@ -8102,11 +8141,15 @@
             card.classList.remove('hidden');
             const allRecs = omrState.classRecords;
             const groups = getClassGroups(allRecs);
+            const tiers = getCreditTiers(allRecs);
             const allCourseNames = getAllUniqueCoursesFromClass(allRecs);
 
-            // Aktif grup artık yoksa 'all' yap
+            // Aktif grup veya kulvar artık yoksa 'all' yap
             if (omrState.activeGroupKey !== 'all' && !groups.some(g => g.key === omrState.activeGroupKey)) {
                 omrState.activeGroupKey = 'all';
+            }
+            if (omrState.activeTierKey !== 'all' && !tiers.some(t => t.key === omrState.activeTierKey)) {
+                omrState.activeTierKey = 'all';
             }
 
             // Ders filtresi dropdown'ını güncelle
@@ -8116,31 +8159,35 @@
                     allCourseNames.map(cn => `<option value="${cn}" ${cn === prevVal ? 'selected' : ''}>${cn}</option>`).join('');
             }
 
-            // Grup hap butonlarını çiz (yalnızca 2+ talebeli ortak grupları göster; 57 tek kişilik karmaşayı önle!)
+            // 3 Kulvar (Kredi Dilimi) + Ortak Grup Hap Butonları
             const sharedGroups = groups.filter(g => g.records.length >= 2);
-            const soloGroupCount = groups.length - sharedGroups.length;
             if (pillsBox) {
-                if (groups.length <= 1) {
+                const hasMultipleTiers = tiers.length >= 2;
+                if (groups.length <= 1 && !hasMultipleTiers) {
                     pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tüm Sınıf (${allRecs.length} Talebe • ${allCourseNames.length} Ders)</span>`;
                 } else {
-                    const allActive = omrState.activeGroupKey === 'all' && !omrState.activeCourseFilter;
-                    const sharedHtml = sharedGroups.map(g => {
-                        const isAct = omrState.activeGroupKey === g.key && !omrState.activeCourseFilter;
+                    const allActive = omrState.activeGroupKey === 'all' && omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
+                    const tierHtml = hasMultipleTiers
+                        ? tiers.map(t => {
+                            const isAct = omrState.activeTierKey === t.key && !omrState.activeCourseFilter;
+                            return `<button type="button" onclick="setClassTierFilter('${t.key}')" title="${t.fullTitle}" class="px-2.5 py-1 rounded-lg font-bold border transition ${isAct ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/70'}">🏆 ${t.label} (${t.records.length})</button>`;
+                        }).join('')
+                        : '';
+                    const sharedHtml = (groups.length > 1 ? sharedGroups : []).map(g => {
+                        const isAct = omrState.activeGroupKey === g.key && omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
                         return `<button type="button" onclick="setClassGroupFilter('${g.key.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg font-semibold border transition ${isAct ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">${g.label} (${g.records.length})</button>`;
                     }).join('');
-                    const soloHint = soloGroupCount > 0
-                        ? `<span class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-medium">${soloGroupCount} farklı seçmeli kombinasyon tek listede birleştirildi</span>`
-                        : '';
                     pillsBox.innerHTML =
                         `<button type="button" onclick="setClassGroupFilter('all')" class="px-2.5 py-1 rounded-lg font-bold border transition ${allActive ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">Genel Sıralama (${allRecs.length})</button>` +
-                        sharedHtml + soloHint;
+                        tierHtml + sharedHtml;
                 }
             }
 
-            // Hangi görünümdeyiz? (1: Tek Ders Filtresi, 2: Tek/Seçili Grup, 3: Karma Genel Özet)
+            // Hangi görünümdeyiz? (1: Tek Ders, 2: Kredi Kulvarı, 3: Tek/Seçili Grup, 4: Karma Genel Özet)
             const selectedCourse = omrState.activeCourseFilter;
+            const activeTier = omrState.activeTierKey !== 'all' ? tiers.find(t => t.key === omrState.activeTierKey) : null;
             let activeRecs = allRecs;
-            let viewMode = 'summary'; // 'course' | 'group' | 'summary'
+            let viewMode = 'summary'; // 'course' | 'tier' | 'group' | 'summary'
             let groupCourses = allCourseNames;
 
             if (selectedCourse) {
@@ -8153,6 +8200,9 @@
                         if (sb !== sa) return sb - sa;
                         return b.avgScore - a.avgScore;
                     });
+            } else if (activeTier) {
+                viewMode = 'tier';
+                activeRecs = activeTier.records;
             } else if (groups.length === 1) {
                 viewMode = 'group';
                 activeRecs = groups[0].records;
@@ -8179,6 +8229,8 @@
                     ? (activeRecs.reduce((s, r) => s + (r.results.find(x => x.courseName === selectedCourse)?.score || 0), 0) / activeRecs.length).toFixed(1).replace('.', ',')
                     : '0,0';
                 subtitle.textContent = `${selectedCourse} Dersi Sıralaması • ${activeRecs.length} Talebe • Ders Ortalaması: ${cAvg} Puan`;
+            } else if (viewMode === 'tier' && activeTier) {
+                subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Toplam Doğru`;
             } else if (viewMode === 'group') {
                 subtitle.textContent = `${activeRecs.length} Talebe (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Toplam Doğru`;
             } else {
@@ -8200,6 +8252,11 @@
                     quickPdfLbl.textContent = `${shortC} PDF`;
                     quickPdfBtn.classList.remove('hidden');
                 }
+            } else if (viewMode === 'tier' && activeTier) {
+                if (rankPdfTitle) rankPdfTitle.textContent = `${activeTier.label} PDF`;
+                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} talebe • Kulvar sıralaması`;
+                if (excelSub) excelSub.textContent = 'Detaylı puan tablosu';
+                quickPdfBtn?.classList.add('hidden');
             } else if (viewMode === 'group' && groups.length > 1) {
                 if (rankPdfTitle) rankPdfTitle.textContent = 'Grup PDF İndir';
                 if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} talebe • Grup tablosu`;
@@ -8212,7 +8269,7 @@
                 quickPdfBtn?.classList.add('hidden');
             }
 
-            // Ders ortalamaları şeridi (yalnızca aktif görünümdeki kayıtlar için)
+            // Ders ortalamaları / Kulvar Birincileri şeridi
             const subjStats = {};
             for (const rec of activeRecs) {
                 for (const r of rec.results) {
@@ -8224,8 +8281,14 @@
                 }
             }
             const statEntries = Object.entries(subjStats);
-            if (viewMode === 'summary' && statEntries.length > 8) {
-                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> okundu. Tüm talebeler tek listede puan sırasına dizildi; tek bir dersin sıralamasını görmek için sağ üstteki <strong>Derse Göre</strong> menüsünü kullanabilirsiniz.</span>`;
+            if (viewMode === 'summary' && tiers.length >= 2) {
+                subjBox.innerHTML = `<span class="font-extrabold text-indigo-800 self-center">Kulvar Birincileri:</span>` +
+                    tiers.map(t => {
+                        const champ = t.records[0];
+                        return `<button type="button" onclick="setClassTierFilter('${t.key}')" class="px-2.5 py-1 rounded-full border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-900 font-semibold transition flex items-center gap-1"><span>🥇 ${t.label}:</span> <strong>${champ.studentName}</strong> <span class="text-indigo-700">(${champ.earnedCredits}/${champ.totalCredits} Kredi)</span></button>`;
+                    }).join('');
+            } else if ((viewMode === 'summary' || viewMode === 'tier') && statEntries.length > 8) {
+                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> okundu. Talebeler <strong>Kazanılan Kredi → Toplam Doğru</strong> sırasına dizildi; tek bir dersin sıralamasını görmek için sağ üstteki <strong>Derse Göre</strong> menüsünü kullanabilirsiniz.</span>`;
             } else {
                 subjBox.innerHTML = `<span class="font-bold text-slate-600 self-center">Ders Ortalamaları:</span>` +
                     statEntries.map(([name, st]) => {
@@ -8270,7 +8333,7 @@
                         </tr>
                     `;
                 }).join('');
-            } else if (viewMode === 'summary') {
+            } else if (viewMode === 'summary' || viewMode === 'tier') {
                 thead.innerHTML = `
                     <tr class="border-b border-slate-200 text-slate-500">
                         <th class="py-2 pr-2 text-center font-semibold w-10">Sıra</th>
@@ -9117,14 +9180,16 @@
                 }
             };
 
-            // 1. BİRLEŞİK GENEL SINIF SIRALAMASI (Dikey A4 • 60 talebe ~2 sayfada, ilk PNG'de ilk 24 talebe!)
-            const drawOverallSummaryPages = (allRecs) => {
+            // 1. BİRLEŞİK GENEL SINIF / KULVAR SIRALAMASI (Dikey A4 • 60 talebe ~2 sayfada, ilk PNG'de ilk ~22 talebe!)
+            const drawOverallSummaryPages = (allRecs, opts = {}) => {
                 const recs = sortClassRecordsFair(allRecs);
                 const ptW = 595, ptH = 842;
                 const W = Math.round(ptW * scale);
                 const H = Math.round(ptH * scale);
                 const m = 30 * scale;
                 const contentW = W - m * 2;
+                const mainTitle = opts.customTitle || 'Genel Sınıf Başarı Sıralaması';
+                const tierChampions = Array.isArray(opts.tierChampions) && opts.tierChampions.length >= 2 ? opts.tierChampions : null;
 
                 const classAvgNum = recs.reduce((s, r) => s + r.avgScore, 0) / recs.length;
                 const classAvgStr = classAvgNum.toFixed(1).replace('.', ',');
@@ -9137,7 +9202,7 @@
                 const allPassedCount = recs.filter(r => r.passedCount === r.totalCourses && r.totalCourses > 0).length;
                 const uniqueCoursesCount = getAllUniqueCoursesFromClass(recs).length;
 
-                const maxRowsFirstPage = 24;
+                const maxRowsFirstPage = tierChampions ? 21 : 24;
                 const maxRowsContPage = 34;
                 const totalPages = recs.length <= maxRowsFirstPage
                     ? 1
@@ -9168,8 +9233,8 @@
                     ctx.fillText(dormTitle ? `${dormTitle} • AÇIK LİSE DENEME SINAVI` : 'AÇIK LİSE DENEME SINAVI', m, 28 * scale);
 
                     ctx.fillStyle = '#0f2942';
-                    ctx.font = `800 ${Math.round(15 * scale)}px Georgia, serif`;
-                    ctx.fillText(`Genel Sınıf Başarı Sıralaması${part > 1 ? ' (Devam)' : ''}`, m, 41 * scale);
+                    ctx.font = `800 ${Math.round(14.5 * scale)}px Georgia, serif`;
+                    ctx.fillText(`${mainTitle}${part > 1 ? ' (Devam)' : ''}`, m, 41 * scale);
 
                     ctx.fillStyle = '#475569';
                     ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
@@ -9188,7 +9253,7 @@
 
                         const kpis = [
                             { label: 'Ortalama Kredi', val: `${avgCreditStr} Kredi`, sub: `Ort. Puan: ${classAvgStr}` },
-                            { label: 'Sınıf Birincisi', val: `${topStudent.earnedCredits || 0} Kredi`, sub: topStudent.studentName.slice(0, 22) },
+                            { label: opts.customTitle ? 'Kulvar Birincisi' : 'Sınıf Birincisi', val: `${topStudent.earnedCredits || 0} Kredi`, sub: topStudent.studentName.slice(0, 22) },
                             { label: 'Genel Geçme Oranı', val: avgPassPctStr, sub: `${totalPassedAll}/${totalCoursesAll} ders geçildi` },
                             { label: 'Tüm Dersleri Geçen', val: `${allPassedCount} / ${recs.length}`, sub: 'eksiksiz başarılı' }
                         ];
@@ -9209,7 +9274,40 @@
                             ctx.font = `500 ${Math.round(6.6 * scale)}px Inter, sans-serif`;
                             ctx.fillText(k.sub, kx + kpiW / 2, curY + 32 * scale);
                         });
-                        curY += kpiH + 14 * scale;
+                        curY += kpiH + 10 * scale;
+
+                        // Kulvar Birincileri Özet Şeridi (2+ kredi kulvarı varsa)
+                        if (tierChampions) {
+                            const bandH = 38 * scale;
+                            const colW = contentW / tierChampions.length;
+                            ctx.fillStyle = '#eef2ff';
+                            ctx.fillRect(m, curY, contentW, bandH);
+                            ctx.strokeStyle = '#c7d2fe';
+                            ctx.lineWidth = 0.8 * scale;
+                            ctx.strokeRect(m, curY, contentW, bandH);
+                            tierChampions.forEach((t, tIdx) => {
+                                const tx = m + tIdx * colW;
+                                const champ = t.records[0];
+                                if (tIdx > 0) {
+                                    ctx.beginPath(); ctx.moveTo(tx, curY + 5 * scale); ctx.lineTo(tx, curY + bandH - 5 * scale); ctx.stroke();
+                                }
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'top';
+                                ctx.fillStyle = '#4338ca';
+                                ctx.font = `bold ${Math.round(6.8 * scale)}px Inter, sans-serif`;
+                                ctx.fillText(`KULVAR BİRİNCİSİ • ${t.label.toUpperCase()} (${t.records.length} kişi)`, tx + colW / 2, curY + 5 * scale);
+                                ctx.fillStyle = '#0f172a';
+                                ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+                                const cName = champ.studentName.length > 22 ? champ.studentName.slice(0, 21) + '…' : champ.studentName;
+                                ctx.fillText(cName, tx + colW / 2, curY + 15 * scale);
+                                ctx.fillStyle = '#047857';
+                                ctx.font = `700 ${Math.round(6.8 * scale)}px Inter, sans-serif`;
+                                ctx.fillText(`${champ.earnedCredits}/${champ.totalCredits} Kredi • ${champ.totalCorrect} Doğru`, tx + colW / 2, curY + 26 * scale);
+                            });
+                            curY += bandH + 10 * scale;
+                        } else {
+                            curY += 4 * scale;
+                        }
                     }
 
                     // Tablo Başlığı (7 Temiz Sütun — Kredi Öncelikli)
@@ -9460,6 +9558,8 @@
             };
 
             const activeCourse = omrState.activeCourseFilter || '';
+            const tiers = getCreditTiers(omrState.classRecords);
+            const activeTier = omrState.activeTierKey !== 'all' ? tiers.find(t => t.key === omrState.activeTierKey) : null;
             let exportMode = 'overall';
             let flatRecs = sortClassRecordsFair(omrState.classRecords);
             let fileSuffix = '';
@@ -9471,9 +9571,15 @@
                 flatRecs = omrState.classRecords.filter(r => (r.results || []).some(c => c.courseName === activeCourse));
                 fileSuffix = ` - ${activeCourse}`;
                 toastMsg = `${activeCourse} dersi sıralaması (${flatRecs.length} talebe) PDF olarak indirildi!`;
+            } else if (activeTier) {
+                exportMode = 'tier';
+                drawOverallSummaryPages(activeTier.records, { customTitle: activeTier.fullTitle });
+                flatRecs = activeTier.records;
+                fileSuffix = ` - ${activeTier.label}`;
+                toastMsg = `${activeTier.label} kulvarı sıralaması (${flatRecs.length} talebe) PDF olarak indirildi!`;
             } else if (omrState.activeGroupKey === 'all' && groups.length > 1) {
                 exportMode = 'overall';
-                drawOverallSummaryPages(omrState.classRecords);
+                drawOverallSummaryPages(omrState.classRecords, { tierChampions: tiers });
                 toastMsg = `Tüm sınıf (${flatRecs.length} talebe) tek birleşik sıralama PDF'i olarak indirildi!`;
             } else {
                 exportMode = 'group';
@@ -9490,7 +9596,9 @@
             presentExportOutput({
                 title: exportMode === 'course'
                     ? `${activeCourse} Sıralaması (${flatRecs.length} Talebe)`
-                    : `Sınıf Başarı Sıralaması (${flatRecs.length} Talebe)`,
+                    : (exportMode === 'tier' && activeTier
+                        ? `${activeTier.label} Sıralaması (${flatRecs.length} Talebe)`
+                        : `Sınıf Başarı Sıralaması (${flatRecs.length} Talebe)`),
                 files: [{ name: outName, blob: pdfBlob, mime: 'application/pdf' }],
                 previewCanvas: firstRankingCanvas,
                 whatsappText: buildClassRankingWhatsAppSummary(flatRecs, dormTitle),
