@@ -8159,27 +8159,21 @@
                     allCourseNames.map(cn => `<option value="${cn}" ${cn === prevVal ? 'selected' : ''}>${cn}</option>`).join('');
             }
 
-            // 3 Kulvar (Kredi Dilimi) + Ortak Grup Hap Butonları
-            const sharedGroups = groups.filter(g => g.records.length >= 2);
+            // 3 Kulvar (Kredi Dilimi) Hap Butonları (Grup 1/2 kalabalığı olmadan sade ve net)
             if (pillsBox) {
                 const hasMultipleTiers = tiers.length >= 2;
-                if (groups.length <= 1 && !hasMultipleTiers) {
-                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tüm Sınıf (${allRecs.length} Talebe • ${allCourseNames.length} Ders)</span>`;
+                if (!hasMultipleTiers) {
+                    const tierLbl = tiers.length === 1 ? ` • ${tiers[0].label}` : '';
+                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tüm Sınıf (${allRecs.length} Talebe${tierLbl})</span>`;
                 } else {
-                    const allActive = omrState.activeGroupKey === 'all' && omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
-                    const tierHtml = hasMultipleTiers
-                        ? tiers.map(t => {
-                            const isAct = omrState.activeTierKey === t.key && !omrState.activeCourseFilter;
-                            return `<button type="button" onclick="setClassTierFilter('${t.key}')" title="${t.fullTitle}" class="px-2.5 py-1 rounded-lg font-bold border transition ${isAct ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/70'}">🏆 ${t.label} (${t.records.length})</button>`;
-                        }).join('')
-                        : '';
-                    const sharedHtml = (groups.length > 1 ? sharedGroups : []).map(g => {
-                        const isAct = omrState.activeGroupKey === g.key && omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
-                        return `<button type="button" onclick="setClassGroupFilter('${g.key.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg font-semibold border transition ${isAct ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">${g.label} (${g.records.length})</button>`;
+                    const allActive = omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
+                    const tierHtml = tiers.map(t => {
+                        const isAct = omrState.activeTierKey === t.key && !omrState.activeCourseFilter;
+                        return `<button type="button" onclick="setClassTierFilter('${t.key}')" title="${t.fullTitle}" class="px-2.5 py-1 rounded-lg font-bold border transition ${isAct ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/70'}">🏆 ${t.label} (${t.records.length})</button>`;
                     }).join('');
                     pillsBox.innerHTML =
-                        `<button type="button" onclick="setClassGroupFilter('all')" class="px-2.5 py-1 rounded-lg font-bold border transition ${allActive ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">Genel Sıralama (${allRecs.length})</button>` +
-                        tierHtml + sharedHtml;
+                        `<button type="button" onclick="setClassTierFilter('all')" class="px-2.5 py-1 rounded-lg font-bold border transition ${allActive ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">Genel Sıralama (${allRecs.length})</button>` +
+                        tierHtml;
                 }
             }
 
