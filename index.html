@@ -744,15 +744,15 @@
                             <span class="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full">Toplu Okuma</span>
                         </div>
                         <div id="omr-drop-zone" class="p-4 space-y-3 transition-all border-2 border-dashed border-transparent rounded-b-2xl">
-                            <input type="file" id="omr-file-input" accept="image/*" multiple class="hidden">
+                            <input type="file" id="omr-file-input" accept="image/*,application/pdf,.pdf" multiple class="hidden">
                             <input type="file" id="omr-camera-input" accept="image/*" capture="environment" class="hidden">
                             <input type="file" id="omr-merge-input" accept=".txt,.json,text/plain,application/json" multiple class="hidden">
                             <div onclick="document.getElementById('omr-file-input').click()" class="cursor-pointer rounded-xl border-2 border-dashed border-emerald-300 bg-gradient-to-b from-emerald-50/80 to-teal-50/40 hover:from-emerald-50 hover:to-teal-50 hover:border-emerald-500 p-4 text-center transition">
                                 <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-2">
                                     <i data-lucide="images" class="w-5 h-5"></i>
                                 </div>
-                                <div class="text-xs sm:text-sm font-extrabold text-emerald-900">1 veya Birden Fazla Fotoğraf Sürükleyin</div>
-                                <div class="text-[11px] text-emerald-700/80 mt-0.5">veya tıklayıp galeriden topluca seçin</div>
+                                <div class="text-xs sm:text-sm font-extrabold text-emerald-900">Fotoğraf veya Tarayıcı PDF'i Sürükleyin</div>
+                                <div class="text-[11px] text-emerald-700/80 mt-0.5">JPG, PNG veya çok sayfalı tarayıcı PDF'i (60 sayfa tek seferde!)</div>
                             </div>
                             <button type="button" id="btn-omr-open-camera" class="w-full py-2.5 px-3 bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-900 hover:to-black text-white font-semibold rounded-xl shadow-2xs transition flex items-center justify-center gap-2 text-xs">
                                 <i data-lucide="camera" class="w-4 h-4"></i>
@@ -6446,38 +6446,104 @@
             return applyParsedQRData(qrCode.data);
         }
 
+        async function renderOmrPdfFileToImages(pdfFile, onPageProg) {
+            const buf = await pdfFile.arrayBuffer();
+            const pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+            const total = pdfDoc.numPages;
+            const items = [];
+            for (let p = 1; p <= total; p++) {
+                if (onPageProg) onPageProg(p, total);
+                const page = await pdfDoc.getPage(p);
+                const vp1 = page.getViewport({ scale: 1 });
+                const targetScale = Math.min(2.4, 1800 / Math.max(vp1.width, vp1.height));
+                const vp = page.getViewport({ scale: Math.max(1.4, targetScale) });
+                const cnv = document.createElement('canvas');
+                cnv.width = Math.round(vp.width);
+                cnv.height = Math.round(vp.height);
+                const ctx = cnv.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, cnv.width, cnv.height);
+                await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                const img = await new Promise((resolve, reject) => {
+                    cnv.toBlob((blob) => {
+                        if (!blob) { reject(new Error('PDF sayfası görsele çevrilemedi')); return; }
+                        const url = URL.createObjectURL(blob);
+                        const im = new Image();
+                        im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+                        im.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+                        im.src = url;
+                    }, 'image/jpeg', 0.94);
+                });
+                items.push({ img, label: `${pdfFile.name} (S.${p}/${total})` });
+            }
+            return items;
+        }
+
         async function handleOMRFiles(fileList) {
-            const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
-            if (files.length === 0) {
-                showToast('Lütfen geçerli resim dosyaları (JPG, PNG) seçin.', 'warning');
+            const allFiles = Array.from(fileList || []);
+            const pdfFiles = allFiles.filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+            const imgFiles = allFiles.filter(f => f.type.startsWith('image/'));
+            if (pdfFiles.length === 0 && imgFiles.length === 0) {
+                showToast('Lütfen geçerli resim (JPG, PNG) veya tarayıcı PDF dosyaları seçin.', 'warning');
                 return;
             }
 
-            if (files.length === 1) {
-                const img = await loadImageFromFile(files[0]);
+            // Tek bir resim dosyasıysa hızlı tekil mod
+            if (pdfFiles.length === 0 && imgFiles.length === 1) {
+                const img = await loadImageFromFile(imgFiles[0]);
                 initOMRImage(img);
                 return;
             }
 
-            // Çoklu Fotoğraf Hızlandırılmış Toplu Tarama
+            // Çoklu Fotoğraf veya Tarayıcı PDF Hızlandırılmış Toplu Tarama
             document.getElementById('omr-placeholder').classList.add('hidden');
             document.getElementById('btn-omr-scan').disabled = false;
             const progBox = document.getElementById('omr-batch-progress');
             progBox.classList.remove('hidden');
+
+            // Önce tüm kaynakları (PDF sayfaları + resimler) sıraya hazırla
+            const queue = [];
+            for (const pf of pdfFiles) {
+                try {
+                    const pages = await renderOmrPdfFileToImages(pf, (p, tot) => {
+                        progBox.textContent = `Tarayıcı PDF açılıyor: ${pf.name} (${p}/${tot})...`;
+                    });
+                    queue.push(...pages);
+                } catch (err) {
+                    console.error('PDF okuma hatası:', err);
+                    showToast(`PDF açılamadı: ${pf.name}`, 'error');
+                }
+            }
+            for (const imf of imgFiles) {
+                queue.push({ file: imf, label: imf.name });
+            }
+
+            if (queue.length === 0) {
+                progBox.classList.add('hidden');
+                return;
+            }
+            if (queue.length === 1 && queue[0].img) {
+                progBox.classList.add('hidden');
+                initOMRImage(queue[0].img);
+                return;
+            }
+
             let successCount = 0;
             let failCount = 0;
+            let suspectCount = 0;
             let mergedPagesCount = 0;
 
-            for (let i = 0; i < files.length; i++) {
-                const isLast = (i === files.length - 1);
-                progBox.textContent = `Hızlı toplu okuma: ${i + 1} / ${files.length} (${files[i].name})...`;
+            for (let i = 0; i < queue.length; i++) {
+                const isLast = (i === queue.length - 1);
+                progBox.textContent = `Hızlı toplu okuma: ${i + 1} / ${queue.length} (${queue[i].label})...`;
                 await new Promise(r => setTimeout(r, 0));
                 try {
-                    const rawImg = await loadImageFromFile(files[i]);
+                    const rawImg = queue[i].img || await loadImageFromFile(queue[i].file);
                     const { img, qrCode, qrRatio } = await autoOrientOMRImage(rawImg);
                     omrState.img = img;
                     omrState.qrData = null;
                     omrState.qrBox = null;
+                    omrState.cornersDirty = false;
 
                     // Yön kontrolünde zaten okunan QR varsa tekrar taramadan doğrudan kullan (3-4x hızlı)
                     if (!applyPreDecodedQR(img, qrCode, qrRatio)) {
@@ -6485,6 +6551,8 @@
                     }
                     const det = autoDetectOMRCorners(img);
                     omrState.corners = det.corners;
+                    omrState.lastDetectSuspicious = !!det.geometrySuspicious;
+                    if (det.geometrySuspicious) suspectCount++;
 
                     // Perspektif düzeltme + puanlama (ara fotoğraflarda gereksiz DOM çizimini atla)
                     omrState.lastUpsertMeta = null;
@@ -6512,15 +6580,16 @@
             renderStudentTabsBar();
 
             progBox.classList.add('hidden');
+            const suspectNote = suspectCount > 0 ? ` (${suspectCount} kağıtta ⚠ hizalama kontrolü önerilir)` : '';
             if (failCount === 0) {
                 if (mergedPagesCount > 0) {
-                    showToast(`${successCount} sayfa okundu; ${mergedPagesCount} devam sayfası aynı talebeler altında otomatik birleştirildi (${omrState.classRecords.length} talebe)!`, 'success');
+                    showToast(`${successCount} sayfa okundu; ${mergedPagesCount} devam sayfası otomatik birleştirildi (${omrState.classRecords.length} talebe)!${suspectNote}`, suspectCount > 0 ? 'warning' : 'success');
                 } else {
-                    showToast(`${successCount} formun tamamı hızla okundu ve Sınıf Sıralama Listesine eklendi!`, 'success');
+                    showToast(`${successCount} form okundu ve Sınıf Sıralama Listesine eklendi!${suspectNote}`, suspectCount > 0 ? 'warning' : 'success');
                 }
             } else {
                 const mergeNote = mergedPagesCount > 0 ? ` (${mergedPagesCount} devam sayfası birleştirildi)` : '';
-                showToast(`${successCount} form okundu${mergeNote}, ${failCount} formda QR/köşe okunamadı (tekil yükleyip hizalayabilirsiniz).`, 'warning');
+                showToast(`${successCount} form okundu${mergeNote}, ${failCount} formda QR/köşe okunamadı.${suspectNote}`, 'warning');
             }
         }
 
@@ -6742,20 +6811,32 @@
                         const isoRatio = validProbes > 0 ? (brightProbes / validProbes) : 0;
                         if (isoRatio < 0.72) continue;
 
-                        // Merkez beyaz nokta bonusu
-                        const centerLum = gray[Math.round(cy) * w + Math.round(cx)];
-                        const centerBonus = centerLum > darkThresh + 15 ? 0.45 : 0;
+                        // Merkez beyaz delik (▣ hedef kare) testi — dolu şık yuvarlaklarını kesin olarak ayırt eder!
+                        const icx = Math.round(cx), icy = Math.round(cy);
+                        let centerWhiteCnt = 0, centerTotal = 0;
+                        const cRad = Math.max(1, Math.round(Math.min(bw, bh) * 0.14));
+                        for (let dy = -cRad; dy <= cRad; dy++) {
+                            for (let dx = -cRad; dx <= cRad; dx++) {
+                                const px = icx + dx, py = icy + dy;
+                                if (px >= 0 && px < w && py >= 0 && py < h) {
+                                    centerTotal++;
+                                    if (gray[py * w + px] > darkThresh + 14) centerWhiteCnt++;
+                                }
+                            }
+                        }
+                        const isHollowTarget = centerTotal > 0 && (centerWhiteCnt / centerTotal) >= 0.35;
+                        const centerBonus = isHollowTarget ? 2.2 : -0.6;
 
-                        // Karelik + doluluk + izolasyon + beklenen köşeye yakınlık skoru
+                        // Karelik + doluluk + izolasyon + hedef kare + beklenen köşeye yakınlık skoru
                         const squareness = 1 - Math.abs(1 - aspect);
                         const distBonus = (preferX !== undefined && preferY !== undefined)
-                            ? 0.35 * (1 - Math.min(1, Math.hypot(cx - preferX, cy - preferY) / maxDiag))
+                            ? 0.45 * (1 - Math.min(1, Math.hypot(cx - preferX, cy - preferY) / maxDiag))
                             : 0;
 
-                        const score = squareness + isoRatio + fill * 0.5 + centerBonus + distBonus;
+                        const score = squareness + isoRatio + fill * 0.45 + centerBonus + distBonus;
                         if (score > bestScore) {
                             bestScore = score;
-                            bestCandidate = { x: cx, y: cy, score };
+                            bestCandidate = { x: cx, y: cy, score, isHollowTarget };
                         }
                     }
                 }
@@ -6763,12 +6844,12 @@
                 return bestCandidate;
             };
 
-            // 4 köşe arama penceresi
+            // 4 köşe arama penceresi (1:1 kare, uzaktan ve açılı telefon çekimlerini kapsayan geniş pencereler)
             const regions = [
-                { x0: 0, y0: 0, x1: w * 0.24, y1: h * 0.20, px: w * 0.05, py: h * 0.06, def: { x: img.naturalWidth * 0.06, y: img.naturalHeight * 0.07 } },
-                { x0: w * 0.76, y0: 0, x1: w, y1: h * 0.20, px: w * 0.95, py: h * 0.06, def: { x: img.naturalWidth * 0.94, y: img.naturalHeight * 0.07 } },
-                { x0: w * 0.76, y0: h * 0.78, x1: w, y1: h, px: w * 0.95, py: h * 0.95, def: { x: img.naturalWidth * 0.94, y: img.naturalHeight * 0.95 } },
-                { x0: 0, y0: h * 0.78, x1: w * 0.24, y1: h, px: w * 0.05, py: h * 0.95, def: { x: img.naturalWidth * 0.06, y: img.naturalHeight * 0.95 } }
+                { x0: 0,        y0: 0,        x1: w * 0.44, y1: h * 0.32, px: w * 0.08, py: h * 0.06, def: { x: img.naturalWidth * 0.08, y: img.naturalHeight * 0.07 } },
+                { x0: w * 0.56, y0: 0,        x1: w,        y1: h * 0.32, px: w * 0.92, py: h * 0.06, def: { x: img.naturalWidth * 0.92, y: img.naturalHeight * 0.07 } },
+                { x0: w * 0.56, y0: h * 0.68, x1: w,        y1: h,        px: w * 0.92, py: h * 0.94, def: { x: img.naturalWidth * 0.92, y: img.naturalHeight * 0.94 } },
+                { x0: 0,        y0: h * 0.68, x1: w * 0.44, y1: h,        px: w * 0.08, py: h * 0.94, def: { x: img.naturalWidth * 0.08, y: img.naturalHeight * 0.94 } }
             ];
 
             const found = regions.map(reg => findSquareBlobInBox(reg.x0, reg.y0, reg.x1, reg.y1, reg.px, reg.py));
@@ -6787,13 +6868,13 @@
                     const othersOk = [0, 1, 2, 3].every(k => k === idx || found[k]);
                     if (!othersOk) continue;
                     const pred = predictCorner(idx, found);
-                    const tol = w * 0.07;
+                    const tol = w * 0.08;
                     if (!found[idx] || Math.hypot(found[idx].x - pred.x, found[idx].y - pred.y) > tol) {
                         const retry = findSquareBlobInBox(pred.x - tol, pred.y - tol, pred.x + tol, pred.y + tol, pred.x, pred.y);
                         if (retry) {
                             found[idx] = retry;
-                        } else if (!found[idx] || Math.hypot(found[idx].x - pred.x, found[idx].y - pred.y) > w * 0.11) {
-                            found[idx] = { x: pred.x, y: pred.y, score: 2.0 };
+                        } else if (!found[idx] || Math.hypot(found[idx].x - pred.x, found[idx].y - pred.y) > w * 0.12) {
+                            found[idx] = { x: pred.x, y: pred.y, score: 2.0, isHollowTarget: false };
                         }
                     }
                 }
@@ -6808,7 +6889,24 @@
                 return regions[idx].def;
             });
 
-            return { corners, detectedCount };
+            // A4 Çerçeve Oran & Perspektif Güvenlik Kontrolü (OMR_FRAME en/boy = 547/768 ≈ 0.712)
+            const topW = Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y);
+            const botW = Math.hypot(corners[2].x - corners[3].x, corners[2].y - corners[3].y);
+            const leftH = Math.hypot(corners[3].x - corners[0].x, corners[3].y - corners[0].y);
+            const rightH = Math.hypot(corners[2].x - corners[1].x, corners[2].y - corners[1].y);
+            const avgW = (topW + botW) / 2;
+            const avgH = (leftH + rightH) / 2;
+            const aspectWH = avgH > 1 ? (avgW / avgH) : 0;
+            const wBalance = Math.max(topW, botW) > 1 ? (Math.min(topW, botW) / Math.max(topW, botW)) : 0;
+            const hBalance = Math.max(leftH, rightH) > 1 ? (Math.min(leftH, rightH) / Math.max(leftH, rightH)) : 0;
+            const geometrySuspicious = (
+                detectedCount < 4 ||
+                aspectWH < 0.54 || aspectWH > 0.90 ||
+                wBalance < 0.72 || hBalance < 0.72 ||
+                avgW < img.naturalWidth * 0.35 || avgH < img.naturalHeight * 0.45
+            );
+
+            return { corners, detectedCount, geometrySuspicious };
         }
 
         // Yan veya ters çekilen fotoğrafı QR kodun konumuna göre otomatik 90°/180°/270° dikleştirir
@@ -6899,17 +6997,21 @@
                 tryReadQRFromImage(img);
             }
 
-            // 2. 4 Siyah Köşe Karesini Otomatik Bul (Bağlı Bileşen / Blob Analizi)
+            // 2. 4 Siyah Köşe Karesini Otomatik Bul (Ortası Beyaz Hedef Kare ▣ + A4 Geometri Kontrolü)
             const det = autoDetectOMRCorners(img);
             omrState.corners = det.corners;
+            omrState.cornersDirty = false;
+            omrState.lastDetectSuspicious = !!det.geometrySuspicious;
 
             // 3. Köşe noktalarını çiz
             drawOMRAlignCanvas();
 
-            // 4. Hem 4 köşe hem QR otomatik bulunduysa doğrudan oku ve puanla!
-            if (det.detectedCount === 4 && omrState.qrData && omrState.qrData.d && omrState.qrData.d.length > 0) {
+            // 4. Hem 4 köşe sağlıklı bulundu hem QR okunduysa doğrudan oku ve puanla!
+            if (det.detectedCount === 4 && !det.geometrySuspicious && omrState.qrData && omrState.qrData.d && omrState.qrData.d.length > 0) {
                 runOMRScan();
                 showToast('4 köşe ve QR kod otomatik tanındı, puanlama tamamlandı! (Gerekirse "Hizalama"dan ince ayar yapabilirsiniz.)', 'success');
+            } else if (det.geometrySuspicious) {
+                showToast('⚠ Köşe hizalaması şüpheli! Mavi noktaları 4 siyah kareye oturtup "Okuma Sonucu" veya "Formu Oku"ya basın.', 'warning');
             } else if (det.detectedCount > 0) {
                 showToast(`${det.detectedCount}/4 köşe otomatik hizalandı. Kontrol edip "Formu Oku ve Puanla" butonuna basın.`, 'info');
             } else {
@@ -7195,6 +7297,13 @@
                     x: Math.max(0, Math.min(omrState.img.naturalWidth, pos.x)),
                     y: Math.max(0, Math.min(omrState.img.naturalHeight, pos.y))
                 };
+                omrState.cornersDirty = true;
+                const resBtn = document.getElementById('btn-omr-view-result');
+                if (resBtn) {
+                    resBtn.classList.remove('hidden');
+                    resBtn.textContent = 'Okuma Sonucu (Yeniden Oku ✓)';
+                    resBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-2xs transition';
+                }
                 drawOMRAlignCanvas();
                 e.preventDefault();
             };
@@ -7249,6 +7358,9 @@
         function runOMRScan(opts = {}) {
             if (!omrState.img || !omrState.corners) return;
             const batchSilent = !!opts.batchSilent;
+            omrState.cornersDirty = false;
+            const resBtnReset = document.getElementById('btn-omr-view-result');
+            if (resBtnReset) resBtnReset.textContent = 'Okuma Sonucu';
 
             // Kaynak görüntüyü belleğe al
             const srcCnv = document.createElement('canvas');
@@ -7519,8 +7631,10 @@
                     qrData: omrState.qrData ? JSON.parse(JSON.stringify(omrState.qrData)) : null,
                     threshold: omrState.threshold,
                     warpedCnv: snapCnv,
-                    thumbUrl
+                    thumbUrl,
+                    suspicious: !!omrState.lastDetectSuspicious
                 };
+                omrState.lastDetectSuspicious = false;
                 const recId = omrState.currentRecord.id;
                 let mediaBucket = omrState.studentMedia[recId];
                 if (!mediaBucket || !Array.isArray(mediaBucket.pages)) {
@@ -7952,6 +8066,7 @@
                                 name: rec.studentName,
                                 avgScore: rec.avgScore,
                                 thumbUrl: p.thumbUrl,
+                                suspicious: !!p.suspicious,
                                 isActive: omrState.currentRecord?.id === rec.id && bucket.activePageIdx === pIdx
                             });
                         }
@@ -7972,11 +8087,15 @@
                 const shortName = it.name.length > 13 ? it.name.slice(0, 12) + '…' : it.name;
                 const pageTag = it.totalPages > 1 ? ` • S${it.pageIdx + 1}` : '';
                 const scoreCls = it.avgScore >= 50 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white';
+                const warnBadge = it.suspicious
+                    ? `<span title="Köşe hizalamasını kontrol edin" class="absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8.5px] font-extrabold bg-amber-500 text-white shadow-2xs">⚠</span>`
+                    : '';
                 return `
-                    <button type="button" onclick="selectStudentThumbPage('${it.recId}', ${it.pageIdx})" title="${it.name} (Ort: ${it.avgScore})"
-                            class="group shrink-0 w-[68px] flex flex-col items-center rounded-xl p-1 border-2 transition ${it.isActive ? 'border-emerald-600 bg-emerald-50/70 shadow-sm' : 'border-slate-200 bg-slate-50/60 hover:border-blue-400 hover:bg-white'}">
+                    <button type="button" onclick="selectStudentThumbPage('${it.recId}', ${it.pageIdx})" title="${it.name} (Ort: ${it.avgScore})${it.suspicious ? ' — ⚠ Hizalama kontrolü önerilir' : ''}"
+                            class="group shrink-0 w-[68px] flex flex-col items-center rounded-xl p-1 border-2 transition ${it.isActive ? 'border-emerald-600 bg-emerald-50/70 shadow-sm' : (it.suspicious ? 'border-amber-400 bg-amber-50/60 hover:border-amber-500' : 'border-slate-200 bg-slate-50/60 hover:border-blue-400 hover:bg-white')}">
                         <div class="relative w-full aspect-[595/842] rounded-md overflow-hidden bg-white border border-slate-200/80">
                             <img src="${it.thumbUrl}" alt="${it.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150">
+                            ${warnBadge}
                             <span class="absolute top-0.5 right-0.5 px-1 py-0.2 rounded text-[8.5px] font-extrabold ${scoreCls} shadow-2xs">${it.avgScore}</span>
                         </div>
                         <span class="mt-1 text-[9.5px] font-bold text-slate-700 truncate w-full text-center leading-tight">${shortName}${pageTag}</span>
@@ -10427,6 +10546,13 @@
         });
 
         document.getElementById('btn-omr-view-result').addEventListener('click', () => {
+            if (omrState.cornersDirty && omrState.img) {
+                // Kullanıcı hizalama noktalarını oynattıysa yeni köşelerle ANINDA yeniden oku!
+                omrState.lastDetectSuspicious = false;
+                runOMRScan();
+                showToast('Yeni hizalamayla form yeniden okundu ve puanlar güncellendi!', 'success');
+                return;
+            }
             document.getElementById('omr-align-canvas').classList.add('hidden');
             document.getElementById('omr-warped-canvas').classList.remove('hidden');
             document.getElementById('btn-omr-view-result').className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold transition';
