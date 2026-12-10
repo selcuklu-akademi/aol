@@ -6338,7 +6338,8 @@
             threshold: 18,
             lastResults: [],
             failedPages: [],
-            activeFailedId: null
+            activeFailedId: null,
+            editingRecordId: null
         };
 
         // Üst Sekme Geçişleri (Yumuşak Geçiş Animasyonlu 4 Mod: Sınav Hazırla / Optik Okuyucu / Online Sınav / Gelişim & Kıyaslama)
@@ -6563,8 +6564,9 @@
                     omrState.cornersDirty = false;
 
                     // Yön kontrolünde zaten okunan QR varsa tekrar taramadan doğrudan kullan (3-4x hızlı)
+                    omrState.editingRecordId = null;
                     if (!applyPreDecodedQR(img, qrCode, qrRatio)) {
-                        tryReadQRFromImage(img);
+                        await tryReadQRFromImageAsync(img);
                     }
                     const det = autoDetectOMRCorners(img);
                     omrState.corners = det.corners;
@@ -6574,7 +6576,7 @@
                     // Perspektif düzeltme + puanlama (ara fotoğraflarda gereksiz DOM çizimini atla)
                     omrState.lastUpsertMeta = null;
                     omrState.activeFailedId = null;
-                    runOMRScan({ batchSilent: !isLast });
+                    await runOMRScan({ batchSilent: !isLast });
                     if (omrState.qrData && omrState.qrData.d && omrState.qrData.d.length > 0) {
                         successCount++;
                         if (omrState.lastUpsertMeta && omrState.lastUpsertMeta.action === 'merged') {
@@ -6964,42 +6966,194 @@
             return cnv;
         }
 
-        function autoOrientOMRImage(img) {
-            return new Promise((resolve) => {
-                if (typeof jsQR === 'undefined') { resolve({ img, rotated: 0, qrCode: null, qrRatio: 1 }); return; }
-                const nw = img.naturalWidth || img.width;
-                const nh = img.naturalHeight || img.height;
+        let _nativeQRDetector = undefined;
+        function getNativeQRDetector() {
+            if (_nativeQRDetector !== undefined) return _nativeQRDetector;
+            try {
+                if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+                    _nativeQRDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                } else {
+                    _nativeQRDetector = null;
+                }
+            } catch (_) {
+                _nativeQRDetector = null;
+            }
+            return _nativeQRDetector;
+        }
 
-                // Önce hızlı 1100px tarama; bulunamazsa 1600px + yüksek kontrast ikili tarama (yan/ters tüm yönler dahil)
-                const fastRatio = Math.min(1, 1100 / Math.max(nw, nh));
-                let usedRatio = fastRatio;
-                let code = decodeQRFromCanvasRegion(img, 0, 0, nw, nh, fastRatio, false);
+        function prepareQRCanvas(source, sx, sy, sw, sh, scaleFactor = 1, mode = 'raw') {
+            const cnv = document.createElement('canvas');
+            cnv.width = Math.max(1, Math.round(sw * scaleFactor));
+            cnv.height = Math.max(1, Math.round(sh * scaleFactor));
+            const ctx = cnv.getContext('2d', { willReadFrequently: true });
+            ctx.imageSmoothingEnabled = scaleFactor < 1 || mode === 'raw' || mode === 'contrast';
+            if (ctx.imageSmoothingEnabled) ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cnv.width, cnv.height);
+
+            if (!mode || mode === 'raw') return { cnv, ctx, imgData: null };
+
+            const imgData = ctx.getImageData(0, 0, cnv.width, cnv.height);
+            const d = imgData.data;
+            const W = cnv.width, H = cnv.height;
+
+            if (mode === 'contrast') {
+                // Kontrast germe (gri/gölgeli kağıt fotoğraflarında QR modüllerini keskinleştirir)
+                let minL = 255, maxL = 0;
+                for (let i = 0; i < d.length; i += 16) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    if (lum < minL) minL = lum;
+                    if (lum > maxL) maxL = lum;
+                }
+                const span = Math.max(24, maxL - minL);
+                const lo = minL + span * 0.06;
+                const hi = maxL - span * 0.06;
+                const inv = 255 / Math.max(16, hi - lo);
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    const v = Math.max(0, Math.min(255, Math.round((lum - lo) * inv)));
+                    d[i] = v; d[i + 1] = v; d[i + 2] = v;
+                }
+                ctx.putImageData(imgData, 0, 0);
+                return { cnv, ctx, imgData };
+            }
+
+            if (mode === 'adaptive') {
+                // Yerel blok bazlı uyarlanabilir eşikleme (kıvrık ve eşit olmayan ışıklı kağıtlar için)
+                const gray = new Uint8Array(W * H);
+                for (let p = 0, i = 0; i < d.length; p++, i += 4) {
+                    gray[p] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+                }
+                const bw = 16;
+                const gw = Math.max(1, Math.ceil(W / bw));
+                const gh = Math.max(1, Math.ceil(H / bw));
+                const blockAvg = new Float32Array(gw * gh);
+                for (let by = 0; by < gh; by++) {
+                    const y0 = by * bw, y1 = Math.min(H, y0 + bw);
+                    for (let bx = 0; bx < gw; bx++) {
+                        const x0 = bx * bw, x1 = Math.min(W, x0 + bw);
+                        let sum = 0, cnt = 0;
+                        for (let y = y0; y < y1; y++) {
+                            const row = y * W;
+                            for (let x = x0; x < x1; x++) {
+                                sum += gray[row + x];
+                                cnt++;
+                            }
+                        }
+                        blockAvg[by * gw + bx] = cnt > 0 ? (sum / cnt) : 128;
+                    }
+                }
+                for (let y = 0; y < H; y++) {
+                    const by = Math.min(gh - 1, Math.floor(y / bw));
+                    const row = y * W;
+                    for (let x = 0; x < W; x++) {
+                        const bx = Math.min(gw - 1, Math.floor(x / bw));
+                        // 3x3 komşu blokların ortalamasını al ki yumuşak geçiş olsun
+                        let s = 0, c = 0;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            const nby = by + dy;
+                            if (nby < 0 || nby >= gh) continue;
+                            for (let dx = -1; dx <= 1; dx++) {
+                                const nbx = bx + dx;
+                                if (nbx < 0 || nbx >= gw) continue;
+                                s += blockAvg[nby * gw + nbx];
+                                c++;
+                            }
+                        }
+                        const localMean = s / Math.max(1, c);
+                        const v = gray[row + x] < (localMean * 0.90) ? 0 : 255;
+                        const i = (row + x) * 4;
+                        d[i] = v; d[i + 1] = v; d[i + 2] = v;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+                return { cnv, ctx, imgData };
+            }
+
+            // Global eşikleme (true / 'bin88', 'bin76', 'bin96')
+            const mult = mode === 'bin76' ? 0.76 : (mode === 'bin96' ? 0.96 : 0.88);
+            let lumSum = 0;
+            for (let i = 0; i < d.length; i += 16) {
+                lumSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            }
+            const avgLum = lumSum / Math.max(1, d.length / 16);
+            const cutoff = Math.max(60, Math.min(200, avgLum * mult));
+            for (let i = 0; i < d.length; i += 4) {
+                const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                const v = lum < cutoff ? 0 : 255;
+                d[i] = v; d[i + 1] = v; d[i + 2] = v;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            return { cnv, ctx, imgData };
+        }
+
+        async function detectQRWithNative(source, sx, sy, sw, sh, scaleFactor = 1, mode = 'raw') {
+            const detector = getNativeQRDetector();
+            if (!detector || sw < 20 || sh < 20) return null;
+            try {
+                const { cnv } = prepareQRCanvas(source, sx, sy, sw, sh, scaleFactor, mode);
+                const found = await detector.detect(cnv);
+                if (!found || found.length === 0) return null;
+                for (const item of found) {
+                    if (!item || !item.rawValue) continue;
+                    const cp = item.cornerPoints || [];
+                    const bb = item.boundingBox || { x: 0, y: 0, width: cnv.width, height: cnv.height };
+                    const location = cp.length >= 4 ? {
+                        topLeftCorner: { x: cp[0].x, y: cp[0].y },
+                        topRightCorner: { x: cp[1].x, y: cp[1].y },
+                        bottomRightCorner: { x: cp[2].x, y: cp[2].y },
+                        bottomLeftCorner: { x: cp[3].x, y: cp[3].y }
+                    } : {
+                        topLeftCorner: { x: bb.x, y: bb.y },
+                        topRightCorner: { x: bb.x + bb.width, y: bb.y },
+                        bottomRightCorner: { x: bb.x + bb.width, y: bb.y + bb.height },
+                        bottomLeftCorner: { x: bb.x, y: bb.y + bb.height }
+                    };
+                    return { data: item.rawValue, location };
+                }
+            } catch (_) {}
+            return null;
+        }
+
+        async function autoOrientOMRImage(img) {
+            const nw = img.naturalWidth || img.width;
+            const nh = img.naturalHeight || img.height;
+            let usedRatio = Math.min(1, 1100 / Math.max(nw, nh));
+            let code = null;
+
+            // 1. Tarayıcı yerleşik BarcodeDetector (çok hızlı ve yüksek başarı)
+            if (getNativeQRDetector()) {
+                usedRatio = Math.min(1, 1400 / Math.max(nw, nh));
+                code = await detectQRWithNative(img, 0, 0, nw, nh, usedRatio, 'raw');
+            }
+
+            // 2. Fallback: jsQR
+            if (!code && typeof jsQR !== 'undefined') {
+                usedRatio = Math.min(1, 1100 / Math.max(nw, nh));
+                code = decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'raw');
                 if (!code) {
                     usedRatio = Math.min(1, 1600 / Math.max(nw, nh));
                     code =
-                        decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, false) ||
-                        decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, true);
+                        decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'raw') ||
+                        decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'contrast');
                 }
+            }
 
-                if (!code || !code.location) { resolve({ img, rotated: 0, qrCode: null, qrRatio: usedRatio }); return; }
+            if (!code || !code.location) return { img, rotated: 0, qrCode: null, qrRatio: usedRatio };
 
-                const loc = code.location;
-                const cx = ((loc.topLeftCorner.x + loc.bottomRightCorner.x) / 2) / usedRatio / nw;
-                const cy = ((loc.topLeftCorner.y + loc.bottomRightCorner.y) / 2) / usedRatio / nh;
+            const loc = code.location;
+            const cx = ((loc.topLeftCorner.x + loc.bottomRightCorner.x) / 2) / usedRatio / nw;
+            const cy = ((loc.topLeftCorner.y + loc.bottomRightCorner.y) / 2) / usedRatio / nh;
 
-                // Normal dik formda QR alt bölgededir (cy > 0.60)
-                let deg = 0;
-                if (nw > nh) {
-                    // Yatay çekilmiş: QR soldaysa 270° (90° sola), sağdaysa 90° (90° sağa) çevir
-                    deg = cx < 0.45 ? 270 : (cx > 0.55 ? 90 : 0);
-                } else {
-                    // Dikey çekilmiş: QR üstteyse 180° (baş aşağı) çevir
-                    if (cy < 0.40) deg = 180;
-                }
+            let deg = 0;
+            if (nw > nh) {
+                deg = cx < 0.45 ? 270 : (cx > 0.55 ? 90 : 0);
+            } else {
+                if (cy < 0.40) deg = 180;
+            }
 
-                // Zaten dikse bulunan QR bilgisini de döndür (ikinci QR taramasını tamamen atlar!)
-                if (deg === 0) { resolve({ img, rotated: 0, qrCode: code, qrRatio: usedRatio }); return; }
+            if (deg === 0) return { img, rotated: 0, qrCode: code, qrRatio: usedRatio };
 
+            return await new Promise((resolve) => {
                 const rotCnv = rotateImageCanvas(img, deg);
                 rotCnv.toBlob((blob) => {
                     if (!blob) { resolve({ img, rotated: 0, qrCode: null, qrRatio: 1 }); return; }
@@ -7020,6 +7174,8 @@
             omrState.img = img;
             omrState.qrData = null;
             omrState.qrBox = null;
+            omrState.editingRecordId = null;
+            omrState.activeFailedId = null;
 
             const alignCnv = document.getElementById('omr-align-canvas');
             const warpedCnv = document.getElementById('omr-warped-canvas');
@@ -7028,9 +7184,9 @@
             warpedCnv.classList.add('hidden');
             document.getElementById('btn-omr-scan').disabled = false;
 
-            // 1. Önce QR Kodu Kullan (yön kontrolünde okunduysa tekrar tarama, yoksa oku)
+            // 1. Önce QR Kodu Kullan (yön kontrolünde okunduysa tekrar tarama, yoksa 3 katmanlı motorla oku)
             if (!applyPreDecodedQR(img, qrCode, qrRatio)) {
-                tryReadQRFromImage(img);
+                await tryReadQRFromImageAsync(img);
             }
 
             // 2. 4 Siyah Köşe Karesini Otomatik Bul (Ortası Beyaz Hedef Kare ▣ + A4 Geometri Kontrolü)
@@ -7044,7 +7200,7 @@
 
             // 4. Hem 4 köşe sağlıklı bulundu hem QR okunduysa doğrudan oku ve puanla!
             if (det.detectedCount === 4 && !det.geometrySuspicious && omrState.qrData && omrState.qrData.d && omrState.qrData.d.length > 0) {
-                runOMRScan();
+                await runOMRScan();
                 showToast('4 köşe ve QR kod otomatik tanındı, puanlama tamamlandı! (Gerekirse "Hizalama"dan ince ayar yapabilirsiniz.)', 'success');
             } else if (det.geometrySuspicious) {
                 showToast('⚠ Köşe hizalaması şüpheli! Mavi noktaları 4 siyah kareye oturtup "Okuma Sonucu" veya "Formu Oku"ya basın.', 'warning');
@@ -7055,32 +7211,12 @@
             }
         }
 
-        function decodeQRFromCanvasRegion(source, sx, sy, sw, sh, scaleFactor = 1, binarize = false) {
+        function decodeQRFromCanvasRegion(source, sx, sy, sw, sh, scaleFactor = 1, mode = false) {
             if (typeof jsQR === 'undefined' || sw < 20 || sh < 20) return null;
-            const cnv = document.createElement('canvas');
-            cnv.width = Math.round(sw * scaleFactor);
-            cnv.height = Math.round(sh * scaleFactor);
-            const ctx = cnv.getContext('2d');
-            ctx.imageSmoothingEnabled = scaleFactor < 1;
-            ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cnv.width, cnv.height);
-            const imgData = ctx.getImageData(0, 0, cnv.width, cnv.height);
-
-            if (binarize) {
-                const d = imgData.data;
-                // Bölge içi ortalama parlaklığa göre uyarlanabilir eşik (karanlık veya ekran fotoğrafı çekimleri için)
-                let lumSum = 0;
-                for (let i = 0; i < d.length; i += 16) {
-                    lumSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                }
-                const avgLum = lumSum / (d.length / 16);
-                const cutoff = Math.max(70, Math.min(185, avgLum * 0.88));
-                for (let i = 0; i < d.length; i += 4) {
-                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                    const v = lum < cutoff ? 0 : 255;
-                    d[i] = v; d[i + 1] = v; d[i + 2] = v;
-                }
-            }
-            return jsQR(imgData.data, cnv.width, cnv.height, { inversionAttempts: 'dontInvert' });
+            const normMode = mode === true ? 'bin88' : (mode === false ? 'raw' : mode);
+            const { cnv, ctx, imgData } = prepareQRCanvas(source, sx, sy, sw, sh, scaleFactor, normMode);
+            const dataObj = imgData || ctx.getImageData(0, 0, cnv.width, cnv.height);
+            return jsQR(dataObj.data, cnv.width, cnv.height, { inversionAttempts: 'dontInvert' });
         }
 
         function applyParsedQRData(rawStr) {
@@ -7160,14 +7296,12 @@
             return false;
         }
 
-        function tryReadQRFromImage(img) {
+        async function tryReadQRFromImageAsync(img) {
             const badge = document.getElementById('omr-qr-badge');
             const metaBox = document.getElementById('omr-meta-box');
 
-            if (typeof jsQR === 'undefined') return;
-
-            const nw = img.naturalWidth;
-            const nh = img.naturalHeight;
+            const nw = img.naturalWidth || img.width;
+            const nh = img.naturalHeight || img.height;
 
             omrState.qrBox = null;
             const recordQRBox = (codeObj, offX, offY, sf) => {
@@ -7184,44 +7318,69 @@
                 };
             };
 
-            let code = null;
-            // 1. Alt-orta bölge (yeni tasarım) ve alt-sağ bölge (eski çıktılar) taraması
-            const tryRegion = (rx, ry, rw, rh, sf, bin) => {
-                const res = decodeQRFromCanvasRegion(img, rx, ry, rw, rh, sf, bin);
-                if (res && res.data) {
-                    recordQRBox(res, rx, ry, sf);
-                    return res;
-                }
-                return null;
-            };
-
             const cy = Math.floor(nh * 0.70), ch = nh - cy;
-            const cx = Math.floor(nw * 0.24), cw = Math.floor(nw * 0.52);
+            const cx = Math.floor(nw * 0.22), cw = Math.floor(nw * 0.56);
             const rx = Math.floor(nw * 0.55), rw = nw - rx;
 
-            code =
-                tryRegion(cx, cy, cw, ch, 1, false) ||
-                tryRegion(cx, cy, cw, ch, 1, true) ||
-                tryRegion(cx, cy, cw, ch, 2, false) ||
-                tryRegion(cx, cy, cw, ch, 2, true) ||
-                tryRegion(rx, cy, rw, ch, 1, false) ||
-                tryRegion(rx, cy, rw, ch, 1, true) ||
-                tryRegion(rx, cy, rw, ch, 2, false) ||
-                tryRegion(rx, cy, rw, ch, 2, true);
+            let code = null;
 
-            // 2. Bulunamazsa tüm alt şerit ve tüm resimde dene
-            if (!code) {
-                const ratio = Math.min(1, 1800 / Math.max(nw, nh));
-                const sy = Math.floor(nh * 0.62), sh = nh - sy;
+            // KATMAN 1: Tarayıcı yerleşik BarcodeDetector (Chrome/Edge Google QR motoru — kıvrık/yoğun QR'larda en yüksek başarı)
+            if (getNativeQRDetector()) {
+                const tryNative = async (ox, oy, ow, oh, sf, mode) => {
+                    const res = await detectQRWithNative(img, ox, oy, ow, oh, sf, mode);
+                    if (res && res.data) { recordQRBox(res, ox, oy, sf); return res; }
+                    return null;
+                };
                 code =
-                    tryRegion(0, sy, nw, sh, ratio, false) ||
-                    tryRegion(0, sy, nw, sh, ratio, true) ||
-                    tryRegion(0, 0, nw, nh, ratio, false) ||
-                    tryRegion(0, 0, nw, nh, ratio, true);
+                    await tryNative(cx, cy, cw, ch, 1, 'raw') ||
+                    await tryNative(cx, cy, cw, ch, 1, 'contrast') ||
+                    await tryNative(cx, cy, cw, ch, 1.5, 'contrast') ||
+                    await tryNative(cx, cy, cw, ch, 1, 'adaptive') ||
+                    await tryNative(rx, cy, rw, ch, 1, 'raw') ||
+                    await tryNative(rx, cy, rw, ch, 1, 'contrast') ||
+                    await tryNative(0, Math.floor(nh * 0.62), nw, nh - Math.floor(nh * 0.62), 1, 'contrast') ||
+                    await tryNative(0, 0, nw, nh, Math.min(1, 1600 / Math.max(nw, nh)), 'contrast');
+            }
+
+            // KATMAN 2: Güçlendirilmiş çoklu ölçek + kontrast/uyarlanabilir eşikli jsQR
+            if (!code && typeof jsQR !== 'undefined') {
+                const tryRegion = (ox, oy, ow, oh, sf, mode) => {
+                    const res = decodeQRFromCanvasRegion(img, ox, oy, ow, oh, sf, mode);
+                    if (res && res.data) {
+                        recordQRBox(res, ox, oy, sf);
+                        return res;
+                    }
+                    return null;
+                };
+
+                code =
+                    tryRegion(cx, cy, cw, ch, 1, 'raw') ||
+                    tryRegion(cx, cy, cw, ch, 1, 'contrast') ||
+                    tryRegion(cx, cy, cw, ch, 0.65, 'contrast') ||
+                    tryRegion(cx, cy, cw, ch, 1, 'adaptive') ||
+                    tryRegion(cx, cy, cw, ch, 1.5, 'adaptive') ||
+                    tryRegion(cx, cy, cw, ch, 1, 'bin88') ||
+                    tryRegion(cx, cy, cw, ch, 1, 'bin76') ||
+                    tryRegion(cx, cy, cw, ch, 1, 'bin96') ||
+                    tryRegion(cx, cy, cw, ch, 2, 'contrast') ||
+                    tryRegion(rx, cy, rw, ch, 1, 'raw') ||
+                    tryRegion(rx, cy, rw, ch, 1, 'contrast') ||
+                    tryRegion(rx, cy, rw, ch, 1, 'adaptive') ||
+                    tryRegion(rx, cy, rw, ch, 1.5, 'bin88');
+
+                if (!code) {
+                    const ratio = Math.min(1, 1400 / Math.max(nw, nh));
+                    const sy = Math.floor(nh * 0.62), sh = nh - sy;
+                    code =
+                        tryRegion(0, sy, nw, sh, ratio, 'contrast') ||
+                        tryRegion(0, sy, nw, sh, ratio, 'adaptive') ||
+                        tryRegion(0, 0, nw, nh, ratio, 'contrast') ||
+                        tryRegion(0, 0, nw, nh, ratio, 'bin88');
+                }
             }
 
             if (code && code.data && applyParsedQRData(code.data)) {
-                return;
+                return true;
             }
 
             // QR bulunamadıysa mevcut oturumdaki seçili dersleri kullan
@@ -7391,7 +7550,7 @@
             return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
         }
 
-        function runOMRScan(opts = {}) {
+        async function runOMRScan(opts = {}) {
             if (!omrState.img || !omrState.corners) return;
             const batchSilent = !!opts.batchSilent;
             omrState.cornersDirty = false;
@@ -7451,20 +7610,34 @@
             }
             wCtx.putImageData(outImg, 0, 0);
 
-            // Eğer ham fotoğrafta QR okunamadıysa, perspektifi düzeltilmiş A4 üzerindeki alt-orta ve alt-sağ QR bölgelerinden tekrar oku
+            // Eğer ham fotoğrafta QR okunamadıysa, perspektifi düzeltilmiş A4 üzerindeki alt-orta ve alt-sağ QR bölgelerinden 3 katmanlı motorla tekrar oku
             if (!omrState.qrData || !omrState.qrData.d || omrState.qrData.d.length === 0) {
                 const cy = Math.floor(H * 0.74), ch = H - cy;
-                const cx = Math.floor(W * 0.24), cw = Math.floor(W * 0.52);
+                const cx = Math.floor(W * 0.22), cw = Math.floor(W * 0.56);
                 const rx = Math.floor(W * 0.58), rw = W - rx;
-                const warpCode =
-                    decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, false) ||
-                    decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, true) ||
-                    decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 2, true) ||
-                    decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 1, false) ||
-                    decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 1, true) ||
-                    decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 2, true) ||
-                    decodeQRFromCanvasRegion(warpCnv, 0, 0, W, H, 1, false) ||
-                    decodeQRFromCanvasRegion(warpCnv, 0, 0, W, H, 1, true);
+                let warpCode = null;
+                if (getNativeQRDetector()) {
+                    warpCode =
+                        await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1, 'raw') ||
+                        await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1, 'contrast') ||
+                        await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1.5, 'contrast') ||
+                        await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1, 'adaptive') ||
+                        await detectQRWithNative(warpCnv, rx, cy, rw, ch, 1, 'contrast');
+                }
+                if (!warpCode) {
+                    warpCode =
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'raw') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 0.75, 'contrast') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'adaptive') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1.5, 'adaptive') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'bin88') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'bin76') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 2, 'contrast') ||
+                        decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 1, 'adaptive') ||
+                        decodeQRFromCanvasRegion(warpCnv, 0, 0, W, H, 1, 'contrast');
+                }
                 if (warpCode && warpCode.data) {
                     applyParsedQRData(warpCode.data);
                 }
@@ -7908,15 +8081,32 @@
         }
 
         function buildStudentRecord(results) {
-            const rawName = (omrState.qrData?.s || '').trim();
-            const isNamed = rawName.length > 0;
-            const studentName = rawName || `Talebe #${omrState.classRecords.length + 1}`;
+            let rawName = (omrState.qrData?.s || '').trim();
+            const rawDorm = ((omrState.qrData && omrState.qrData.dorm) ? omrState.qrData.dorm : '').trim();
+            // QR'da talebe adı boş ama üst başlıkta kurum adı yerine doğrudan kişi adı yazılmışsa (ör. "ARİFE SERRA OCAK") onu isim olarak al
+            if (!rawName && rawDorm && !/(YURDU|YURT|KURSU|KURS|LİSESİ|LİSE|OKULU|OKUL|AKADEMİ|DERNEĞİ|VAKFI|MERKEZİ|SINAVI|DENEME|AÖL)/i.test(rawDorm)) {
+                rawName = rawDorm;
+            }
+            const editingRec = omrState.editingRecordId
+                ? (omrState.classRecords || []).find(r => r.id === omrState.editingRecordId)
+                : null;
+            let isNamed = rawName.length > 0;
+            let studentName = rawName;
+            let forcedId = null;
+            if (!isNamed && editingRec) {
+                // Seçili mevcut isimsiz kayıt (ör. Talebe #40) yeniden okutuluyorsa yeni numara üretme, doğrudan o kaydı güncelle
+                studentName = editingRec.studentName;
+                forcedId = editingRec.id;
+                isNamed = !!editingRec.isNamed;
+            } else if (!isNamed) {
+                studentName = `Talebe #${omrState.classRecords.length + 1}`;
+            }
             const now = new Date();
             const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const pageSig = getOmrPageSignature(results);
 
             return recalcStudentRecordStats({
-                id: studentName.toLocaleLowerCase('tr-TR').replace(/\s+/g, '_'),
+                id: forcedId || studentName.toLocaleLowerCase('tr-TR').replace(/\s+/g, '_'),
                 studentName,
                 isNamed,
                 dormitoryName: ((omrState.qrData && omrState.qrData.dorm) ? omrState.qrData.dorm : (state.dormitoryName || '')).trim().toLocaleUpperCase('tr-TR'),
@@ -8164,6 +8354,7 @@
                 return;
             }
             omrState.activeFailedId = item.id;
+            omrState.editingRecordId = null;
             omrState.img = item.img;
             omrState.qrData = null;
             omrState.qrBox = null;
@@ -8276,6 +8467,7 @@
             const rec = omrState.classRecords.find(r => r.id === id);
             if (!rec) return;
             omrState.activeFailedId = null;
+            omrState.editingRecordId = rec.id;
             renderFailedPagesStrip();
             omrState.currentRecord = rec;
             omrState.lastResults = rec.results;
@@ -8396,6 +8588,8 @@
         window.selectStudentTabById = function(id) {
             const rec = omrState.classRecords.find(r => r.id === id);
             if (!rec) return;
+            omrState.activeFailedId = null;
+            omrState.editingRecordId = rec.id;
             omrState.currentRecord = rec;
             omrState.lastResults = rec.results;
             displayStudentRecordInCard(rec);
@@ -8603,7 +8797,10 @@
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
                             <td class="py-2 px-2 font-bold text-slate-800">
-                                <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
+                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Talebe adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                </div>
                             </td>
                             <td class="py-2 px-2 text-center text-slate-600 font-medium">${cr.correct} / ${cr.wrong} / ${cr.empty}</td>
                             <td class="py-2 px-2 text-center font-extrabold ${passed ? 'text-emerald-700' : 'text-rose-600'}">${cr.score}</td>
@@ -8644,7 +8841,10 @@
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
                             <td class="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">
-                                <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
+                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Talebe adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                </div>
                             </td>
                             <td class="py-2 px-2 text-[11px] text-slate-600">${packLabel}</td>
                             <td class="py-2 px-2 text-center text-slate-600 font-medium whitespace-nowrap">${rec.totalCorrect} / ${rec.totalWrong} / ${rec.totalEmpty}</td>
@@ -8691,7 +8891,10 @@
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
                             <td class="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">
-                                <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
+                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Talebe adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                </div>
                             </td>
                             ${courseCells}
                             <td class="py-2 px-2 text-center text-slate-600 font-medium whitespace-nowrap">${rec.totalCorrect} / ${rec.totalWrong} / ${rec.totalEmpty}</td>
@@ -8710,6 +8913,23 @@
 
             renderStudentTabsBar();
         }
+
+        window.renameClassRecordById = function(id) {
+            const rec = (omrState.classRecords || []).find(r => r.id === id);
+            if (!rec) return;
+            const entered = prompt('Talebe Adı Soyadı:', rec.studentName);
+            if (entered === null) return;
+            const clean = entered.trim();
+            if (!clean) return;
+            rec.studentName = clean;
+            rec.isNamed = true;
+            saveClassRecordsToStorage();
+            renderClassRankingTable();
+            if (omrState.currentRecord && omrState.currentRecord.id === rec.id) {
+                displayStudentRecordInCard(rec);
+            }
+            showToast(`Talebe adı "${clean}" olarak güncellendi.`, 'success');
+        };
 
         window.removeClassRecordById = function(id) {
             omrState.classRecords = omrState.classRecords.filter(r => r.id !== id);
@@ -10706,6 +10926,8 @@
             omrState.corners = null;
             omrState.qrData = null;
             omrState.lastResults = [];
+            omrState.editingRecordId = null;
+            omrState.activeFailedId = null;
             document.getElementById('omr-placeholder').classList.remove('hidden');
             document.getElementById('omr-align-canvas').classList.add('hidden');
             document.getElementById('omr-warped-canvas').classList.add('hidden');
@@ -10719,11 +10941,11 @@
             showToast('Okuma ekranı temizlendi (Sınıf listesi korundu).', 'info');
         });
 
-        document.getElementById('btn-omr-view-result').addEventListener('click', () => {
+        document.getElementById('btn-omr-view-result').addEventListener('click', async () => {
             if (omrState.cornersDirty && omrState.img) {
                 // Kullanıcı hizalama noktalarını oynattıysa yeni köşelerle ANINDA yeniden oku!
                 omrState.lastDetectSuspicious = false;
-                runOMRScan();
+                await runOMRScan();
                 showToast('Yeni hizalamayla form yeniden okundu ve puanlar güncellendi!', 'success');
                 return;
             }
