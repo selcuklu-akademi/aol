@@ -827,6 +827,8 @@
                                 <div id="omr-student-pages-bar" class="hidden flex items-center gap-1 mr-1"></div>
                                 <button id="btn-omr-view-align" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold transition">Hizalama</button>
                                 <button id="btn-omr-view-result" class="px-2.5 py-1 rounded-lg bg-white text-slate-600 border border-slate-200 font-semibold transition hidden">Okuma Sonucu</button>
+                                <button id="btn-omr-rotate-90" title="Kağıdı 90° döndür (ters veya yan çekimler için)" class="px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200 font-semibold transition flex items-center gap-1">↻</button>
+                                <button id="btn-omr-reset-corners" title="4 mavi köşe noktasını kağıdın köşelerine sıfırla" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-50 text-slate-600 hover:text-amber-700 border border-slate-200 font-semibold transition">Köşeleri Sıfırla</button>
                                 <button id="btn-omr-toggle-size" title="Önizlemeyi büyüt veya kompakt boyuta getir" class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200 font-semibold transition flex items-center gap-1">
                                     <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                                     <span id="omr-toggle-size-lbl">Büyüt</span>
@@ -6919,12 +6921,18 @@
             }
 
             let detectedCount = 0;
+            const padX = Math.max(14, Math.round(img.naturalWidth * 0.015));
+            const padY = Math.max(14, Math.round(img.naturalHeight * 0.015));
+            const clampPt = (pt) => ({
+                x: Math.max(padX, Math.min(img.naturalWidth - padX, pt.x)),
+                y: Math.max(padY, Math.min(img.naturalHeight - padY, pt.y))
+            });
             const corners = found.map((f, idx) => {
                 if (f) {
                     detectedCount++;
-                    return { x: f.x / ratio, y: f.y / ratio };
+                    return clampPt({ x: f.x / ratio, y: f.y / ratio });
                 }
-                return regions[idx].def;
+                return clampPt(regions[idx].def);
             });
 
             // A4 Çerçeve Oran & Perspektif Güvenlik Kontrolü (OMR_FRAME en/boy = 547/768 ≈ 0.712)
@@ -7120,13 +7128,44 @@
             let usedRatio = Math.min(1, 1100 / Math.max(nw, nh));
             let code = null;
 
-            // 1. Tarayıcı yerleşik BarcodeDetector (çok hızlı ve yüksek başarı)
+            // 1. Tarayıcı yerleşik BarcodeDetector (çok hızlı ve yüksek başarı — tam görüntü + ters kağıt üst/alt bölge)
+            const mapRegionCode = (res, ox, oy, sf) => {
+                if (!res || !res.location) return null;
+                const loc = res.location;
+                return {
+                    data: res.data,
+                    location: {
+                        topLeftCorner: { x: (ox + loc.topLeftCorner.x / sf) * usedRatio, y: (oy + loc.topLeftCorner.y / sf) * usedRatio },
+                        topRightCorner: { x: (ox + loc.topRightCorner.x / sf) * usedRatio, y: (oy + loc.topRightCorner.y / sf) * usedRatio },
+                        bottomRightCorner: { x: (ox + loc.bottomRightCorner.x / sf) * usedRatio, y: (oy + loc.bottomRightCorner.y / sf) * usedRatio },
+                        bottomLeftCorner: { x: (ox + loc.bottomLeftCorner.x / sf) * usedRatio, y: (oy + loc.bottomLeftCorner.y / sf) * usedRatio }
+                    }
+                };
+            };
+            const topH = Math.floor(nh * 0.34);
+            const botY = Math.floor(nh * 0.66), botH = nh - botY;
+            const midX = Math.floor(nw * 0.20), midW = Math.floor(nw * 0.60);
+
             if (getNativeQRDetector()) {
                 usedRatio = Math.min(1, 1400 / Math.max(nw, nh));
-                code = await detectQRWithNative(img, 0, 0, nw, nh, usedRatio, 'raw');
+                code =
+                    await detectQRWithNative(img, 0, 0, nw, nh, usedRatio, 'raw') ||
+                    await detectQRWithNative(img, 0, 0, nw, nh, usedRatio, 'contrast');
+                if (!code) {
+                    const topRes =
+                        await detectQRWithNative(img, midX, 0, midW, topH, 1, 'contrast') ||
+                        await detectQRWithNative(img, midX, 0, midW, topH, 1, 'adaptive');
+                    if (topRes) code = mapRegionCode(topRes, midX, 0, 1);
+                }
+                if (!code) {
+                    const botRes =
+                        await detectQRWithNative(img, midX, botY, midW, botH, 1, 'contrast') ||
+                        await detectQRWithNative(img, midX, botY, midW, botH, 1, 'adaptive');
+                    if (botRes) code = mapRegionCode(botRes, midX, botY, 1);
+                }
             }
 
-            // 2. Fallback: jsQR
+            // 2. Fallback: jsQR (tam görüntü + üst/alt bölge)
             if (!code && typeof jsQR !== 'undefined') {
                 usedRatio = Math.min(1, 1100 / Math.max(nw, nh));
                 code = decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'raw');
@@ -7135,6 +7174,18 @@
                     code =
                         decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'raw') ||
                         decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'contrast');
+                }
+                if (!code) {
+                    const topRes =
+                        decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'adaptive');
+                    if (topRes) code = mapRegionCode(topRes, midX, 0, 1);
+                }
+                if (!code) {
+                    const botRes =
+                        decodeQRFromCanvasRegion(img, midX, botY, midW, botH, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(img, midX, botY, midW, botH, 1, 'adaptive');
+                    if (botRes) code = mapRegionCode(botRes, midX, botY, 1);
                 }
             }
 
@@ -10905,6 +10956,60 @@
             const willHide = !stage.classList.contains('hidden');
             stage.classList.toggle('hidden', willHide);
             e.currentTarget.textContent = willHide ? 'Göster' : 'Gizle';
+        });
+
+        document.getElementById('btn-omr-rotate-90')?.addEventListener('click', async () => {
+            if (!omrState.img) return;
+            const rotCnv = rotateImageCanvas(omrState.img, 90);
+            const rotImg = await new Promise((resolve) => {
+                rotCnv.toBlob((blob) => {
+                    if (!blob) { resolve(null); return; }
+                    const u = URL.createObjectURL(blob);
+                    const im = new Image();
+                    im.onload = () => { URL.revokeObjectURL(u); resolve(im); };
+                    im.onerror = () => { URL.revokeObjectURL(u); resolve(null); };
+                    im.src = u;
+                }, 'image/jpeg', 0.93);
+            });
+            if (!rotImg) return;
+            omrState.img = rotImg;
+            omrState.qrData = null;
+            omrState.qrBox = null;
+            omrState.cornersDirty = true;
+            await tryReadQRFromImageAsync(rotImg);
+            const det = autoDetectOMRCorners(rotImg);
+            omrState.corners = det.corners;
+            omrState.lastDetectSuspicious = !!det.geometrySuspicious;
+            if (omrState.activeFailedId) {
+                const fItem = (omrState.failedPages || []).find(f => f.id === omrState.activeFailedId);
+                if (fItem) {
+                    fItem.img = rotImg;
+                    fItem.corners = det.corners.map(c => ({ x: c.x, y: c.y }));
+                    fItem.thumbUrl = makeOmrImageThumb(rotImg);
+                    renderFailedPagesStrip();
+                }
+            }
+            document.getElementById('omr-align-canvas').classList.remove('hidden');
+            document.getElementById('omr-warped-canvas').classList.add('hidden');
+            drawOMRAlignCanvas();
+            showToast(omrState.qrData ? 'Kağıt 90° çevrildi ve QR kod okundu! "Formu Oku ve Puanla"ya basabilirsiniz.' : 'Kağıt 90° çevrildi.', omrState.qrData ? 'success' : 'info');
+        });
+
+        document.getElementById('btn-omr-reset-corners')?.addEventListener('click', () => {
+            if (!omrState.img) return;
+            const nw = omrState.img.naturalWidth || omrState.img.width;
+            const nh = omrState.img.naturalHeight || omrState.img.height;
+            omrState.corners = [
+                { x: nw * 0.08, y: nh * 0.08 },
+                { x: nw * 0.92, y: nh * 0.08 },
+                { x: nw * 0.92, y: nh * 0.92 },
+                { x: nw * 0.08, y: nh * 0.92 }
+            ];
+            omrState.cornersDirty = true;
+            document.getElementById('omr-align-canvas').classList.remove('hidden');
+            document.getElementById('omr-warped-canvas').classList.add('hidden');
+            drawOMRAlignCanvas();
+            showToast('4 mavi köşe noktası ekrana geri getirildi; siyah karelere oturtabilirsiniz.', 'info');
         });
 
         document.getElementById('btn-omr-view-align').addEventListener('click', () => {
