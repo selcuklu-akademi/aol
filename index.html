@@ -1949,7 +1949,8 @@
             karmaUsedQIds: new Set(),
             karmaOnlyCurrentCurriculum: true,
             karmaBatchNumber: 0,
-            karmaSelectionDirty: false
+            karmaSelectionDirty: false,
+            karmaPreviewPages: []
         };
 
         // =========================================================================
@@ -4205,7 +4206,10 @@
             const ctrl = document.getElementById('karma-controls-box');
             const bOrig = document.getElementById('btn-mode-original-term');
             const bKarma = document.getElementById('btn-mode-karma-exam');
+            const sessBar = document.getElementById('session-filter-bar');
             if (ctrl) ctrl.classList.toggle('hidden', !state.karmaMode);
+            if (sessBar && state.karmaMode) sessBar.classList.add('hidden');
+            else if (sessBar && !state.karmaMode && state.pdfDocs.length > 1) sessBar.classList.remove('hidden');
             if (bOrig && bKarma) {
                 if (state.karmaMode) {
                     bKarma.className = 'py-1 px-2 rounded-md bg-indigo-600 text-white shadow-2xs transition';
@@ -4235,6 +4239,19 @@
             renderSelectedCoursesSummary();
             renderBlankFormPreview();
             updateSmartAnswerPreview();
+            if (state.karmaMode) {
+                if (state.karmaPreviewPages.length > 0 && !state.karmaSelectionDirty) {
+                    selectPreviewSlide('karma:0');
+                } else if (state.karmaSelectedKeys.size > 0) {
+                    selectPreviewSlide('cover');
+                } else {
+                    renderSelectedPagesBar();
+                }
+            } else {
+                const slides = getPreviewSlides();
+                if (slides.length > 0) selectPreviewSlide(slides[0].id);
+                else renderSelectedPagesBar();
+            }
         };
 
         window.resetKarmaUsedMemory = function() {
@@ -4369,14 +4386,44 @@
                 state.karmaBatchNumber += 1;
                 resetDownloadTracker();
 
+                // Canlı Önizleme için MEB 3 sütunlu A4 karma sayfalarını üret
                 if (statusEl) {
-                    statusEl.textContent = `✓ Deneme #${state.karmaBatchNumber} hazır: ${generated.length} ders (${generated.reduce((s, c) => s + c.pickedQuestions.length, 0)} soru • ${totalPoolQuestions} soruluk havuzdan)`;
+                    statusEl.textContent = `3 sütunlu önizleme sayfaları çiziliyor (${generated.length} ders)...`;
+                }
+                const previewStudent = getActivePreviewStudentName(true);
+                const prevPages = [];
+                for (let gi = 0; gi < generated.length; gi++) {
+                    const kc = generated[gi];
+                    const canvases = await renderKarmaCourseCanvases(kc, 1.5, previewStudent);
+                    canvases.forEach((cnv, pIdx) => {
+                        const tCnv = document.createElement('canvas');
+                        tCnv.width = 96;
+                        tCnv.height = Math.round(96 * (cnv.height / Math.max(1, cnv.width)));
+                        tCnv.getContext('2d').drawImage(cnv, 0, 0, tCnv.width, tCnv.height);
+                        prevPages.push({
+                            canvas: cnv,
+                            thumbUrl: tCnv.toDataURL('image/jpeg', 0.72),
+                            courseName: kc.name,
+                            subPageIdx: pIdx + 1,
+                            subPageTotal: canvases.length
+                        });
+                    });
+                }
+                state.karmaPreviewPages = prevPages;
+
+                if (statusEl) {
+                    statusEl.textContent = `✓ Deneme #${state.karmaBatchNumber} hazır: ${generated.length} ders (${prevPages.length} sayfa • ${totalPoolQuestions} soruluk havuzdan)`;
                 }
                 renderSelectedCoursesSummary();
                 renderBlankFormPreview();
                 updateSmartAnswerPreview();
+                if (state.rightPanelTab === 'booklet' && prevPages.length > 0) {
+                    await selectPreviewSlide('karma:0');
+                } else {
+                    renderSelectedPagesBar();
+                }
                 if (forceReshuffle) {
-                    showToast(`Karma Deneme #${state.karmaBatchNumber} (${generated.length} ders) oluşturuldu! Şimdi A5 Kitapçık, Optik Form veya 3'lü Paket indirebilirsiniz.`, 'success');
+                    showToast(`Karma Deneme #${state.karmaBatchNumber} (${generated.length} ders • ${prevPages.length} sayfa) oluşturuldu! Önizlemeden inceleyip indirebilirsiniz.`, 'success');
                 }
                 return generated;
             } catch (err) {
@@ -4706,8 +4753,43 @@
         let thumbRenderGeneration = 0;
 
         function getPreviewSlides() {
-            if (state.selectedPages.length === 0) return [];
             const selectedCourses = getActiveSelectedCourses();
+            if (state.karmaMode) {
+                if (selectedCourses.length === 0 && state.karmaPreviewPages.length === 0) return [];
+                const slides = [
+                    {
+                        id: 'cover',
+                        kind: 'cover',
+                        label: 'Kapak',
+                        shortLabel: 'Kapak',
+                        tooltip: 'Karma A5 Kitapçık Ön Kapağı'
+                    }
+                ];
+                const totalK = state.karmaPreviewPages.length;
+                state.karmaPreviewPages.forEach((kp, idx) => {
+                    slides.push({
+                        id: `karma:${idx}`,
+                        kind: 'karma',
+                        karmaIdx: idx,
+                        questionIndex: idx + 1,
+                        questionTotal: totalK,
+                        label: `Karma Sayfa ${idx + 1} / ${totalK}`,
+                        shortLabel: String(idx + 1),
+                        tooltip: `Karma Sayfa ${idx + 1} / ${totalK} • ${kp.courseName}`
+                    });
+                });
+                if (el.chkBookletIncludeAnswers?.checked && selectedCourses.length > 0) {
+                    slides.push({
+                        id: 'answers',
+                        kind: 'answers',
+                        label: 'Cevap Anahtarı',
+                        shortLabel: 'Cevap',
+                        tooltip: 'Karma A5 Kitapçık Arka Kapak Cevap Anahtarı'
+                    });
+                }
+                return slides;
+            }
+            if (state.selectedPages.length === 0) return [];
             const slides = [
                 {
                     id: 'cover',
@@ -4817,7 +4899,7 @@
 
         function updateBookletSheetInfo() {
             if (!el.bookletSheetInfo) return;
-            const qPages = state.selectedPages.length;
+            const qPages = state.karmaMode ? state.karmaPreviewPages.length : state.selectedPages.length;
             if (qPages === 0) {
                 el.bookletSheetInfo.textContent = 'A5 • A4';
                 el.bookletSheetInfo.className = 'text-[10px] text-blue-700 font-semibold shrink-0';
@@ -4898,6 +4980,16 @@
                     img.src = ansCanvases[0].toDataURL('image/jpeg', 0.72);
                     img.className = 'w-full h-full object-cover';
                     imgBox.appendChild(img);
+                } else if (s.kind === 'karma') {
+                    const kp = state.karmaPreviewPages[s.karmaIdx];
+                    if (kp && kp.thumbUrl) {
+                        const img = document.createElement('img');
+                        img.src = kp.thumbUrl;
+                        img.className = 'w-full h-full object-cover';
+                        imgBox.appendChild(img);
+                    } else {
+                        imgBox.innerHTML = `<span class="text-[10px] font-bold text-slate-300">${s.shortLabel}</span>`;
+                    }
                 } else {
                     const cacheKey = `${s.pageNum}_${state.smartMaskEnabled ? 1 : 0}`;
                     const cachedUrl = pageThumbnailCache.get(cacheKey);
@@ -4963,9 +5055,26 @@
                 renderCoverPreview();
             } else if (slide.kind === 'answers') {
                 renderAnswerKeyPreview();
+            } else if (slide.kind === 'karma') {
+                renderKarmaSlidePreview(slide.karmaIdx);
             } else {
                 await loadPreviewPage(slide.pageNum);
             }
+        }
+
+        function renderKarmaSlidePreview(karmaIdx) {
+            const kp = state.karmaPreviewPages[karmaIdx];
+            if (!kp || !kp.canvas) return;
+            applySafePrintFrameToCanvas(kp.canvas, el.canvasClean, 'a5');
+            el.previewPlaceholder.classList.add('hidden');
+            el.canvasWrapper.classList.remove('hidden');
+            el.compareOverlay.classList.add('hidden');
+            el.compareLine.classList.add('hidden');
+            el.compareHandle.classList.add('hidden');
+            if (el.watermarkModeGroup) el.watermarkModeGroup.classList.add('hidden');
+            el.previewPageLabel.textContent = `🎲 Karma Sayfa ${karmaIdx + 1}/${state.karmaPreviewPages.length} • ${kp.courseName}`;
+            renderSelectedPagesBar();
+            applyZoom();
         }
 
         // Önizleme canvas'ını gerçek PDF çıktısındaki güvenli baskı kenar boşluklarıyla (WYSIWYG) birebir eşleştir
