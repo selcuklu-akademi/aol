@@ -3776,7 +3776,7 @@
                     const col = cItem.col;
                     const boxItems = mergedItems.filter(it =>
                         it.col === col &&
-                        it.topY >= cItem.topY - 3 && it.topY <= cItem.topY + 38 &&
+                        it.topY >= cItem.topY - 3 && it.topY <= cItem.topY + 28 &&
                         !/^[1-3]\.\s*OTURUM$/i.test(it.str)
                     ).sort((a, b) => {
                         if (Math.abs(a.topY - b.topY) > 5) return a.topY - b.topY;
@@ -3785,18 +3785,35 @@
 
                     const titleTokens = [];
                     let started = false;
+                    let lastTopY = cItem.topY;
 
                     for (const bit of boxItems) {
                         if (!started) {
                             if (bit === cItem || /\(\s*\d{3}\s*\)/.test(bit.str)) {
                                 started = true;
                                 titleTokens.push(bit.str);
+                                lastTopY = bit.topY;
                             }
                             continue;
                         }
-                        if (/^1[\.\-\s]/.test(bit.str)) break;
-                        if (/[a-zçğıöşü]{3,}/.test(bit.str)) break;
-                        titleTokens.push(bit.str);
+                        const s = bit.str.trim();
+                        if (!s) continue;
+                        const isNewLine = bit.topY > lastTopY + 5;
+                        // Başlık kutusu ile 1. soru arasındaki boşluğu aşan satırları alma
+                        if (bit.topY - lastTopY > 16) break;
+                        // Önceki satırda ders numarası (1-9) zaten bittiyse alt satıra inme
+                        const soFar = titleTokens.join(' ').replace(/\(\s*\d{3}\s*\)/g, '').trim();
+                        if (isNewLine && /[\-–—\s][1-9]$/.test(soFar)) break;
+                        // 1. soru başlangıcı veya normal soru cümlesi (3+ küçük harf)
+                        if (/^1[\.\-\s]/.test(s)) break;
+                        if (/[a-zçğıöşü]{3,}/.test(s)) break;
+                        // Matematik formülü / sembolü veya alt satırdaki tek şekil köşe harfi (A, B, C...)
+                        if (/[+=$*÷×√^<>≤≥≠{}]/.test(s)) break;
+                        if (/[\(\[][^\)]*[\d\+\=\$\*\/]/.test(s)) break;
+                        if (/[a-zA-Z]\d|\d[a-zA-Z]/.test(s) && !/\(\s*\d{3}\s*\)/.test(s)) break;
+                        if (isNewLine && /^[A-ZÇĞİÖŞÜ]$/.test(s)) break;
+                        titleTokens.push(s);
+                        lastTopY = bit.topY;
                     }
 
                     const combinedHeader = titleTokens.join(' ').replace(/\s+/g, ' ').trim();
@@ -3806,6 +3823,11 @@
                         const code = headerMatch[1];
                         let rawName = headerMatch[2].trim();
                         rawName = rawName.replace(/\s+1\s*[\-–]\s*\d+\.\s*sorularda.*$/i, '').trim();
+                        // Ders numarasından (1-9) sonra sızan formül / tek şekil harfi temizliği
+                        rawName = rawName
+                            .replace(/(\b[1-9])\s+[A-Z]$/, '$1')
+                            .replace(/(\b[1-9])\s+(?:[A-Z0-9]*[\d\+\=\$\*\/]|[\(\[][^\)]*[\d\+\=\$\*\/]).*$/i, '$1')
+                            .trim();
 
                         if (rawName.length >= 3 && /[A-ZÇĞİÖŞÜ]{3,}/.test(rawName)) {
                             const fullTitle = `(${code}) ${rawName}`;
@@ -4168,7 +4190,14 @@
             if (window.AOLQuiz && typeof window.AOLQuiz.getCanonicalSubjectKey === 'function') {
                 return window.AOLQuiz.getCanonicalSubjectKey(course);
             }
-            const cleanName = String(course?.name || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+            const cleanName = String(course?.name || '')
+                .toLocaleUpperCase('tr-TR')
+                .replace(/\(\d{3}\)/g, '')
+                .replace(/\bSEÇ\.\s*/g, 'SEÇMELİ ')
+                .replace(/\s*[\-–—−\u00AD]+\s*/g, ' ')
+                .replace(/\.(\d)/g, '. $1')
+                .replace(/\s+/g, ' ')
+                .trim();
             return cleanName || String(course?.code || course?.uniqueId || '');
         }
 

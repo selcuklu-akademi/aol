@@ -94,13 +94,15 @@
     // =========================================================================
 
     function getCanonicalSubjectKey(course) {
-        const code = String(course.code || '').trim();
-        const normName = normalizeTrUpper(course.name || '')
+        const code = String(course?.code || '').trim();
+        const normName = normalizeTrUpper(course?.name || '')
             .replace(/\(\d{3}\)/g, '')
-            .replace(/\s*[\-–—]\s*/g, ' - ')
+            .replace(/\bSEÇ\.\s*/g, 'SEÇMELİ ')
+            .replace(/\s*[\-–—−\u00AD]+\s*/g, ' ')
+            .replace(/\.(\d)/g, '. $1')
             .replace(/\s+/g, ' ')
             .trim();
-        return `${code}::${normName}`;
+        return normName || code || String(course?.uniqueId || '');
     }
 
     function formatTermShortLabel(examTermLabel, fallbackLabel) {
