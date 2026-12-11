@@ -161,6 +161,9 @@
                 const subj = map.get(key);
                 // Avoid duplicate exact same uniqueId
                 if (!subj.terms.some(t => t.id === c.uniqueId)) {
+                    const curriculumWarn = (bridge && typeof bridge.getCurriculumWarningForCourse === 'function')
+                        ? bridge.getCurriculumWarningForCourse(c)
+                        : null;
                     subj.terms.push({
                         id: c.uniqueId,
                         sourceType: 'pdf',
@@ -169,7 +172,8 @@
                         sortKey: parseTermSortKey(termLabel),
                         hostCourse: c,
                         questionCount: Math.max(10, (c.answers || []).length || 10),
-                        isHostSelected: hostState.selectedCourseCodes.has(c.uniqueId)
+                        isHostSelected: hostState.selectedCourseCodes.has(c.uniqueId),
+                        curriculumWarn
                     });
                 }
             }
@@ -1339,11 +1343,15 @@
                         pillHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">${ansCount}/${t.questionCount}</span>`;
                     }
 
+                    const currBadge = t.curriculumWarn
+                        ? `<span class="text-[9px] font-bold px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 shrink-0" title="${escapeHtml(t.curriculumWarn.tip)}">${escapeHtml(t.curriculumWarn.short)}</span>`
+                        : '';
+
                     return `
                         <button type="button" data-quiz-open-term="${escapeHtml(t.id)}" data-quiz-subj="${escapeHtml(subj.key)}"
-                                class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] flex items-center justify-between gap-2 transition ${isActive ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'hover:bg-indigo-50 text-slate-700 font-medium'}">
+                                class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] flex items-center justify-between gap-1.5 transition ${isActive ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'hover:bg-indigo-50 text-slate-700 font-medium'}">
                             <span class="truncate">${escapeHtml(t.termLabel)}</span>
-                            <span class="shrink-0 ${isActive ? 'text-indigo-100' : ''}">${pillHtml}</span>
+                            <span class="flex items-center gap-1 shrink-0 ${isActive ? 'text-indigo-100' : ''}">${currBadge}${pillHtml}</span>
                         </button>`;
                 }).join('');
 
@@ -1750,7 +1758,8 @@
 
         for (let i = 0; i < selected.length; i++) {
             const subj = selected[i];
-            const termsToUse = subj.terms;
+            const currentTerms = subj.terms.filter(t => !t.curriculumWarn);
+            const termsToUse = currentTerms.length > 0 ? currentTerms : subj.terms;
             if (termsToUse.length > maxTermsUsed) maxTermsUsed = termsToUse.length;
             const pool = [];
 

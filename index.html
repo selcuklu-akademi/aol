@@ -4128,20 +4128,44 @@
 
         function parseExamYearMonth(rawText) {
             const t = String(rawText || '').toLocaleLowerCase('tr-TR');
-            const yearMatch = t.match(/\b(202[0-9])\b/);
-            if (!yearMatch) return null;
-            const year = parseInt(yearMatch[1], 10);
             const months = [
                 [/ocak/, 1], [/şubat|subat/, 2], [/mart/, 3], [/nisan/, 4],
                 [/mayıs|mayis/, 5], [/haziran/, 6], [/temmuz/, 7], [/ağustos|agustos/, 8],
                 [/eylül|eylul/, 9], [/ekim/, 10], [/kasım|kasim/, 11], [/aralık|aralik/, 12]
             ];
+
+            // 1. Doğrudan "18 temmuz 2026" / "mart 2026" gibi ay + yıl eşleşmesi
+            for (const [rx, m] of months) {
+                const directRx = new RegExp(`(?:${rx.source})[\\s._\\-/]*(202[0-9])`, 'i');
+                const dm = t.match(directRx);
+                if (dm) return parseInt(dm[1], 10) * 100 + m;
+            }
+
+            // 2. "2025-2026" gibi öğretim yılı aralığı:
+            //    1. Dönem (Eylül–Aralık) -> ilk yıl; 2. ve 3. Dönem / Ek Sınav (Ocak–Ağustos) -> ikinci yıl
+            const rangeMatch = t.match(/(202[0-9])\s*[\-–—\/]\s*(202[0-9])/);
+            if (rangeMatch) {
+                const y1 = parseInt(rangeMatch[1], 10);
+                const y2 = parseInt(rangeMatch[2], 10);
+                for (const [rx, m] of months) {
+                    if (rx.test(t)) return (m >= 9 ? y1 : y2) * 100 + m;
+                }
+                if (/1\.?\s*dönem|1\.?\s*donem/.test(t)) return y1 * 100 + 12;
+                if (/2\.?\s*dönem|2\.?\s*donem/.test(t)) return y2 * 100 + 3;
+                if (/3\.?\s*dönem|3\.?\s*donem|ek\s*sınav|ek\s*sinav/.test(t)) return y2 * 100 + 7;
+                return y2 * 100 + 1;
+            }
+
+            // 3. Tek yıl + ay veya dönem
+            const yearMatch = t.match(/(202[0-9])/);
+            if (!yearMatch) return null;
+            const year = parseInt(yearMatch[1], 10);
             for (const [rx, m] of months) {
                 if (rx.test(t)) return year * 100 + m;
             }
             if (/1\.?\s*dönem|1\.?\s*donem/.test(t)) return year * 100 + 12;
             if (/2\.?\s*dönem|2\.?\s*donem/.test(t)) return year * 100 + 3;
-            if (/3\.?\s*dönem|3\.?\s*donem/.test(t)) return year * 100 + 7;
+            if (/3\.?\s*dönem|3\.?\s*donem|ek\s*sınav|ek\s*sinav/.test(t)) return year * 100 + 7;
             return null;
         }
 
@@ -12171,6 +12195,7 @@
             validateBeforeExport,
             getCourseCredit,
             isIhlCourseList,
+            getCurriculumWarningForCourse,
             getOmrClassRecords: () => omrState.classRecords || [],
             drawEmblem: (ctx, x, y, size) => {
                 ctx.save();
