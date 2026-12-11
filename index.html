@@ -3354,17 +3354,19 @@
                 .join(' ');
         }
 
-        function drawCoursePageFooter(ctx, pageNum, canvasW, canvasH, scale) {
-            const idx = state.selectedPages.indexOf(pageNum) + 1;
-            const total = state.selectedPages.length;
+        function drawCoursePageFooter(ctx, pageNum, canvasW, canvasH, scale, customOpts = null) {
+            const idx = customOpts ? customOpts.pageIdx : (state.selectedPages.indexOf(pageNum) + 1);
+            const total = customOpts ? customOpts.totalPages : state.selectedPages.length;
             if (idx <= 0 || total <= 0) return;
             const footerText = `Sayfa ${idx}/${total}`;
 
             const marginX = 28 * scale;
             const footerY = canvasH - (20 * scale);
             const lineY = canvasH - (32 * scale);
-            const pageMeta = state.pageMap[pageNum - 1];
-            const leftTermText = (pageMeta && pageMeta.examTermLabel) ? pageMeta.examTermLabel : '';
+            const pageMeta = !customOpts ? state.pageMap[pageNum - 1] : null;
+            const leftTermText = customOpts
+                ? (customOpts.leftText || '')
+                : ((pageMeta && pageMeta.examTermLabel) ? pageMeta.examTermLabel : '');
 
             ctx.save();
             // İnce ve şık alt bilgi ayırıcı çizgisi
@@ -4396,19 +4398,29 @@
                     const kc = generated[gi];
                     const canvases = await renderKarmaCourseCanvases(kc, 1.5, previewStudent);
                     canvases.forEach((cnv, pIdx) => {
-                        const tCnv = document.createElement('canvas');
-                        tCnv.width = 96;
-                        tCnv.height = Math.round(96 * (cnv.height / Math.max(1, cnv.width)));
-                        tCnv.getContext('2d').drawImage(cnv, 0, 0, tCnv.width, tCnv.height);
                         prevPages.push({
                             canvas: cnv,
-                            thumbUrl: tCnv.toDataURL('image/jpeg', 0.72),
+                            thumbUrl: '',
                             courseName: kc.name,
                             subPageIdx: pIdx + 1,
                             subPageTotal: canvases.length
                         });
                     });
                 }
+                const totalPrev = prevPages.length;
+                prevPages.forEach((pp, idx) => {
+                    const leftLbl = `Karma Deneme #${state.karmaBatchNumber} • ${pp.courseName}`;
+                    drawCoursePageFooter(pp.canvas.getContext('2d'), 0, pp.canvas.width, pp.canvas.height, 1.5, {
+                        pageIdx: idx + 1,
+                        totalPages: totalPrev,
+                        leftText: leftLbl.length > 36 ? leftLbl.slice(0, 35) + '…' : leftLbl
+                    });
+                    const tCnv = document.createElement('canvas');
+                    tCnv.width = 96;
+                    tCnv.height = Math.round(96 * (pp.canvas.height / Math.max(1, pp.canvas.width)));
+                    tCnv.getContext('2d').drawImage(pp.canvas, 0, 0, tCnv.width, tCnv.height);
+                    pp.thumbUrl = tCnv.toDataURL('image/jpeg', 0.72);
+                });
                 state.karmaPreviewPages = prevPages;
 
                 if (statusEl) {
@@ -4480,12 +4492,7 @@
                 ctx.lineTo(d2, bottomY);
                 ctx.stroke();
 
-                // Alt bilgi notu
-                ctx.fillStyle = '#64748b';
-                ctx.font = `600 ${Math.round(7.5 * scale)}px Inter, sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(`${karmaCourse.name} • Karma Deneme #${state.karmaBatchNumber || 1}`, pageW / 2, pageH - Math.round(18 * scale));
+                // Alt bilgi tüm karma sayfalar üretildikten sonra orijinal dönem formatında (Sol + Telif + Sayfa X/Y) basılır
                 ctx.restore();
 
                 let startCol0Y = topY;
@@ -6484,6 +6491,16 @@
                             cleanedQuestionCanvases.push({ pNum: ci + 1, canvas: kCnv, isKarmaPage: true, karmaCourse: kc });
                         }
                     }
+                    // Tüm karma sayfaların altına orijinal dönem formatında alt bilgi (Sol + Telif + Sayfa X/Y) bas
+                    const totalKarmaPages = cleanedQuestionCanvases.length;
+                    cleanedQuestionCanvases.forEach((item, idx) => {
+                        const leftLbl = `Karma Deneme #${state.karmaBatchNumber || 1} • ${item.karmaCourse.name}`;
+                        drawCoursePageFooter(item.canvas.getContext('2d'), 0, item.canvas.width, item.canvas.height, scale, {
+                            pageIdx: idx + 1,
+                            totalPages: totalKarmaPages,
+                            leftText: leftLbl.length > 36 ? leftLbl.slice(0, 35) + '…' : leftLbl
+                        });
+                    });
                 } else {
                     for (let i = 0; i < state.selectedPages.length; i++) {
                         const pNum = state.selectedPages[i];
