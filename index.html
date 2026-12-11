@@ -4518,24 +4518,39 @@
 
             for (let qi = 0; qi < qs.length; qi++) {
                 const qObj = qs[qi];
-                if (!qObj || !qObj.imgDataUrl) continue;
-                const im = await loadImageFromDataUrl(qObj.imgDataUrl);
-                // Sütun genişliğine orantılı sığdır (sola yeni numara için 16pt boşluk bırak)
+                const srcUrl = qObj && (qObj.imageDataUrl || qObj.imgDataUrl);
+                if (!srcUrl) continue;
+                const im = await loadImageFromDataUrl(srcUrl);
+                const passIm = (qObj.passageDataUrl) ? await loadImageFromDataUrl(qObj.passageDataUrl) : null;
+                // Sütun genişliğine orantılı sığdır (sola yeni numara için 15pt boşluk bırak)
                 const numPadW = Math.round(15 * scale);
                 const imgTargetW = colW - numPadW;
                 const fitScale = Math.min(1, imgTargetW / Math.max(1, im.width));
                 let drawW = Math.round(im.width * fitScale);
                 let drawH = Math.round(im.height * fitScale);
 
-                const maxSingleH = bottomY - topY - Math.round(4 * scale);
-                if (drawH > maxSingleH) {
-                    const shrink = maxSingleH / drawH;
-                    drawW = Math.round(drawW * shrink);
-                    drawH = Math.round(drawH * shrink);
+                let passW = 0, passH = 0;
+                if (passIm) {
+                    const pFit = Math.min(1, imgTargetW / Math.max(1, passIm.width));
+                    passW = Math.round(passIm.width * pFit);
+                    passH = Math.round(passIm.height * pFit);
                 }
 
+                const maxSingleH = bottomY - topY - Math.round(4 * scale);
+                const totalNeededH = drawH + (passH > 0 ? passH + Math.round(3 * scale) : 0);
+                if (totalNeededH > maxSingleH) {
+                    const shrink = maxSingleH / totalNeededH;
+                    drawW = Math.round(drawW * shrink);
+                    drawH = Math.round(drawH * shrink);
+                    if (passH > 0) {
+                        passW = Math.round(passW * shrink);
+                        passH = Math.round(passH * shrink);
+                    }
+                }
+                const finalBlockH = drawH + (passH > 0 ? passH + Math.round(3 * scale) : 0);
+
                 // Mevcut sütuna sığmıyorsa sonraki sütuna veya yeni sayfaya geç
-                if (pg.curY + drawH > bottomY) {
+                if (pg.curY + finalBlockH > bottomY) {
                     if (pg.colIdx < 2) {
                         pg.colIdx += 1;
                         pg.curY = topY;
@@ -4545,8 +4560,13 @@
                 }
 
                 const qx = colXs[pg.colIdx];
-                const qy = pg.curY;
+                let qy = pg.curY;
                 const ctx = pg.ctx;
+
+                if (passIm && passH > 0) {
+                    ctx.drawImage(passIm, qx + numPadW, qy, passW, passH);
+                    qy += passH + Math.round(3 * scale);
+                }
 
                 // Kırpılmış soruyu çiz
                 ctx.drawImage(im, qx + numPadW, qy, drawW, drawH);
