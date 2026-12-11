@@ -443,6 +443,20 @@
                         <!-- Çoklu PDF Oturum Filtresi (Sadece 2+ PDF yüklendiğinde görünür) -->
                         <div id="session-filter-bar" class="hidden flex items-center gap-1 overflow-x-auto thin-x-scroll pb-0.5"></div>
 
+                        <!-- Açılır-Kapanır MEB Müfredat Değişikliği Rehberi -->
+                        <details class="rounded-xl border border-amber-200/80 bg-amber-50/60 px-2.5 py-1.5 text-[10.5px] text-amber-900">
+                            <summary class="cursor-pointer font-bold flex items-center justify-between select-none list-none">
+                                <span class="flex items-center gap-1.5"><span>📚</span><span>MEB Müfredat Değişikliği Rehberi (Maarif Modeli)</span></span>
+                                <span class="text-[9.5px] font-semibold text-amber-700 underline">Gör</span>
+                            </summary>
+                            <div class="mt-2 pt-1.5 border-t border-amber-200/70 space-y-1 text-[10px] leading-relaxed text-amber-950/90">
+                                <div><b>• 1–2. Dönem Ortak Dersler:</b> 2024–2025'te (Aralık 2024+) yenilendi.</div>
+                                <div><b>• 3–4. Dönem Ortak Dersler</b> (Fizik, Kimya, Biyoloji, Mat, Edb, Tarih, Coğ, Din, İng 3–4) ve <b>Felsefe 1–2</b>: <b>Aralık 2025+</b> güncel (Temmuz 2025 ve öncesi eski müfredat).</div>
+                                <div><b>• 5–6. Dönem (Edb, Tarih, Din 5–6)</b> ve <b>Felsefe 3–4</b>: <b>Ekim 2026+</b> yeni müfredata geçti.</div>
+                                <div><b>• Değişmeyenler:</b> T.C. İnkılap 1–2, 7–8. dönem ortak dersleri ve seçmeli derslerin tamamına yakını.</div>
+                            </div>
+                        </details>
+
                         <!-- Ders Listesi -->
                         <div id="course-list" class="max-h-80 overflow-y-auto space-y-1.5 pr-1"></div>
 
@@ -847,13 +861,19 @@
                             <canvas id="omr-warped-canvas" class="hidden max-w-full max-h-[410px] w-auto h-auto rounded-lg shadow-md border border-slate-300"></canvas>
                         </div>
 
-                        <!-- Taranan Formlar Alt Thumbnail Film Şeridi (Sınav Hazırla ile aynı ferah mantık) -->
+                        <!-- Taranan Formlar Alt Thumbnail Film Şeridi (Sınav Hazırla ile aynı ferah tasarım ve animasyon) -->
                         <div id="omr-thumbnail-filmstrip-wrap" class="hidden bg-white border-t border-slate-200 px-3 py-2">
-                            <div class="flex items-center justify-between gap-2 mb-1.5 px-1">
-                                <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500" id="omr-thumb-count-lbl">Okutulan Formlar</span>
-                                <span class="text-[10.5px] text-slate-400">Tıklayıp o talebenin kağıdına geçin</span>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1 px-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500" id="omr-thumb-count-lbl">Okutulan Formlar</span>
+                                    <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+                                        <button type="button" id="btn-omr-thumb-sort-upload" onclick="setOmrThumbSort('upload')" class="px-2 py-0.5 rounded-md bg-white text-blue-700 shadow-2xs transition">Yükleme Sırası</button>
+                                        <button type="button" id="btn-omr-thumb-sort-score" onclick="setOmrThumbSort('score')" class="px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 transition">Puana Göre</button>
+                                    </div>
+                                </div>
+                                <span class="text-[10px] text-slate-400">Tıklayın veya klavyeden <kbd class="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 font-bold text-slate-600">←</kbd> <kbd class="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 font-bold text-slate-600">→</kbd> ile gezin</span>
                             </div>
-                            <div id="omr-thumbnail-strip" class="flex flex-nowrap items-end gap-2 overflow-x-auto thin-x-scroll pb-1 px-0.5"></div>
+                            <div id="omr-thumbnail-strip" class="flex flex-nowrap items-end gap-2 overflow-x-auto thin-x-scroll pt-3 pb-1.5 px-1"></div>
                         </div>
 
                         <!-- Okunamayan / Hatalı Kağıtlar Şeridi (QR okunamayan veya atlanan formları görünür kılar) -->
@@ -4048,6 +4068,66 @@
             });
         }
 
+        function parseExamYearMonth(rawText) {
+            const t = String(rawText || '').toLocaleLowerCase('tr-TR');
+            const yearMatch = t.match(/\b(202[0-9])\b/);
+            if (!yearMatch) return null;
+            const year = parseInt(yearMatch[1], 10);
+            const months = [
+                [/ocak/, 1], [/şubat|subat/, 2], [/mart/, 3], [/nisan/, 4],
+                [/mayıs|mayis/, 5], [/haziran/, 6], [/temmuz/, 7], [/ağustos|agustos/, 8],
+                [/eylül|eylul/, 9], [/ekim/, 10], [/kasım|kasim/, 11], [/aralık|aralik/, 12]
+            ];
+            for (const [rx, m] of months) {
+                if (rx.test(t)) return year * 100 + m;
+            }
+            if (/1\.?\s*dönem|1\.?\s*donem/.test(t)) return year * 100 + 12;
+            if (/2\.?\s*dönem|2\.?\s*donem/.test(t)) return year * 100 + 3;
+            if (/3\.?\s*dönem|3\.?\s*donem/.test(t)) return year * 100 + 7;
+            return null;
+        }
+
+        function getCurriculumWarningForCourse(course) {
+            if (!course) return null;
+            const doc = (state.pdfDocs || []).find(d => d.docIndex === course.docIndex);
+            const ym = parseExamYearMonth(`${doc?.examTermLabel || ''} ${doc?.fileName || ''}`);
+            if (!ym) return null;
+
+            const name = String(course.name || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+            // Seçmeli dersler ve İnkılap 1-2 eski müfredatla devam ediyor
+            if (/(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)(?=\s|$)/i.test(name)) return null;
+            if (/inkılap|inkilap/.test(name)) return null;
+
+            const numMatch = name.match(/(\d+)\s*$/);
+            const num = numMatch ? parseInt(numMatch[1], 10) : 0;
+            if (!num) return null;
+
+            const isFelsefe = /\bfelsefe\b/.test(name);
+            const isCore = /(türk dili|turk dili|edebiyat|matematik|fizik|kimya|biyoloji|tarih|coğrafya|cografya|din kül|din kul|ingilizce|yabancı dil|yabanci dil|almanca|fransızca|fransizca)/.test(name);
+
+            if (isFelsefe) {
+                if ((num === 1 || num === 2) && ym < 202512) {
+                    return { short: '⚠ Eski Müf.', tip: 'Felsefe 1–2 Aralık 2025\'te Maarif Modeli ile güncellendi. Güncel deneme için Aralık 2025 ve sonrası önerilir.' };
+                }
+                if ((num === 3 || num === 4) && ym < 202610) {
+                    return { short: '⚠ Eski Müf.', tip: 'Felsefe 3–4 Ekim 2026\'da yeni müfredata geçti.' };
+                }
+                return null;
+            }
+            if (!isCore) return null;
+
+            if ((num === 1 || num === 2) && ym < 202412) {
+                return { short: '⚠ Eski Müf.', tip: '1–2. dönem ortak dersleri Aralık 2024\'te Maarif Modeli ile güncellendi.' };
+            }
+            if ((num === 3 || num === 4) && ym < 202512) {
+                return { short: '⚠ Eski Müf.', tip: '3–4. dönem ortak dersleri Aralık 2025\'te Maarif Modeli ile güncellendi (Temmuz 2025 ve öncesi eski müfredattır).' };
+            }
+            if ((num === 5 || num === 6) && ym < 202610 && /(türk dili|turk dili|edebiyat|tarih|din kül|din kul)/.test(name)) {
+                return { short: '⚠ Eski Müf.', tip: 'Bu ders Ekim 2026\'da yeni müfredata geçti.' };
+            }
+            return null;
+        }
+
         function renderCourseList(filterText = '') {
             const q = filterText.trim().toLocaleLowerCase('tr-TR');
             const filtered = state.courses.filter(c => {
@@ -4087,6 +4167,10 @@
                 const sourceTag = state.pdfDocs.length > 1
                     ? `<span class="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-white/80 text-slate-600 border border-slate-200 font-medium">${c.sourceLabel}</span>`
                     : '';
+                const curWarn = getCurriculumWarningForCourse(c);
+                const curWarnTag = curWarn
+                    ? `<span title="${curWarn.tip}" class="shrink-0 text-[9px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold cursor-help">${curWarn.short}</span>`
+                    : '';
 
                 if (state.showSelectedOnly) {
                     row.innerHTML = `
@@ -4095,6 +4179,7 @@
                             <span class="truncate" title="${c.name}">${c.name}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
+                            ${curWarnTag}
                             ${sourceTag}
                             <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-600 text-white font-semibold">${pageRange}</span>
                             <button type="button" class="w-5 h-5 rounded-md bg-white hover:bg-rose-100 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 flex items-center justify-center font-bold text-xs transition" title="Listeden çıkar">×</button>
@@ -4112,6 +4197,7 @@
                             <span class="truncate" title="${c.name}">${c.name}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
+                            ${curWarnTag}
                             ${sourceTag}
                             <span class="text-[10px] px-2 py-0.5 rounded-full ${isSelected ? 'bg-blue-600 text-white font-semibold' : 'bg-white text-slate-500 border border-slate-200'}">${pageRange}</span>
                         </div>
@@ -5485,10 +5571,32 @@
         document.getElementById('mode-split').addEventListener('click', () => { state.previewMode = 'split'; updatePreviewModeUI(); });
         document.getElementById('mode-original').addEventListener('click', () => { state.previewMode = 'original'; updatePreviewModeUI(); });
 
-        // Klavye kısayolları: ←/→ sayfa geçişi, +/- yakınlaştırma
+        // Klavye kısayolları: ←/→ sayfa/kağıt geçişi, +/- yakınlaştırma
         window.addEventListener('keydown', (e) => {
             const tag = (document.activeElement?.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return;
+
+            // Optik Okuyucu sekmesi açıksa ← / → ile okutulan kağıtlar arasında hızlı geçiş
+            const omrSec = document.getElementById('omr-section');
+            if (omrSec && !omrSec.classList.contains('hidden')) {
+                if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && Array.isArray(omrState.lastThumbOrder) && omrState.lastThumbOrder.length > 0) {
+                    e.preventDefault();
+                    const curId = omrState.currentRecord?.id;
+                    const curBucket = curId ? omrState.studentMedia[curId] : null;
+                    const curPage = curBucket ? curBucket.activePageIdx : 0;
+                    let idx = omrState.lastThumbOrder.findIndex(it => it.recId === curId && it.pageIdx === curPage);
+                    if (idx < 0) idx = 0;
+                    const nextIdx = e.key === 'ArrowLeft'
+                        ? Math.max(0, idx - 1)
+                        : Math.min(omrState.lastThumbOrder.length - 1, idx + 1);
+                    const target = omrState.lastThumbOrder[nextIdx];
+                    if (target && (nextIdx !== idx || !curId)) {
+                        selectStudentThumbPage(target.recId, target.pageIdx);
+                    }
+                }
+                return;
+            }
+
             if (el.workspaceSection.classList.contains('hidden')) return;
 
             if (e.key === 'ArrowLeft') {
@@ -6341,7 +6449,10 @@
             lastResults: [],
             failedPages: [],
             activeFailedId: null,
-            editingRecordId: null
+            editingRecordId: null,
+            thumbSortMode: 'upload',
+            uploadSeqCounter: 0,
+            lastThumbOrder: []
         };
 
         // Üst Sekme Geçişleri (Yumuşak Geçiş Animasyonlu 4 Mod: Sınav Hazırla / Optik Okuyucu / Online Sınav / Gelişim & Kıyaslama)
@@ -6994,15 +7105,38 @@
             cnv.width = Math.max(1, Math.round(sw * scaleFactor));
             cnv.height = Math.max(1, Math.round(sh * scaleFactor));
             const ctx = cnv.getContext('2d', { willReadFrequently: true });
-            ctx.imageSmoothingEnabled = scaleFactor < 1 || mode === 'raw' || mode === 'contrast';
+            ctx.imageSmoothingEnabled = scaleFactor < 1 || mode === 'raw' || mode === 'contrast' || mode === 'denoise';
             if (ctx.imageSmoothingEnabled) ctx.imageSmoothingQuality = 'high';
+            if (mode === 'denoise') {
+                // 1-bit noktacıklı (dithered) tarayıcı PDF'lerindeki piksel gürültüsünü yumuşatıp netleştirir
+                try { ctx.filter = 'blur(0.9px)'; } catch (_) {}
+            }
             ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cnv.width, cnv.height);
+            if (mode === 'denoise') {
+                try { ctx.filter = 'none'; } catch (_) {}
+            }
 
             if (!mode || mode === 'raw') return { cnv, ctx, imgData: null };
 
             const imgData = ctx.getImageData(0, 0, cnv.width, cnv.height);
             const d = imgData.data;
             const W = cnv.width, H = cnv.height;
+
+            if (mode === 'denoise') {
+                let lumSum = 0;
+                for (let i = 0; i < d.length; i += 16) {
+                    lumSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                }
+                const avgLum = lumSum / Math.max(1, d.length / 16);
+                const cutoff = Math.max(70, Math.min(205, avgLum * 0.86));
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    const v = lum < cutoff ? 0 : 255;
+                    d[i] = v; d[i + 1] = v; d[i + 2] = v;
+                }
+                ctx.putImageData(imgData, 0, 0);
+                return { cnv, ctx, imgData };
+            }
 
             if (mode === 'contrast') {
                 // Kontrast germe (gri/gölgeli kağıt fotoğraflarında QR modüllerini keskinleştirir)
@@ -7154,12 +7288,14 @@
                 if (!code) {
                     const topRes =
                         await detectQRWithNative(img, midX, 0, midW, topH, 1, 'contrast') ||
+                        await detectQRWithNative(img, midX, 0, midW, topH, 1, 'denoise') ||
                         await detectQRWithNative(img, midX, 0, midW, topH, 1, 'adaptive');
                     if (topRes) code = mapRegionCode(topRes, midX, 0, 1);
                 }
                 if (!code) {
                     const botRes =
                         await detectQRWithNative(img, midX, botY, midW, botH, 1, 'contrast') ||
+                        await detectQRWithNative(img, midX, botY, midW, botH, 1, 'denoise') ||
                         await detectQRWithNative(img, midX, botY, midW, botH, 1, 'adaptive');
                     if (botRes) code = mapRegionCode(botRes, midX, botY, 1);
                 }
@@ -7173,17 +7309,20 @@
                     usedRatio = Math.min(1, 1600 / Math.max(nw, nh));
                     code =
                         decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'raw') ||
-                        decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'contrast');
+                        decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'contrast') ||
+                        decodeQRFromCanvasRegion(img, 0, 0, nw, nh, usedRatio, 'denoise');
                 }
                 if (!code) {
                     const topRes =
                         decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'denoise') ||
                         decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'adaptive');
                     if (topRes) code = mapRegionCode(topRes, midX, 0, 1);
                 }
                 if (!code) {
                     const botRes =
                         decodeQRFromCanvasRegion(img, midX, botY, midW, botH, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(img, midX, botY, midW, botH, 1, 'denoise') ||
                         decodeQRFromCanvasRegion(img, midX, botY, midW, botH, 1, 'adaptive');
                     if (botRes) code = mapRegionCode(botRes, midX, botY, 1);
                 }
@@ -7385,15 +7524,16 @@
                 code =
                     await tryNative(cx, cy, cw, ch, 1, 'raw') ||
                     await tryNative(cx, cy, cw, ch, 1, 'contrast') ||
+                    await tryNative(cx, cy, cw, ch, 1, 'denoise') ||
                     await tryNative(cx, cy, cw, ch, 1.5, 'contrast') ||
                     await tryNative(cx, cy, cw, ch, 1, 'adaptive') ||
                     await tryNative(rx, cy, rw, ch, 1, 'raw') ||
                     await tryNative(rx, cy, rw, ch, 1, 'contrast') ||
-                    await tryNative(0, Math.floor(nh * 0.62), nw, nh - Math.floor(nh * 0.62), 1, 'contrast') ||
+                    await tryNative(0, Math.floor(nh * 0.62), nw, nh - Math.floor(nh * 0.62), 1, 'denoise') ||
                     await tryNative(0, 0, nw, nh, Math.min(1, 1600 / Math.max(nw, nh)), 'contrast');
             }
 
-            // KATMAN 2: Güçlendirilmiş çoklu ölçek + kontrast/uyarlanabilir eşikli jsQR
+            // KATMAN 2: Güçlendirilmiş çoklu ölçek + kontrast/denoise/uyarlanabilir eşikli jsQR
             if (!code && typeof jsQR !== 'undefined') {
                 const tryRegion = (ox, oy, ow, oh, sf, mode) => {
                     const res = decodeQRFromCanvasRegion(img, ox, oy, ow, oh, sf, mode);
@@ -7407,7 +7547,9 @@
                 code =
                     tryRegion(cx, cy, cw, ch, 1, 'raw') ||
                     tryRegion(cx, cy, cw, ch, 1, 'contrast') ||
+                    tryRegion(cx, cy, cw, ch, 1, 'denoise') ||
                     tryRegion(cx, cy, cw, ch, 0.65, 'contrast') ||
+                    tryRegion(cx, cy, cw, ch, 0.65, 'denoise') ||
                     tryRegion(cx, cy, cw, ch, 1, 'adaptive') ||
                     tryRegion(cx, cy, cw, ch, 1.5, 'adaptive') ||
                     tryRegion(cx, cy, cw, ch, 1, 'bin88') ||
@@ -7416,6 +7558,7 @@
                     tryRegion(cx, cy, cw, ch, 2, 'contrast') ||
                     tryRegion(rx, cy, rw, ch, 1, 'raw') ||
                     tryRegion(rx, cy, rw, ch, 1, 'contrast') ||
+                    tryRegion(rx, cy, rw, ch, 1, 'denoise') ||
                     tryRegion(rx, cy, rw, ch, 1, 'adaptive') ||
                     tryRegion(rx, cy, rw, ch, 1.5, 'bin88');
 
@@ -7434,34 +7577,13 @@
                 return true;
             }
 
-            // QR bulunamadıysa mevcut oturumdaki seçili dersleri kullan
-            const fallbackSelected = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
-            if (fallbackSelected.length > 0) {
-                omrState.qrData = {
-                    v: 1,
-                    s: formatStudentName(state.studentName) || '',
-                    k: fallbackSelected.length >= 10 ? 1 : 0,
-                    d: fallbackSelected.map(c => {
-                        let keyStr = '';
-                        for (let q = 1; q <= 10; q++) {
-                            const f = (c.answers || []).find(a => a.q === q);
-                            keyStr += f ? f.ans : '-';
-                        }
-                        return [formatCourseFooterLabel(c), keyStr];
-                    })
-                };
-                badge.textContent = 'Oturumdan Alındı';
-                badge.className = 'text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full';
-                metaBox.innerHTML = `
-                    <div class="font-semibold text-amber-900">QR okunamadı; mevcut seçili ${fallbackSelected.length} dersin cevap anahtarı kullanılacak.</div>
-                `;
-            } else {
-                badge.textContent = 'QR Bulunamadı';
-                badge.className = 'text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full';
-                metaBox.innerHTML = `
-                    <div class="text-rose-700">QR kod okunamadı ve seçili ders yok. Lütfen yeni oluşturulan QR kodlu formu çekin veya "Sınav Hazırla" sekmesinden dersleri seçin.</div>
-                `;
-            }
+            // QR okunamadıysa başka derslerle yanlış puanlama (Talebe #45 / #10 hatası) yapma; doğrudan kullanıcıya bildir
+            badge.textContent = 'QR Okunamadı ✕';
+            badge.className = 'text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full';
+            metaBox.innerHTML = `
+                <div class="text-rose-700 font-semibold">QR kod okunamadı. Kağıt ters ise <b>↻</b> ile çevirin veya 4 köşeyi düzeltip tekrar deneyin.</div>
+            `;
+            return false;
         }
 
         function drawOMRAlignCanvas() {
@@ -7671,6 +7793,7 @@
                     warpCode =
                         await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1, 'raw') ||
                         await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1, 'contrast') ||
+                        await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1, 'denoise') ||
                         await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1.5, 'contrast') ||
                         await detectQRWithNative(warpCnv, cx, cy, cw, ch, 1, 'adaptive') ||
                         await detectQRWithNative(warpCnv, rx, cy, rw, ch, 1, 'contrast');
@@ -7679,7 +7802,9 @@
                     warpCode =
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'raw') ||
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'denoise') ||
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 0.75, 'contrast') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 0.75, 'denoise') ||
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'adaptive') ||
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1.5, 'adaptive') ||
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'bin88') ||
@@ -7898,6 +8023,14 @@
                 const thumbUrl = thumbCnv.toDataURL('image/jpeg', 0.72);
 
                 const pageSig = getOmrPageSignature(results);
+                const recId = omrState.currentRecord.id;
+                let mediaBucket = omrState.studentMedia[recId];
+                const existingPageIdx = (mediaBucket && Array.isArray(mediaBucket.pages))
+                    ? mediaBucket.pages.findIndex(p => p.sig === pageSig)
+                    : -1;
+                const prevPage = existingPageIdx >= 0 ? mediaBucket.pages[existingPageIdx] : null;
+                const isManualVerify = !!opts.manualVerified || (!batchSilent && !!omrState.cornersDirty);
+
                 const pageEntry = {
                     sig: pageSig,
                     courseCount: results.length,
@@ -7907,16 +8040,16 @@
                     threshold: omrState.threshold,
                     warpedCnv: snapCnv,
                     thumbUrl,
-                    suspicious: !!omrState.lastDetectSuspicious
+                    suspicious: isManualVerify ? false : !!omrState.lastDetectSuspicious,
+                    verified: isManualVerify || !!(prevPage && prevPage.verified),
+                    uploadSeq: (prevPage && typeof prevPage.uploadSeq === 'number') ? prevPage.uploadSeq : (++omrState.uploadSeqCounter)
                 };
                 omrState.lastDetectSuspicious = false;
-                const recId = omrState.currentRecord.id;
-                let mediaBucket = omrState.studentMedia[recId];
+                omrState.cornersDirty = false;
                 if (!mediaBucket || !Array.isArray(mediaBucket.pages)) {
                     mediaBucket = { pages: [pageEntry], activePageIdx: 0 };
                     omrState.studentMedia[recId] = mediaBucket;
                 } else {
-                    const existingPageIdx = mediaBucket.pages.findIndex(p => p.sig === pageSig);
                     if (existingPageIdx >= 0) {
                         mediaBucket.pages[existingPageIdx] = pageEntry;
                         mediaBucket.activePageIdx = existingPageIdx;
@@ -8458,6 +8591,22 @@
             renderFailedPagesStrip();
         };
 
+        window.setOmrThumbSort = function(mode) {
+            omrState.thumbSortMode = mode === 'score' ? 'score' : 'upload';
+            const bUp = document.getElementById('btn-omr-thumb-sort-upload');
+            const bSc = document.getElementById('btn-omr-thumb-sort-score');
+            if (bUp && bSc) {
+                if (omrState.thumbSortMode === 'upload') {
+                    bUp.className = 'px-2 py-0.5 rounded-md bg-white text-blue-700 shadow-2xs transition';
+                    bSc.className = 'px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 transition';
+                } else {
+                    bSc.className = 'px-2 py-0.5 rounded-md bg-white text-blue-700 shadow-2xs transition';
+                    bUp.className = 'px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 transition';
+                }
+            }
+            renderOmrThumbnailStrip();
+        };
+
         function renderOmrThumbnailStrip() {
             const wrap = document.getElementById('omr-thumbnail-filmstrip-wrap');
             const strip = document.getElementById('omr-thumbnail-strip');
@@ -8478,6 +8627,8 @@
                                 avgScore: rec.avgScore,
                                 thumbUrl: p.thumbUrl,
                                 suspicious: !!p.suspicious,
+                                verified: !!p.verified,
+                                uploadSeq: typeof p.uploadSeq === 'number' ? p.uploadSeq : 999999,
                                 isActive: omrState.currentRecord?.id === rec.id && bucket.activePageIdx === pIdx
                             });
                         }
@@ -8488,30 +8639,55 @@
             if (items.length === 0) {
                 wrap.classList.add('hidden');
                 strip.innerHTML = '';
+                omrState.lastThumbOrder = [];
                 return;
             }
 
+            if (omrState.thumbSortMode === 'upload') {
+                items.sort((a, b) => a.uploadSeq - b.uploadSeq);
+            }
+            omrState.lastThumbOrder = items.map(it => ({ recId: it.recId, pageIdx: it.pageIdx }));
+
             wrap.classList.remove('hidden');
-            if (countLbl) countLbl.textContent = `Okutulan Formlar (${items.length} Kağıt)`;
+            const verifiedCount = items.filter(it => it.verified).length;
+            if (countLbl) {
+                countLbl.textContent = verifiedCount > 0
+                    ? `Okutulan Formlar (${items.length} Kağıt • ${verifiedCount} ✓ Kontrol)`
+                    : `Okutulan Formlar (${items.length} Kağıt)`;
+            }
 
             strip.innerHTML = items.map(it => {
-                const shortName = it.name.length > 13 ? it.name.slice(0, 12) + '…' : it.name;
-                const pageTag = it.totalPages > 1 ? ` • S${it.pageIdx + 1}` : '';
+                const shortName = it.name.length > 11 ? it.name.slice(0, 10) + '…' : it.name;
+                const pageTag = it.totalPages > 1 ? `·S${it.pageIdx + 1}` : '';
                 const scoreCls = it.avgScore >= 50 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white';
-                const warnBadge = it.suspicious
-                    ? `<span title="Köşe hizalamasını kontrol edin" class="absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8.5px] font-extrabold bg-amber-500 text-white shadow-2xs">⚠</span>`
-                    : '';
+                const leftBadge = it.verified
+                    ? `<span title="Hizalama kontrol edildi ✓" class="absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center shadow-2xs">✓</span>`
+                    : (it.suspicious
+                        ? `<span title="Köşe hizalamasını kontrol edin" class="absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8px] font-extrabold bg-amber-500 text-white shadow-2xs">⚠</span>`
+                        : '');
+                const cardStateCls = it.isActive
+                    ? 'opacity-100 border-blue-600 ring-2 ring-blue-500/30 shadow-sm z-10'
+                    : (it.verified
+                        ? 'opacity-85 border-emerald-300 hover:border-emerald-500'
+                        : (it.suspicious
+                            ? 'opacity-85 border-amber-400 hover:border-amber-500'
+                            : 'opacity-65 border-slate-200 hover:border-blue-400'));
                 return `
-                    <button type="button" onclick="selectStudentThumbPage('${it.recId}', ${it.pageIdx})" title="${it.name} (Ort: ${it.avgScore})${it.suspicious ? ' — ⚠ Hizalama kontrolü önerilir' : ''}"
-                            class="group shrink-0 w-[68px] flex flex-col items-center rounded-xl p-1 border-2 transition ${it.isActive ? 'border-emerald-600 bg-emerald-50/70 shadow-sm' : (it.suspicious ? 'border-amber-400 bg-amber-50/60 hover:border-amber-500' : 'border-slate-200 bg-slate-50/60 hover:border-blue-400 hover:bg-white')}">
-                        <div class="relative w-full aspect-[595/842] rounded-md overflow-hidden bg-white border border-slate-200/80">
-                            <img src="${it.thumbUrl}" alt="${it.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150">
-                            ${warnBadge}
+                    <button type="button" data-omr-thumb="${it.recId}__${it.pageIdx}" onclick="selectStudentThumbPage('${it.recId}', ${it.pageIdx})" title="${it.name} (Ort: ${it.avgScore})${it.verified ? ' — Kontrol Edildi ✓' : (it.suspicious ? ' — ⚠ Hizalama kontrolü önerilir' : '')}"
+                            class="thumb-card shrink-0 relative w-[64px] flex flex-col items-center rounded-lg border bg-white p-0.5 cursor-pointer select-none ${cardStateCls}">
+                        <div class="relative w-full aspect-[595/842] rounded bg-slate-50 overflow-hidden border border-slate-100">
+                            <img src="${it.thumbUrl}" alt="${it.name}" class="w-full h-full object-cover">
+                            ${leftBadge}
                             <span class="absolute top-0.5 right-0.5 px-1 py-0.2 rounded text-[8.5px] font-extrabold ${scoreCls} shadow-2xs">${it.avgScore}</span>
                         </div>
-                        <span class="mt-1 text-[9.5px] font-bold text-slate-700 truncate w-full text-center leading-tight">${shortName}${pageTag}</span>
+                        <span class="mt-0.5 text-[9px] font-bold leading-tight truncate max-w-full px-0.5 ${it.isActive ? 'text-blue-700' : 'text-slate-600'}">${shortName}${pageTag}</span>
                     </button>`;
             }).join('');
+
+            const activeBtn = strip.querySelector('[data-omr-thumb].border-blue-600');
+            if (activeBtn) {
+                try { activeBtn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+            }
         }
 
         window.selectStudentThumbPage = function(id, pageIdx) {
@@ -11048,10 +11224,10 @@
 
         document.getElementById('btn-omr-view-result').addEventListener('click', async () => {
             if (omrState.cornersDirty && omrState.img) {
-                // Kullanıcı hizalama noktalarını oynattıysa yeni köşelerle ANINDA yeniden oku!
+                // Kullanıcı hizalama noktalarını oynattıysa yeni köşelerle ANINDA yeniden oku ve Kontrol Edildi (✓) işaretle!
                 omrState.lastDetectSuspicious = false;
-                await runOMRScan();
-                showToast('Yeni hizalamayla form yeniden okundu ve puanlar güncellendi!', 'success');
+                await runOMRScan({ manualVerified: true });
+                showToast('Yeni hizalamayla form yeniden okundu ve kontrol edildi (✓) olarak işaretlendi!', 'success');
                 return;
             }
             document.getElementById('omr-align-canvas').classList.add('hidden');
