@@ -1421,9 +1421,19 @@
         }
 
         if (qEls.hubMultiBtnWrap) {
-            qEls.hubMultiBtnWrap.classList.toggle('hidden', selectedSubjects.length < 2);
+            const hasMultiTermSelected = selectedSubjects.some(s => s.terms.length >= 2);
+            qEls.hubMultiBtnWrap.classList.toggle('hidden', selectedSubjects.length < 1 || (selectedSubjects.length < 2 && !hasMultiTermSelected));
+            if (qEls.hubMultiBtn) {
+                qEls.hubMultiBtn.classList.toggle('hidden', selectedSubjects.length < 2);
+            }
             if (qEls.hubMultiBtnLabel) {
-                qEls.hubMultiBtnLabel.textContent = `Seçili ${selectedSubjects.length} Dersle Toplu Deneme Başlat`;
+                qEls.hubMultiBtnLabel.textContent = `Seçili ${selectedSubjects.length} Dersle Toplu Deneme`;
+            }
+            if (qEls.hubKarmaBtn) {
+                qEls.hubKarmaBtn.classList.toggle('hidden', !hasMultiTermSelected);
+                if (qEls.hubKarmaBtnLabel) {
+                    qEls.hubKarmaBtnLabel.textContent = `🎲 Karma Deneme (${selectedSubjects.length} Ders • Tüm Dönemler)`;
+                }
             }
         }
 
@@ -1721,6 +1731,74 @@
             forceFresh: true
         });
         showToast(`${selected.length} ders (${combinedQuestions.length} soru) hazır — Başarılar!`, 'success');
+    }
+
+    async function launchMultiCourseKarmaExam() {
+        const catalog = buildUnifiedCatalog();
+        const selected = catalog.filter(s => s.isSelected);
+        if (selected.length === 0) {
+            showToast('Karma deneme için önce en az 1 ders seçin (★).', 'warning');
+            return;
+        }
+
+        const combinedQuestions = [];
+        let globalNum = 1;
+        let totalPoolSize = 0;
+        let maxTermsUsed = 0;
+
+        for (let i = 0; i < selected.length; i++) {
+            const subj = selected[i];
+            const termsToUse = subj.terms;
+            if (termsToUse.length > maxTermsUsed) maxTermsUsed = termsToUse.length;
+            const pool = [];
+
+            for (let ti = 0; ti < termsToUse.length; ti++) {
+                const term = termsToUse[ti];
+                const pct = Math.round(((i + (ti + 0.5) / Math.max(1, termsToUse.length)) / selected.length) * 100);
+                showCroppingLoader(
+                    `Karma Deneme Hazırlanıyor (${i + 1}/${selected.length})`,
+                    `${subj.fullTitle} • ${term.termLabel} (${ti + 1}/${termsToUse.length}) kesiliyor...`,
+                    pct
+                );
+                const qs = await resolveTermQuestions(term);
+                for (const q of qs) pool.push(q);
+            }
+
+            totalPoolSize += pool.length;
+            // Fisher-Yates karıştırma (2, 3, 4, 5+ dönem fark etmeksizin tüm havuzdan rastgele 10 soru)
+            for (let k = pool.length - 1; k > 0; k--) {
+                const j = Math.floor(Math.random() * (k + 1));
+                [pool[k], pool[j]] = [pool[j], pool[k]];
+            }
+            const picked = pool.slice(0, Math.min(10, pool.length));
+            for (const q of picked) {
+                combinedQuestions.push({
+                    ...q,
+                    id: `karma_${subj.key}_${Date.now()}_${globalNum}`,
+                    displayNumber: globalNum++,
+                    courseKey: subj.key,
+                    courseLabel: subj.fullTitle
+                });
+            }
+        }
+
+        if (combinedQuestions.length === 0) {
+            showToast('Seçili derslerden karma soru kesilemedi.', 'warning');
+            renderHubView();
+            return;
+        }
+
+        launchQuizSession({
+            examKey: `karma_multi::${selected.map(s => s.code).join('_')}::${Date.now()}`,
+            title: `🎲 Karma AÖL Deneme (${selected.length} Ders)`,
+            subtitle: `${combinedQuestions.length} Rastgele Soru (${totalPoolSize} soruluk havuzdan) • 50+ Puan Geçer`,
+            statKey: 'multi_karma_deneme',
+            isMultiCourse: selected.length > 1,
+            isSmartSet: true,
+            questions: combinedQuestions,
+            forceFresh: true
+        });
+        showToast(`${selected.length} dersten ${totalPoolSize} soruluk havuzdan ${combinedQuestions.length} rastgele soru seçildi — Başarılar!`, 'success');
     }
 
     // =========================================================================
@@ -2335,7 +2413,10 @@
         qEls.viewHub = g('quiz-view-hub');
         qEls.hubSummaryMeta = g('quiz-hub-summary-meta');
         qEls.hubMultiBtnWrap = g('quiz-hub-multi-wrap');
+        qEls.hubMultiBtn = g('quiz-btn-hub-multi');
         qEls.hubMultiBtnLabel = g('quiz-hub-multi-label');
+        qEls.hubKarmaBtn = g('quiz-btn-hub-karma');
+        qEls.hubKarmaBtnLabel = g('quiz-hub-karma-label');
         qEls.hubCardsTitle = g('quiz-hub-cards-title');
         qEls.hubCourseGrid = g('quiz-hub-course-grid');
 
@@ -2467,6 +2548,7 @@
         // Multi-course launch buttons
         document.getElementById('quiz-btn-launch-multi')?.addEventListener('click', launchMultiCourseExam);
         document.getElementById('quiz-btn-hub-multi')?.addEventListener('click', launchMultiCourseExam);
+        document.getElementById('quiz-btn-hub-karma')?.addEventListener('click', launchMultiCourseKarmaExam);
         document.getElementById('quiz-btn-back-hub')?.addEventListener('click', () => {
             stopTimer();
             clearAutoAdvance();
@@ -2737,7 +2819,11 @@
     window.AOLQuiz = {
         init,
         onHostDataChanged,
-        onTabActivated
+        onTabActivated,
+        cropCourseQuestions,
+        buildUnifiedCatalog,
+        getCanonicalSubjectKey,
+        formatTermShortLabel
     };
 
     if (document.readyState === 'loading') {

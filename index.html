@@ -412,6 +412,26 @@
                     </div>
 
                     <div class="p-3.5 space-y-2.5">
+                        <!-- Çoklu Dönem Karma Deneme Modu (2+ dönem PDF yüklendiğinde otomatik açılır) -->
+                        <div id="karma-mode-banner" class="hidden rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50/90 to-blue-50/70 p-2 space-y-2">
+                            <div class="grid grid-cols-2 bg-white/80 p-0.5 rounded-lg border border-indigo-200/80 text-[11px] font-bold">
+                                <button type="button" id="btn-mode-original-term" onclick="setBuilderKarmaMode(false)" class="py-1 px-2 rounded-md bg-blue-600 text-white shadow-2xs transition">📄 Orijinal Dönem</button>
+                                <button type="button" id="btn-mode-karma-exam" onclick="setBuilderKarmaMode(true)" class="py-1 px-2 rounded-md text-indigo-700 hover:bg-indigo-50 transition">🎲 Karma Deneme</button>
+                            </div>
+                            <div id="karma-controls-box" class="hidden space-y-1.5 px-0.5 text-[10.5px]">
+                                <p class="text-indigo-900/90 leading-snug">Yüklü tüm dönemlerden (2, 3, 4+ dönem) her ders için <b>rastgele 10 soru</b> çeker; MEB 3 sütunlu kitapçık + uyumlu QR'lı optik form üretir.</p>
+                                <label class="flex items-center gap-1.5 text-slate-700 font-semibold cursor-pointer select-none">
+                                    <input type="checkbox" id="chk-karma-current-only" checked class="w-3.5 h-3.5 accent-indigo-600 rounded">
+                                    <span>Mümkünse yalnızca güncel müfredat sorularını kullan</span>
+                                </label>
+                                <div class="flex items-center gap-1.5 pt-0.5">
+                                    <button type="button" id="btn-karma-shuffle" onclick="buildKarmaExamPackage({ forceReshuffle: true })" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs transition">🎲 Yeni Karma Üret / Karıştır</button>
+                                    <button type="button" id="btn-karma-reset-mem" onclick="resetKarmaUsedMemory()" title="Önceki karmalarda çıkan soru hafızasını sıfırla" class="py-1.5 px-2 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 font-semibold text-[10.5px] transition">Sıfırla</button>
+                                </div>
+                                <div id="karma-status-text" class="text-[10px] font-bold text-indigo-800 bg-white/80 border border-indigo-100 rounded-lg px-2 py-1">Dersleri seçip "Yeni Karma Üret"e veya doğrudan İndir'e basın.</div>
+                            </div>
+                        </div>
+
                         <!-- 2'li Net Sekme: Tüm Dersler / Seçililer -->
                         <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200 text-[11px] font-semibold">
                             <button type="button" id="tab-courses-all" class="py-1.5 px-2 rounded-lg bg-white text-blue-700 shadow-2xs flex items-center justify-center gap-1.5 transition">
@@ -1185,10 +1205,13 @@
                                 <h3 class="text-base sm:text-lg font-extrabold text-white">Hangi dersten sınava girmek istersiniz?</h3>
                                 <p id="quiz-hub-summary-meta" class="text-xs text-indigo-100 mt-0.5">0 ders yüklü</p>
                             </div>
-                            <div id="quiz-hub-multi-wrap" class="hidden">
-                                <button type="button" id="quiz-btn-hub-multi" class="bg-white hover:bg-indigo-50 text-indigo-700 font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-xs sm:text-sm">
+                            <div id="quiz-hub-multi-wrap" class="hidden flex flex-wrap items-center gap-2">
+                                <button type="button" id="quiz-btn-hub-multi" class="bg-white hover:bg-indigo-50 text-indigo-700 font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-xs sm:text-sm">
                                     <i data-lucide="play-circle" class="w-4 h-4"></i>
                                     <span id="quiz-hub-multi-label">Toplu Deneme Başlat</span>
+                                </button>
+                                <button type="button" id="quiz-btn-hub-karma" class="hidden bg-amber-300 hover:bg-amber-200 text-slate-900 font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-xs sm:text-sm">
+                                    <span id="quiz-hub-karma-label">🎲 Karma Deneme (Tüm Dönemler)</span>
                                 </button>
                             </div>
                         </div>
@@ -1919,7 +1942,14 @@
             redThreshold: 22,
             contrast: 120,
             exportScale: 3.0,
-            downloaded: { questions: false, optic: false, answers: false }
+            downloaded: { questions: false, optic: false, answers: false },
+            karmaMode: false,
+            karmaSelectedKeys: new Set(),
+            karmaGeneratedCourses: [],
+            karmaUsedQIds: new Set(),
+            karmaOnlyCurrentCurriculum: true,
+            karmaBatchNumber: 0,
+            karmaSelectionDirty: false
         };
 
         // =========================================================================
@@ -3999,10 +4029,10 @@
         }
 
         function renderSelectedCoursesSummary() {
-            const selected = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selected = getActiveSelectedCourses();
             const studentFormatted = formatStudentName(state.studentName);
 
-            if (el.tabAllCount) el.tabAllCount.textContent = String(state.courses.length);
+            if (el.tabAllCount) el.tabAllCount.textContent = String(state.karmaMode ? getKarmaCatalog().length : state.courses.length);
             if (el.tabSelectedCount) {
                 el.tabSelectedCount.textContent = String(selected.length);
                 el.tabSelectedCount.className = selected.length > 0
@@ -4013,13 +4043,16 @@
                 if (selected.length === 0) {
                     el.selectedSummaryTitle.textContent = 'Henüz ders seçilmedi';
                 } else {
+                    const karmaPrefix = state.karmaMode ? '🎲 Karma • ' : '';
                     el.selectedSummaryTitle.textContent = studentFormatted
-                        ? `${studentFormatted} • ${selected.length} Ders seçili`
-                        : `${selected.length} Ders seçili`;
+                        ? `${karmaPrefix}${studentFormatted} • ${selected.length} Ders seçili`
+                        : `${karmaPrefix}${selected.length} Ders seçili`;
                 }
             }
             if (el.selectedSummaryPagesInfo) {
-                el.selectedSummaryPagesInfo.textContent = `${state.selectedPages.length} sayfa`;
+                el.selectedSummaryPagesInfo.textContent = state.karmaMode
+                    ? `${selected.length * 10} karma soru`
+                    : `${state.selectedPages.length} sayfa`;
             }
             const quickQuizBtn = document.getElementById('btn-quick-online-quiz');
             if (quickQuizBtn) {
@@ -4128,7 +4161,417 @@
             return null;
         }
 
+        function getCanonicalKarmaKey(course) {
+            if (window.AOLQuiz && typeof window.AOLQuiz.getCanonicalSubjectKey === 'function') {
+                return window.AOLQuiz.getCanonicalSubjectKey(course);
+            }
+            const cleanName = String(course?.name || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+            return cleanName || String(course?.code || course?.uniqueId || '');
+        }
+
+        function getKarmaCatalog() {
+            const byKey = new Map();
+            for (const c of (state.courses || [])) {
+                const key = getCanonicalKarmaKey(c);
+                if (!byKey.has(key)) {
+                    byKey.set(key, {
+                        key,
+                        code: c.code,
+                        name: c.name,
+                        fullTitle: c.fullTitle || c.name,
+                        courses: []
+                    });
+                }
+                const entry = byKey.get(key);
+                const doc = (state.pdfDocs || []).find(d => d.docIndex === c.docIndex);
+                const termLabel = (window.AOLQuiz && typeof window.AOLQuiz.formatTermShortLabel === 'function')
+                    ? window.AOLQuiz.formatTermShortLabel(doc?.examTermLabel, doc?.shortLabel || c.sourceLabel)
+                    : (doc?.examTermLabel || c.sourceLabel || 'Dönem');
+                const isOldCurr = !!getCurriculumWarningForCourse(c);
+                entry.courses.push({ course: c, termLabel, isOldCurr });
+            }
+            return Array.from(byKey.values());
+        }
+
+        function updateKarmaBannerVisibility() {
+            const banner = document.getElementById('karma-mode-banner');
+            if (!banner) return;
+            const catalog = getKarmaCatalog();
+            const hasMultiTerm = catalog.some(g => g.courses.length >= 2);
+            banner.classList.toggle('hidden', !hasMultiTerm);
+            if (!hasMultiTerm && state.karmaMode) {
+                state.karmaMode = false;
+            }
+            const ctrl = document.getElementById('karma-controls-box');
+            const bOrig = document.getElementById('btn-mode-original-term');
+            const bKarma = document.getElementById('btn-mode-karma-exam');
+            if (ctrl) ctrl.classList.toggle('hidden', !state.karmaMode);
+            if (bOrig && bKarma) {
+                if (state.karmaMode) {
+                    bKarma.className = 'py-1 px-2 rounded-md bg-indigo-600 text-white shadow-2xs transition';
+                    bOrig.className = 'py-1 px-2 rounded-md text-slate-600 hover:bg-slate-100 transition';
+                } else {
+                    bOrig.className = 'py-1 px-2 rounded-md bg-blue-600 text-white shadow-2xs transition';
+                    bKarma.className = 'py-1 px-2 rounded-md text-indigo-700 hover:bg-indigo-50 transition';
+                }
+            }
+        }
+
+        window.setBuilderKarmaMode = function(enabled) {
+            const next = !!enabled;
+            if (next === state.karmaMode) return;
+            state.karmaMode = next;
+            if (next && state.karmaSelectedKeys.size === 0 && state.selectedCourseCodes.size > 0) {
+                // Normal modda zaten seçili dersler varsa kanonik karşılıklarını otomatik karma seçimine aktar
+                for (const c of state.courses) {
+                    if (state.selectedCourseCodes.has(c.uniqueId)) {
+                        state.karmaSelectedKeys.add(getCanonicalKarmaKey(c));
+                    }
+                }
+                state.karmaSelectionDirty = true;
+            }
+            updateKarmaBannerVisibility();
+            renderCourseList(el.courseSearch.value);
+            renderSelectedCoursesSummary();
+            renderBlankFormPreview();
+            updateSmartAnswerPreview();
+        };
+
+        window.resetKarmaUsedMemory = function() {
+            state.karmaUsedQIds.clear();
+            state.karmaBatchNumber = 0;
+            showToast('Önceki karma soru hafızası sıfırlandı. Tüm havuz yeniden kullanılabilir.', 'info');
+        };
+
+        function toggleKarmaCourseKey(key) {
+            if (state.karmaSelectedKeys.has(key)) {
+                state.karmaSelectedKeys.delete(key);
+            } else {
+                state.karmaSelectedKeys.add(key);
+            }
+            state.karmaSelectionDirty = true;
+            resetDownloadTracker();
+            renderCourseList(el.courseSearch.value);
+            renderSelectedCoursesSummary();
+        }
+
+        function getActiveSelectedCourses() {
+            if (state.karmaMode) {
+                if (state.karmaGeneratedCourses.length > 0 && !state.karmaSelectionDirty) {
+                    return state.karmaGeneratedCourses;
+                }
+                // Henüz karıştırılmadıysa en azından önizleme/kapak için seçili kanonik derslerin taslak listesini dön
+                const catalog = getKarmaCatalog();
+                return catalog
+                    .filter(g => state.karmaSelectedKeys.has(g.key))
+                    .map(g => ({
+                        ...g.courses[0].course,
+                        uniqueId: `karma_${g.key}`,
+                        isKarma: true,
+                        karmaKey: g.key,
+                        karmaTermCount: g.courses.length
+                    }));
+            }
+            return state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+        }
+
+        async function buildKarmaExamPackage(opts = {}) {
+            const forceReshuffle = !!(opts && opts.forceReshuffle);
+            if (!state.karmaMode) return [];
+            if (!forceReshuffle && !state.karmaSelectionDirty && state.karmaGeneratedCourses.length > 0) {
+                return state.karmaGeneratedCourses;
+            }
+            if (!window.AOLQuiz || typeof window.AOLQuiz.cropCourseQuestions !== 'function') {
+                showToast('Soru kırpma motoru yüklenemedi. Lütfen sayfayı yenileyin.', 'error');
+                return [];
+            }
+
+            const catalog = getKarmaCatalog();
+            const chosenGroups = catalog.filter(g => state.karmaSelectedKeys.has(g.key));
+            if (chosenGroups.length === 0) {
+                showToast('Karma deneme için önce en az 1 ders seçin.', 'warning');
+                return [];
+            }
+
+            const onlyCurr = document.getElementById('chk-karma-current-only')?.checked ?? true;
+            state.karmaOnlyCurrentCurriculum = onlyCurr;
+            const statusEl = document.getElementById('karma-status-text');
+            const shuffleBtn = document.getElementById('btn-karma-shuffle');
+            if (shuffleBtn) shuffleBtn.disabled = true;
+
+            const generated = [];
+            let totalPoolQuestions = 0;
+
+            try {
+                for (let gi = 0; gi < chosenGroups.length; gi++) {
+                    const grp = chosenGroups[gi];
+                    let eligible = grp.courses;
+                    if (onlyCurr) {
+                        const currOnly = grp.courses.filter(x => !x.isOldCurr);
+                        if (currOnly.length > 0) eligible = currOnly;
+                    }
+
+                    const pool = [];
+                    for (let ti = 0; ti < eligible.length; ti++) {
+                        const item = eligible[ti];
+                        if (statusEl) {
+                            statusEl.textContent = `Sorular kırpılıyor: ${grp.name} (${gi + 1}/${chosenGroups.length}) • ${item.termLabel}...`;
+                        }
+                        await new Promise(r => setTimeout(r, 0));
+                        const qs = await window.AOLQuiz.cropCourseQuestions(item.course, item.termLabel);
+                        for (const q of (qs || [])) {
+                            pool.push({
+                                ...q,
+                                poolId: `${item.course.uniqueId}_q${q.number}`,
+                                sourceTerm: item.termLabel
+                            });
+                        }
+                    }
+
+                    totalPoolQuestions += pool.length;
+                    const shuffleArr = (arr) => {
+                        const a = [...arr];
+                        for (let i = a.length - 1; i > 0; i--) {
+                            const j = Math.floor(Math.random() * (i + 1));
+                            [a[i], a[j]] = [a[j], a[i]];
+                        }
+                        return a;
+                    };
+
+                    const unused = shuffleArr(pool.filter(q => !state.karmaUsedQIds.has(q.poolId)));
+                    const used = shuffleArr(pool.filter(q => state.karmaUsedQIds.has(q.poolId)));
+                    const picked = [...unused, ...used].slice(0, Math.min(10, pool.length));
+                    for (const pq of picked) state.karmaUsedQIds.add(pq.poolId);
+
+                    const baseCourse = eligible[0].course;
+                    const newAnswers = picked.map((pq, idx) => ({
+                        q: idx + 1,
+                        ans: pq.correctAnswer || '-'
+                    }));
+
+                    generated.push({
+                        ...baseCourse,
+                        uniqueId: `karma_${grp.key}`,
+                        code: grp.code,
+                        name: grp.name,
+                        fullTitle: grp.fullTitle,
+                        isKarma: true,
+                        karmaKey: grp.key,
+                        karmaTermCount: eligible.length,
+                        karmaPoolCount: pool.length,
+                        answers: newAnswers,
+                        pickedQuestions: picked
+                    });
+                }
+
+                state.karmaGeneratedCourses = generated;
+                state.karmaSelectionDirty = false;
+                state.karmaBatchNumber += 1;
+                resetDownloadTracker();
+
+                if (statusEl) {
+                    statusEl.textContent = `✓ Deneme #${state.karmaBatchNumber} hazır: ${generated.length} ders (${generated.reduce((s, c) => s + c.pickedQuestions.length, 0)} soru • ${totalPoolQuestions} soruluk havuzdan)`;
+                }
+                renderSelectedCoursesSummary();
+                renderBlankFormPreview();
+                updateSmartAnswerPreview();
+                if (forceReshuffle) {
+                    showToast(`Karma Deneme #${state.karmaBatchNumber} (${generated.length} ders) oluşturuldu! Şimdi A5 Kitapçık, Optik Form veya 3'lü Paket indirebilirsiniz.`, 'success');
+                }
+                return generated;
+            } catch (err) {
+                console.error('Karma deneme hatası:', err);
+                showToast('Karma deneme hazırlanırken hata: ' + err.message, 'error');
+                return [];
+            } finally {
+                if (shuffleBtn) shuffleBtn.disabled = false;
+            }
+        }
+
+        function loadImageFromDataUrl(dataUrl) {
+            return new Promise((resolve, reject) => {
+                const im = new Image();
+                im.onload = () => resolve(im);
+                im.onerror = (e) => reject(e);
+                im.src = dataUrl;
+            });
+        }
+
+        // MEB Orijinal 3 Sütunlu A4 Karma Sayfa Üretici (1 ders ≈ 1 sayfa; sığmazsa otomatik sonraki sayfaya akar)
+        async function renderKarmaCourseCanvases(karmaCourse, scale, studentNameOverride) {
+            const pageW = Math.round(595 * scale);
+            const pageH = Math.round(842 * scale);
+            const marginX = Math.round(24 * scale);
+            const topY = Math.round(48 * scale);
+            const bottomY = Math.round(pageH - 34 * scale);
+            const colGap = Math.round(13 * scale);
+            const usableW = pageW - marginX * 2;
+            const colW = Math.floor((usableW - colGap * 2) / 3);
+            const colXs = [marginX, marginX + colW + colGap, marginX + (colW + colGap) * 2];
+            const qGapY = Math.round(8 * scale);
+
+            const canvases = [];
+            const createNewPage = (isFirstPageOfCourse) => {
+                const cnv = document.createElement('canvas');
+                cnv.width = pageW;
+                cnv.height = pageH;
+                const ctx = cnv.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, pageW, pageH);
+                drawDormitoryHeaderBanner(ctx, pageW, scale, studentNameOverride, { showBrand: false });
+
+                // MEB orijinal ince dikey sütun ayırıcı çizgiler
+                ctx.save();
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = Math.max(1, 0.7 * scale);
+                const d1 = Math.round(colXs[0] + colW + colGap / 2);
+                const d2 = Math.round(colXs[1] + colW + colGap / 2);
+                ctx.beginPath();
+                ctx.moveTo(d1, topY);
+                ctx.lineTo(d1, bottomY);
+                ctx.moveTo(d2, topY);
+                ctx.lineTo(d2, bottomY);
+                ctx.stroke();
+
+                // Alt bilgi notu
+                ctx.fillStyle = '#64748b';
+                ctx.font = `600 ${Math.round(7.5 * scale)}px Inter, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`${karmaCourse.name} • Karma Deneme #${state.karmaBatchNumber || 1}`, pageW / 2, pageH - Math.round(18 * scale));
+                ctx.restore();
+
+                let startCol0Y = topY;
+                if (isFirstPageOfCourse) {
+                    // 1. sütun tepesine MEB tarzı ders başlık kutusu
+                    const hdrH = Math.round(24 * scale);
+                    ctx.save();
+                    ctx.fillStyle = '#f1f5f9';
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = Math.max(1, 0.9 * scale);
+                    ctx.fillRect(colXs[0], topY, colW, hdrH);
+                    ctx.strokeRect(colXs[0], topY, colW, hdrH);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const titleTxt = String(karmaCourse.name || '').toLocaleUpperCase('tr-TR');
+                    const clipped = titleTxt.length > 28 ? titleTxt.slice(0, 27) + '…' : titleTxt;
+                    ctx.fillText(clipped, colXs[0] + colW / 2, topY + hdrH / 2);
+                    ctx.restore();
+                    startCol0Y = topY + hdrH + Math.round(6 * scale);
+                }
+
+                canvases.push(cnv);
+                return { cnv, ctx, colIdx: 0, curY: startCol0Y };
+            };
+
+            let pg = createNewPage(true);
+            const qs = karmaCourse.pickedQuestions || [];
+
+            for (let qi = 0; qi < qs.length; qi++) {
+                const qObj = qs[qi];
+                if (!qObj || !qObj.imgDataUrl) continue;
+                const im = await loadImageFromDataUrl(qObj.imgDataUrl);
+                // Sütun genişliğine orantılı sığdır (sola yeni numara için 16pt boşluk bırak)
+                const numPadW = Math.round(15 * scale);
+                const imgTargetW = colW - numPadW;
+                const fitScale = Math.min(1, imgTargetW / Math.max(1, im.width));
+                let drawW = Math.round(im.width * fitScale);
+                let drawH = Math.round(im.height * fitScale);
+
+                const maxSingleH = bottomY - topY - Math.round(4 * scale);
+                if (drawH > maxSingleH) {
+                    const shrink = maxSingleH / drawH;
+                    drawW = Math.round(drawW * shrink);
+                    drawH = Math.round(drawH * shrink);
+                }
+
+                // Mevcut sütuna sığmıyorsa sonraki sütuna veya yeni sayfaya geç
+                if (pg.curY + drawH > bottomY) {
+                    if (pg.colIdx < 2) {
+                        pg.colIdx += 1;
+                        pg.curY = topY;
+                    } else {
+                        pg = createNewPage(false);
+                    }
+                }
+
+                const qx = colXs[pg.colIdx];
+                const qy = pg.curY;
+                const ctx = pg.ctx;
+
+                // Kırpılmış soruyu çiz
+                ctx.drawImage(im, qx + numPadW, qy, drawW, drawH);
+
+                // Orijinal soru numarasını (sol üst köşedeki küçük alan) nazikçe maskele ve yeni 1..10 numarasını bas
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(qx + numPadW, qy, Math.round(14 * scale), Math.round(13 * scale));
+                ctx.fillStyle = '#0f172a';
+                ctx.font = `800 ${Math.round(8.8 * scale)}px Inter, sans-serif`;
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'top';
+                ctx.fillText(`${qi + 1}.`, qx + numPadW + Math.round(11 * scale), qy + Math.round(1.5 * scale));
+                ctx.restore();
+
+                pg.curY = qy + drawH + qGapY;
+            }
+
+            return canvases;
+        }
+
         function renderCourseList(filterText = '') {
+            updateKarmaBannerVisibility();
+            if (state.karmaMode) {
+                const q = filterText.trim().toLocaleLowerCase('tr-TR');
+                const onlyCurr = document.getElementById('chk-karma-current-only')?.checked ?? state.karmaOnlyCurrentCurriculum;
+                const catalog = getKarmaCatalog();
+                const filtered = catalog.filter(g => {
+                    const matchesSearch = g.fullTitle.toLocaleLowerCase('tr-TR').includes(q) || g.name.toLocaleLowerCase('tr-TR').includes(q);
+                    const matchesSelected = !state.showSelectedOnly || state.karmaSelectedKeys.has(g.key);
+                    return matchesSearch && matchesSelected;
+                });
+                if (el.courseCountBadge) {
+                    el.courseCountBadge.textContent = `${catalog.length} Karma Ders (${state.karmaSelectedKeys.size} Seçili)`;
+                }
+                if (el.tabAllCount) el.tabAllCount.textContent = String(catalog.length);
+                if (el.tabSelectedCount) el.tabSelectedCount.textContent = String(state.karmaSelectedKeys.size);
+                el.courseList.innerHTML = '';
+
+                if (filtered.length === 0) {
+                    el.courseList.innerHTML = `<div class="text-xs text-slate-400 text-center py-5 px-2">Eşleşen ders bulunamadı.</div>`;
+                    return;
+                }
+
+                filtered.forEach((g, idx) => {
+                    const isSelected = state.karmaSelectedKeys.has(g.key);
+                    const currTerms = g.courses.filter(x => !x.isOldCurr);
+                    const usableTerms = (onlyCurr && currTerms.length > 0) ? currTerms : g.courses;
+                    const poolCnt = usableTerms.length * 10;
+                    const termBadgeCls = usableTerms.length >= 2
+                        ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200';
+                    const row = document.createElement('label');
+                    row.className = `w-full text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between gap-2.5 cursor-pointer select-none ${
+                        isSelected
+                            ? 'bg-indigo-50 text-indigo-950 border-indigo-400 font-semibold shadow-2xs'
+                            : 'bg-slate-50 hover:bg-indigo-50/40 text-slate-700 border-slate-200'
+                    }`;
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <input type="checkbox" ${isSelected ? 'checked' : ''} class="w-4 h-4 accent-indigo-600 rounded border-slate-300 shrink-0 cursor-pointer">
+                            <span class="truncate" title="${g.name}">${g.name}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full border font-bold ${termBadgeCls}">${usableTerms.length} dönem • ${poolCnt}s</span>
+                        </div>
+                    `;
+                    row.querySelector('input[type="checkbox"]').onchange = () => toggleKarmaCourseKey(g.key);
+                    el.courseList.appendChild(row);
+                });
+                return;
+            }
             const q = filterText.trim().toLocaleLowerCase('tr-TR');
             const filtered = state.courses.filter(c => {
                 const matchesSearch = c.fullTitle.toLocaleLowerCase('tr-TR').includes(q);
@@ -4264,7 +4707,7 @@
 
         function getPreviewSlides() {
             if (state.selectedPages.length === 0) return [];
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selectedCourses = getActiveSelectedCourses();
             const slides = [
                 {
                     id: 'cover',
@@ -4380,7 +4823,7 @@
                 el.bookletSheetInfo.className = 'text-[10px] text-blue-700 font-semibold shrink-0';
                 return;
             }
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selectedCourses = getActiveSelectedCourses();
             const includeAns = el.chkBookletIncludeAnswers?.checked ?? false;
             const ansPages = includeAns ? Math.max(1, Math.ceil(Math.max(1, selectedCourses.length) / 15)) : 0;
             const contentPages = 1 + qPages + ansPages;
@@ -4415,7 +4858,7 @@
             el.thumbnailFilmstripWrap.classList.remove('hidden');
             el.selectedPagesBar.innerHTML = '';
 
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selectedCourses = getActiveSelectedCourses();
             const previewStudent = getActivePreviewStudentName(true);
             const gen = ++thumbRenderGeneration;
             const pageJobs = [];
@@ -4557,7 +5000,7 @@
         }
 
         function renderCoverPreview() {
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selectedCourses = getActiveSelectedCourses();
             const previewStudent = getActivePreviewStudentName(true);
             const coverCnv = createBookletCoverCanvas(1.5, previewStudent, selectedCourses);
             applySafePrintFrameToCanvas(coverCnv, el.canvasClean, 'a5');
@@ -4574,7 +5017,7 @@
         }
 
         function renderAnswerKeyPreview() {
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selectedCourses = getActiveSelectedCourses();
             const previewStudent = getActivePreviewStudentName(true);
             const ansCanvases = buildBookletAnswerKeyCanvases(1.5, selectedCourses, previewStudent);
             const firstCnv = ansCanvases[0];
@@ -4593,7 +5036,7 @@
 
         // Gerçek A4 QR kodlu Optik Form Canvas Önizlemesi (Optik A4 PDF ile %100 aynı çizim motoru)
         function renderRealOpticFormPreview() {
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selectedCourses = getActiveSelectedCourses();
             el.thumbnailFilmstripWrap?.classList.add('hidden');
             el.compareOverlay.classList.add('hidden');
             el.compareLine.classList.add('hidden');
@@ -4792,7 +5235,7 @@
         }
 
         function updateSmartAnswerPreview() {
-            const selected = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selected = getActiveSelectedCourses();
 
             if (el.opticTabCount) {
                 el.opticTabCount.textContent = String(selected.length);
@@ -4991,7 +5434,7 @@
 
                 const scale = state.exportScale;
                 const includeAnswers = document.getElementById('include-answers')?.checked ?? true;
-                const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+                const selectedCourses = getActiveSelectedCourses();
 
                 const pageW = Math.round(595 * scale);
                 const pageH = Math.round(842 * scale);
@@ -5326,7 +5769,7 @@
         });
 
         document.getElementById('btn-copy-answers-text')?.addEventListener('click', async () => {
-            const selected = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selected = getActiveSelectedCourses();
             if (selected.length === 0) return;
             const lines = [`${getFormattedExamDate()} TARİHLİ AÖL DENEME — CEVAP ANAHTARI`, ''];
             selected.forEach((c, idx) => {
@@ -5380,8 +5823,13 @@
         updateAdvancedSummaryPill();
 
         document.getElementById('btn-select-all-courses').addEventListener('click', () => {
-            state.courses.forEach(c => state.selectedCourseCodes.add(c.uniqueId));
-            syncSelectedPagesFromCourses();
+            if (state.karmaMode) {
+                getKarmaCatalog().forEach(g => state.karmaSelectedKeys.add(g.key));
+                state.karmaSelectionDirty = true;
+            } else {
+                state.courses.forEach(c => state.selectedCourseCodes.add(c.uniqueId));
+                syncSelectedPagesFromCourses();
+            }
             renderCourseList(el.courseSearch.value);
             renderSelectedCoursesSummary();
             renderBlankFormPreview();
@@ -5411,7 +5859,7 @@
         });
 
         document.getElementById('btn-copy-selected-list').addEventListener('click', async () => {
-            const selected = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            const selected = getActiveSelectedCourses();
             if (selected.length === 0) {
                 showToast('Kopyalanacak seçili ders bulunmuyor.', 'warning');
                 return;
@@ -5433,8 +5881,14 @@
         document.getElementById('btn-clear-courses').addEventListener('click', () => {
             if (!confirmIfMissingDownloads()) return;
             resetDownloadTracker();
-            state.selectedCourseCodes.clear();
-            syncSelectedPagesFromCourses();
+            if (state.karmaMode) {
+                state.karmaSelectedKeys.clear();
+                state.karmaGeneratedCourses = [];
+                state.karmaSelectionDirty = true;
+            } else {
+                state.selectedCourseCodes.clear();
+                syncSelectedPagesFromCourses();
+            }
             renderCourseList(el.courseSearch.value);
             renderSelectedCoursesSummary();
             renderBlankFormPreview();
@@ -5689,7 +6143,10 @@
         async function exportOpticFormsOnlyPDF(opts = {}) {
             const collectOnly = !!(opts && opts.collectOnly);
             if (!collectOnly && !validateBeforeExport()) return null;
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            if (state.karmaMode) {
+                await buildKarmaExamPackage();
+            }
+            const selectedCourses = getActiveSelectedCourses();
             if (selectedCourses.length === 0) {
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
                 return null;
@@ -5779,7 +6236,11 @@
         async function exportQuestionsOnlyPDF(opts = {}) {
             const collectOnly = !!(opts && opts.collectOnly);
             if (!collectOnly && !validateBeforeExport()) return null;
-            if (state.pdfDocs.length === 0 || state.selectedPages.length === 0) {
+            if (state.karmaMode) {
+                await buildKarmaExamPackage();
+            }
+            const activeCoursesCheck = getActiveSelectedCourses();
+            if (state.pdfDocs.length === 0 || (!state.karmaMode && state.selectedPages.length === 0) || (state.karmaMode && activeCoursesCheck.length === 0)) {
                 showToast('Lütfen önce en az bir ders veya sayfa seçin.', 'warning');
                 return null;
             }
@@ -5800,7 +6261,7 @@
                 const scale = state.exportScale;
                 const pageW = Math.round(595 * scale);
                 const pageH = Math.round(842 * scale);
-                const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+                const selectedCourses = getActiveSelectedCourses();
 
                 const addA4CanvasToDoc = (cnv) => {
                     if (!isFirstDocPage) doc.addPage([595, 842], 'p');
@@ -5881,40 +6342,73 @@
                 };
 
                 const cleanedQuestionCanvases = [];
-                for (let i = 0; i < state.selectedPages.length; i++) {
-                    const pNum = state.selectedPages[i];
-                    const pct = Math.round(((i + 1) / state.selectedPages.length) * 100);
-                    bar.style.width = `${pct}%`;
-                    stepText.textContent = `Soru Sayfası ${pNum} temizleniyor (${i + 1}/${state.selectedPages.length})...`;
-                    pctText.textContent = `${pct}%`;
+                if (state.karmaMode) {
+                    // Karma Deneme Modu: Her seçili karma ders için MEB Orijinal 3 Sütunlu A4 sayfaları üret
+                    for (let ci = 0; ci < selectedCourses.length; ci++) {
+                        const kc = selectedCourses[ci];
+                        const pct = Math.round(((ci + 1) / Math.max(1, selectedCourses.length)) * 100);
+                        bar.style.width = `${pct}%`;
+                        stepText.textContent = `Karma 3 sütunlu sayfa hazırlanıyor: ${kc.name} (${ci + 1}/${selectedCourses.length})...`;
+                        pctText.textContent = `${pct}%`;
+                        const kCanvases = await renderKarmaCourseCanvases(kc, scale, '');
+                        for (const kCnv of kCanvases) {
+                            cleanedQuestionCanvases.push({ pNum: ci + 1, canvas: kCnv, isKarmaPage: true, karmaCourse: kc });
+                        }
+                    }
+                } else {
+                    for (let i = 0; i < state.selectedPages.length; i++) {
+                        const pNum = state.selectedPages[i];
+                        const pct = Math.round(((i + 1) / state.selectedPages.length) * 100);
+                        bar.style.width = `${pct}%`;
+                        stepText.textContent = `Soru Sayfası ${pNum} temizleniyor (${i + 1}/${state.selectedPages.length})...`;
+                        pctText.textContent = `${pct}%`;
 
-                    const page = await getPdfPage(pNum);
-                    const viewport = page.getViewport({ scale });
-                    const rawCanvas = document.createElement('canvas');
-                    rawCanvas.width = viewport.width;
-                    rawCanvas.height = viewport.height;
-                    await page.render({ canvasContext: rawCanvas.getContext('2d'), viewport }).promise;
+                        const page = await getPdfPage(pNum);
+                        const viewport = page.getViewport({ scale });
+                        const rawCanvas = document.createElement('canvas');
+                        rawCanvas.width = viewport.width;
+                        rawCanvas.height = viewport.height;
+                        await page.render({ canvasContext: rawCanvas.getContext('2d'), viewport }).promise;
 
-                    const cleanCanvas = document.createElement('canvas');
-                    processPageCanvas(rawCanvas, cleanCanvas, pNum, scale, state.redThreshold, state.contrast, {
-                        drawBlankFormOnPage: false,
-                        skipHeaderBanner: true
-                    });
-                    cleanedQuestionCanvases.push({ pNum, canvas: cleanCanvas });
+                        const cleanCanvas = document.createElement('canvas');
+                        processPageCanvas(rawCanvas, cleanCanvas, pNum, scale, state.redThreshold, state.contrast, {
+                            drawBlankFormOnPage: false,
+                            skipHeaderBanner: true
+                        });
+                        cleanedQuestionCanvases.push({ pNum, canvas: cleanCanvas });
+                    }
                 }
+
+                const buildStudentQuestionPages = (stName) => cleanedQuestionCanvases.map(item => {
+                    if (item.isKarmaPage) {
+                        const cnv = document.createElement('canvas');
+                        cnv.width = item.canvas.width;
+                        cnv.height = item.canvas.height;
+                        const cCtx = cnv.getContext('2d');
+                        cCtx.drawImage(item.canvas, 0, 0);
+                        if (stName) {
+                            // Üst başlığı öğrenci adıyla tazele
+                            cCtx.fillStyle = '#ffffff';
+                            cCtx.fillRect(0, 0, cnv.width, Math.round(44 * scale));
+                            drawDormitoryHeaderBanner(cCtx, cnv.width, scale, stName, { showBrand: false });
+                        }
+                        return cnv;
+                    }
+                    return renderQuestionPageToA4(item.canvas, scale, stName);
+                });
 
                 if (isBatchMode && batchExportMode === 'full') {
                     for (let sIdx = 0; sIdx < state.batchStudents.length; sIdx++) {
                         const stName = state.batchStudents[sIdx];
                         const coverPage = createBookletCoverCanvas(scale, stName, selectedCourses);
-                        const stPages = [coverPage, ...cleanedQuestionCanvases.map(item => renderQuestionPageToA4(item.canvas, scale, stName))];
+                        const stPages = [coverPage, ...buildStudentQuestionPages(stName)];
                         const tailAnswers = includeBookletAnswers ? createBookletAnswerKeyCanvases(stName) : [];
                         addStudentAsA5Booklet(stPages, stName, tailAnswers);
                     }
                 } else {
                     const headerName = isBatchMode ? '' : state.studentName;
                     const coverPage = createBookletCoverCanvas(scale, headerName, selectedCourses);
-                    const stPages = [coverPage, ...cleanedQuestionCanvases.map(item => renderQuestionPageToA4(item.canvas, scale, headerName))];
+                    const stPages = [coverPage, ...buildStudentQuestionPages(headerName)];
                     const tailAnswers = includeBookletAnswers ? createBookletAnswerKeyCanvases(headerName) : [];
                     addStudentAsA5Booklet(stPages, headerName, tailAnswers);
                 }
@@ -5959,7 +6453,10 @@
         async function exportAnswersOnlyPDF(opts = {}) {
             const collectOnly = !!(opts && opts.collectOnly);
             if (!collectOnly && !validateBeforeExport()) return null;
-            const selectedCourses = state.courses.filter(c => state.selectedCourseCodes.has(c.uniqueId));
+            if (state.karmaMode) {
+                await buildKarmaExamPackage();
+            }
+            const selectedCourses = getActiveSelectedCourses();
             if (selectedCourses.length === 0) {
                 showToast('Lütfen önce en az bir ders seçin.', 'warning');
                 return null;
@@ -6090,6 +6587,12 @@
 
         document.getElementById('btn-export-all-3pack').addEventListener('click', exportAllThreePackPDF);
         document.getElementById('btn-export-questions-only').addEventListener('click', () => exportQuestionsOnlyPDF());
+        document.getElementById('chk-karma-current-only')?.addEventListener('change', () => {
+            state.karmaOnlyCurrentCurriculum = document.getElementById('chk-karma-current-only')?.checked ?? true;
+            state.karmaSelectionDirty = true;
+            renderCourseList(el.courseSearch.value);
+        });
+
         document.getElementById('btn-export-optic-only').addEventListener('click', () => exportOpticFormsOnlyPDF());
         document.getElementById('btn-export-answers-only').addEventListener('click', () => exportAnswersOnlyPDF());
 
