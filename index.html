@@ -6168,14 +6168,26 @@
                 return;
             }
             const slides = getPreviewSlides();
-            if (slides.length === 0) return;
-            if (!slides.some(s => s.id === state.activeSlideId)) {
-                state.activeSlideId = slides[0].id;
+            if (slides.length === 0) {
+                el.canvasWrapper?.classList.add('hidden');
+                el.previewPlaceholder?.classList.remove('hidden');
+                if (el.previewPageLabel) el.previewPageLabel.textContent = 'Önizleme';
+                updateSlideNavButtons();
+                return;
             }
-            if (state.activeSlideId === 'cover') {
+            let activeSlide = slides.find(s => s.id === state.activeSlideId);
+            if (!activeSlide) {
+                activeSlide = slides[0];
+                state.activeSlideId = activeSlide.id;
+            }
+            if (activeSlide.kind === 'cover') {
                 renderCoverPreview();
-            } else if (state.activeSlideId === 'answers') {
+            } else if (activeSlide.kind === 'answers') {
                 renderAnswerKeyPreview();
+            } else if (activeSlide.kind === 'karma') {
+                renderKarmaSlidePreview(activeSlide.karmaIdx);
+            } else if (activeSlide.pageNum) {
+                loadPreviewPage(activeSlide.pageNum);
             } else if (state.currentPreviewPage) {
                 loadPreviewPage(state.currentPreviewPage);
             }
