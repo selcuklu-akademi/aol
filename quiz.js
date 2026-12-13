@@ -1518,16 +1518,31 @@
             }
         }
 
-        // Show cards for selected courses (or first 8 courses if none selected)
-        const displayList = selectedSubjects.length > 0 ? selectedSubjects : catalog.slice(0, 9);
+        // Sadece kullanıcının yıldızladığı (★) seçili dersleri göster; seçim yoksa temiz rehber kartı göster
+        const displayList = selectedSubjects;
         if (qEls.hubCardsTitle) {
             qEls.hubCardsTitle.textContent = selectedSubjects.length > 0
                 ? `Seçili Derslerim (${selectedSubjects.length})`
-                : 'Hızlı Başlangıç Dersleri';
+                : 'Seçili Derslerim';
         }
 
         const statsStore = loadStatsStore();
         if (qEls.hubCourseGrid) {
+            if (displayList.length === 0) {
+                qEls.hubCourseGrid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border-2 border-dashed border-slate-200 p-7 sm:p-9 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-500 flex items-center justify-center mx-auto text-2xl font-bold">★</div>
+                        <h4 class="text-sm sm:text-base font-extrabold text-slate-800">Henüz Çalışma Dersi Seçmediniz</h4>
+                        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+                            Sol listeden bu dönem girdiğiniz derslerin yanındaki <strong class="text-amber-600">★ (yıldız)</strong> işaretine dokunun. Seçtiğiniz dersler burada kart olarak toplanır, <strong>Toplu Deneme</strong> ve <strong>Karma Deneme</strong> açılır.
+                        </p>
+                        <p class="text-[11px] text-slate-400">
+                            İsterseniz yıldızlamadan da sol listeden herhangi bir derse tıklayıp dönem seçerek hemen sınava başlayabilirsiniz.
+                        </p>
+                    </div>`;
+                refreshIcons();
+                return;
+            }
             qEls.hubCourseGrid.innerHTML = displayList.map(subj => {
                 const newest = subj.terms[0];
                 const stat = statsStore.courses[subj.key];
