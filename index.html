@@ -3734,11 +3734,6 @@
                 renderSelectedCoursesSummary();
                 renderBlankFormPreview();
 
-                if (!appendMode && state.courses.length > 0) {
-                    const bioCourse = state.courses.find(c => /BİYOLOJİ\s*[\-–—]?\s*1\b/i.test(c.name)) || state.courses[0];
-                    toggleCourseSelection(bioCourse.uniqueId);
-                }
-
                 if (state.courses.length > 0) {
                     showToast(`${state.pdfDocs.length} PDF yüklendi • Toplam ${state.courses.length} ders ve ${state.answerPages.length} cevap anahtarı sayfası bulundu.`, 'success');
                 } else {
@@ -8208,7 +8203,9 @@
                     const topRes =
                         decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'contrast') ||
                         decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'denoise') ||
-                        decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'adaptive');
+                        decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'adaptive') ||
+                        decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'bin88') ||
+                        decodeQRFromCanvasRegion(img, midX, 0, midW, topH, 1, 'bin76');
                     if (topRes) code = mapRegionCode(topRes, midX, 0, 1);
                 }
                 if (!code) {
@@ -8821,8 +8818,66 @@
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 1, 'bin76') ||
                         decodeQRFromCanvasRegion(warpCnv, cx, cy, cw, ch, 2, 'contrast') ||
                         decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 1, 'contrast') ||
-                        decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 1, 'adaptive') ||
-                        decodeQRFromCanvasRegion(warpCnv, 0, 0, W, H, 1, 'contrast');
+                        decodeQRFromCanvasRegion(warpCnv, rx, cy, rw, ch, 1, 'adaptive');
+                }
+                let warpFoundUpsideDown = false;
+                if (!warpCode) {
+                    const topH = Math.floor(H * 0.30);
+                    const topCode =
+                        (getNativeQRDetector() && (
+                            await detectQRWithNative(warpCnv, cx, 0, cw, topH, 1, 'contrast') ||
+                            await detectQRWithNative(warpCnv, cx, 0, cw, topH, 1, 'denoise')
+                        )) ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, 0, cw, topH, 1, 'contrast') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, 0, cw, topH, 1, 'denoise') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, 0, cw, topH, 1, 'bin88') ||
+                        decodeQRFromCanvasRegion(warpCnv, cx, 0, cw, topH, 1, 'adaptive');
+                    if (topCode && topCode.data) {
+                        warpCode = topCode;
+                        warpFoundUpsideDown = true;
+                    } else {
+                        const fullCode =
+                            decodeQRFromCanvasRegion(warpCnv, 0, 0, W, H, 1, 'contrast') ||
+                            decodeQRFromCanvasRegion(warpCnv, 0, 0, W, H, 1, 'denoise');
+                        if (fullCode && fullCode.data) {
+                            warpCode = fullCode;
+                            if (fullCode.location) {
+                                const qrMidY = (fullCode.location.topLeftCorner.y + fullCode.location.bottomRightCorner.y) / 2;
+                                if (qrMidY < H * 0.40) warpFoundUpsideDown = true;
+                            }
+                        }
+                    }
+                }
+                if (warpFoundUpsideDown && !opts._flippedRetry) {
+                    // Baş aşağı (180°) taranmış kağıdı otomatik düzeltip yeniden hizala ve oku
+                    const rotImg = await new Promise((resolve) => {
+                        const rotCnv = rotateImageCanvas(omrState.img, 180);
+                        rotCnv.toBlob((blob) => {
+                            if (!blob) { resolve(null); return; }
+                            const rUrl = URL.createObjectURL(blob);
+                            const im = new Image();
+                            im.onload = () => { URL.revokeObjectURL(rUrl); resolve(im); };
+                            im.onerror = () => { URL.revokeObjectURL(rUrl); resolve(null); };
+                            im.src = rUrl;
+                        }, 'image/jpeg', 0.94);
+                    });
+                    if (rotImg) {
+                        omrState.img = rotImg;
+                        omrState.qrData = null;
+                        omrState.qrBox = null;
+                        await tryReadQRFromImageAsync(rotImg);
+                        if (!omrState.qrData && warpCode && warpCode.data) {
+                            applyParsedQRData(warpCode.data);
+                        }
+                        const det180 = autoDetectOMRCorners(rotImg);
+                        omrState.corners = det180.corners;
+                        omrState.lastDetectSuspicious = !!det180.geometrySuspicious;
+                        if (!batchSilent) {
+                            drawOMRAlignCanvas();
+                            showToast('Ters (180°) taranan kağıt otomatik düzeltildi!', 'info');
+                        }
+                        return await runOMRScan({ ...opts, _flippedRetry: true });
+                    }
                 }
                 if (warpCode && warpCode.data) {
                     applyParsedQRData(warpCode.data);
@@ -9278,6 +9333,11 @@
             rec.totalWrong = res.reduce((s, r) => s + r.wrong, 0);
             rec.totalEmpty = res.reduce((s, r) => s + r.empty, 0);
             rec.avgScore = res.length > 0 ? Math.round(res.reduce((s, r) => s + r.score, 0) / res.length) : 0;
+            const solvedCourses = res.filter(r => ((r.correct || 0) + (r.wrong || 0)) > 0);
+            rec.solvedCount = solvedCourses.length;
+            rec.solvedAvgScore = solvedCourses.length > 0
+                ? Math.round(solvedCourses.reduce((s, r) => s + r.score, 0) / solvedCourses.length)
+                : 0;
             rec.passedCount = res.filter(r => r.score >= 50).length;
             rec.totalCourses = res.length;
             return rec;
@@ -9323,17 +9383,32 @@
         omrState.activeCourseFilter = '';
 
         function sortClassRecordsFair(list) {
-            // Resmî AÖL Kredi Esaslı Sıralama:
-            // 1) Kazanılan Gerçek Kredi -> 2) Toplam Doğru (Net) -> 3) Geçme Oranı (%) -> 4) Ortalama -> İsim
+            // Resmî AÖL Kredi Esaslı Adil Sıralama:
+            // 1) Kazanılan Gerçek Kredi -> 2) Ortalama Puan -> 3) Kredi Başarı Oranı (%) -> 4) Toplam Doğru -> 5) Geçme Oranı -> İsim
             return [...list].sort((a, b) => {
                 const ecA = Number(a.earnedCredits) || 0;
                 const ecB = Number(b.earnedCredits) || 0;
                 if (ecB !== ecA) return ecB - ecA;
+                if ((b.avgScore || 0) !== (a.avgScore || 0)) return (b.avgScore || 0) - (a.avgScore || 0);
+                const crRateA = (a.totalCredits || 0) > 0 ? (ecA / a.totalCredits) : 0;
+                const crRateB = (b.totalCredits || 0) > 0 ? (ecB / b.totalCredits) : 0;
+                if (Math.abs(crRateB - crRateA) > 0.0001) return crRateB - crRateA;
                 if ((b.totalCorrect || 0) !== (a.totalCorrect || 0)) return (b.totalCorrect || 0) - (a.totalCorrect || 0);
                 const rateA = a.totalCourses > 0 ? (a.passedCount / a.totalCourses) : 0;
                 const rateB = b.totalCourses > 0 ? (b.passedCount / b.totalCourses) : 0;
                 if (Math.abs(rateB - rateA) > 0.0001) return rateB - rateA;
+                return a.studentName.localeCompare(b.studentName, 'tr');
+            });
+        }
+
+        function sortStarsRecords(list) {
+            // ⭐ Yıldızlar Kulvarı (%100 Tam Başarı): Önce Ortalama Puan -> Kazanılan Kredi -> Toplam Doğru -> İsim
+            return [...list].sort((a, b) => {
                 if ((b.avgScore || 0) !== (a.avgScore || 0)) return (b.avgScore || 0) - (a.avgScore || 0);
+                const ecA = Number(a.earnedCredits) || 0;
+                const ecB = Number(b.earnedCredits) || 0;
+                if (ecB !== ecA) return ecB - ecA;
+                if ((b.totalCorrect || 0) !== (a.totalCorrect || 0)) return (b.totalCorrect || 0) - (a.totalCorrect || 0);
                 return a.studentName.localeCompare(b.studentName, 'tr');
             });
         }
@@ -9368,27 +9443,117 @@
             return groups;
         }
 
-        const CREDIT_TIERS_DEF = [
-            { key: 'tier_38plus', label: '38+ Kredi', fullTitle: '1. Kulvar — Ağır Yük (38+ Kredi)', min: 38, max: 999 },
-            { key: 'tier_34_37', label: '34–37 Kredi', fullTitle: '2. Kulvar — Standart Yük (34–37 Kredi)', min: 34, max: 37 },
-            { key: 'tier_1_33', label: '33 ve Altı', fullTitle: '3. Kulvar — Orta / Hafif Yük (1–33 Kredi)', min: 1, max: 33 }
-        ];
+        const TIER_THEMES = ['indigo', 'emerald', 'violet', 'sky', 'rose'];
+
+        function partitionCreditsBalanced(creditGroupsDesc, numBuckets) {
+            // creditGroupsDesc: [{ credit, records }], yüksek krediden düşüğe sıralı; aynı kredideki öğrenciler asla bölünmez
+            const m = creditGroupsDesc.length;
+            const K = Math.max(1, Math.min(numBuckets, m));
+            const totalN = creditGroupsDesc.reduce((s, g) => s + g.records.length, 0);
+            const target = totalN / K;
+            const pref = new Array(m + 1).fill(0);
+            for (let i = 0; i < m; i++) pref[i + 1] = pref[i] + creditGroupsDesc[i].records.length;
+
+            // DP: dp[k][i] = ilk i kredi grubunu k kulvara bölmenin minimum kare sapma maliyeti
+            const dp = Array.from({ length: K + 1 }, () => new Array(m + 1).fill(Infinity));
+            const split = Array.from({ length: K + 1 }, () => new Array(m + 1).fill(0));
+            dp[0][0] = 0;
+            for (let k = 1; k <= K; k++) {
+                for (let i = k; i <= m; i++) {
+                    for (let j = k - 1; j < i; j++) {
+                        const cnt = pref[i] - pref[j];
+                        const cost = dp[k - 1][j] + (cnt - target) * (cnt - target);
+                        if (cost < dp[k][i]) {
+                            dp[k][i] = cost;
+                            split[k][i] = j;
+                        }
+                    }
+                }
+            }
+            const ranges = [];
+            let cur = m;
+            for (let k = K; k >= 1; k--) {
+                const prev = split[k][cur];
+                ranges.unshift([prev, cur]);
+                cur = prev;
+            }
+            return ranges.map(([s, e]) => creditGroupsDesc.slice(s, e));
+        }
 
         function getCreditTiers(recs) {
             const list = recs || [];
+            if (list.length === 0) return [];
             const out = [];
-            for (const def of CREDIT_TIERS_DEF) {
-                const matched = list.filter(r => {
-                    const tc = Number(r.totalCredits) || 0;
-                    return tc >= def.min && tc <= def.max;
+
+            // 1. ⭐ Yıldızlar Kulvarı: Girdiği tüm dersleri geçenler (%100 Tam Başarı)
+            const stars = list.filter(r => (r.totalCourses || 0) > 0 && (r.passedCount || 0) === (r.totalCourses || 0));
+            const rest = list.filter(r => !((r.totalCourses || 0) > 0 && (r.passedCount || 0) === (r.totalCourses || 0)));
+
+            if (stars.length > 0) {
+                out.push({
+                    key: 'tier_stars',
+                    isStars: true,
+                    badgeIcon: '⭐',
+                    theme: 'amber',
+                    label: 'Yıldızlar (%100)',
+                    fullTitle: '⭐ Yıldızlar Kulvarı — Tüm Derslerini Geçenler (%100 Başarı)',
+                    records: sortStarsRecords(stars)
                 });
-                if (matched.length > 0) {
-                    out.push({
-                        ...def,
-                        records: sortClassRecordsFair(matched)
-                    });
-                }
             }
+
+            if (rest.length === 0) return out;
+
+            // 2. Kalan talebeler için öğrenci sayısına ve kredi dağılımına göre dinamik dengeli kulvarlar (1–5 kulvar)
+            const byCredit = new Map();
+            for (const r of rest) {
+                const tc = Number(r.totalCredits) || 0;
+                if (!byCredit.has(tc)) byCredit.set(tc, []);
+                byCredit.get(tc).push(r);
+            }
+            const creditGroupsDesc = Array.from(byCredit.entries())
+                .sort((a, b) => b[0] - a[0])
+                .map(([credit, records]) => ({ credit, records }));
+
+            const maxCr = creditGroupsDesc[0]?.credit || 0;
+            const minCr = creditGroupsDesc[creditGroupsDesc.length - 1]?.credit || 0;
+
+            let targetK = 1;
+            if (maxCr - minCr > 3) {
+                if (rest.length >= 85) targetK = 5;
+                else if (rest.length >= 48) targetK = 4;
+                else if (rest.length >= 26) targetK = 3;
+                else if (rest.length >= 12) targetK = 2;
+            }
+            targetK = Math.min(targetK, creditGroupsDesc.length);
+
+            const buckets = partitionCreditsBalanced(creditGroupsDesc, targetK);
+            buckets.forEach((bGroups, idx) => {
+                const hi = bGroups[0].credit;
+                const lo = bGroups[bGroups.length - 1].credit;
+                const matched = bGroups.flatMap(g => g.records);
+                let label = '';
+                if (buckets.length === 1) {
+                    label = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
+                } else if (idx === 0) {
+                    label = `${lo}+ Kredi`;
+                } else if (idx === buckets.length - 1) {
+                    label = `${hi} ve Altı`;
+                } else {
+                    label = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
+                }
+                out.push({
+                    key: `tier_dyn_${idx + 1}`,
+                    isStars: false,
+                    badgeIcon: '🏆',
+                    theme: TIER_THEMES[idx % TIER_THEMES.length],
+                    label,
+                    fullTitle: `${idx + 1}. Kulvar — ${label}`,
+                    min: lo,
+                    max: hi,
+                    records: sortClassRecordsFair(matched)
+                });
+            });
+
             return out;
         }
 
@@ -9889,7 +10054,7 @@
                     allCourseNames.map(cn => `<option value="${cn}" ${cn === prevVal ? 'selected' : ''}>${cn}</option>`).join('');
             }
 
-            // 3 Kulvar (Kredi Dilimi) Hap Butonları (Grup 1/2 kalabalığı olmadan sade ve net)
+            // Dinamik Kulvar (⭐ Yıldızlar + Otomatik Kredi Dilimleri) Hap Butonları
             if (pillsBox) {
                 const hasMultipleTiers = tiers.length >= 2;
                 if (!hasMultipleTiers) {
@@ -9899,7 +10064,14 @@
                     const allActive = omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
                     const tierHtml = tiers.map(t => {
                         const isAct = omrState.activeTierKey === t.key && !omrState.activeCourseFilter;
-                        return `<button type="button" onclick="setClassTierFilter('${t.key}')" title="${t.fullTitle}" class="px-2.5 py-1 rounded-lg font-bold border transition ${isAct ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/70'}">🏆 ${t.label} (${t.records.length})</button>`;
+                        const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
+                        const activeCls = t.isStars
+                            ? 'bg-amber-500 text-white border-amber-500 shadow-2xs'
+                            : 'bg-indigo-600 text-white border-indigo-600 shadow-2xs';
+                        const idleCls = t.isStars
+                            ? 'bg-amber-50 text-amber-900 border-amber-300 hover:border-amber-400 hover:bg-amber-100/80'
+                            : 'bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/70';
+                        return `<button type="button" onclick="setClassTierFilter('${t.key}')" title="${t.fullTitle}" class="px-2.5 py-1 rounded-lg font-bold border transition ${isAct ? activeCls : idleCls}">${icon} ${t.label} (${t.records.length})</button>`;
                     }).join('');
                     pillsBox.innerHTML =
                         `<button type="button" onclick="setClassTierFilter('all')" class="px-2.5 py-1 rounded-lg font-bold border transition ${allActive ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">Genel Sıralama (${allRecs.length})</button>` +
@@ -9954,11 +10126,12 @@
                     : '0,0';
                 subtitle.textContent = `${selectedCourse} Dersi Sıralaması • ${activeRecs.length} Talebe • Ders Ortalaması: ${cAvg} Puan`;
             } else if (viewMode === 'tier' && activeTier) {
-                subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Toplam Doğru`;
+                const ruleTxt = activeTier.isStars ? 'Ortalama Puan → Kazanılan Kredi' : 'Kazanılan Kredi → Ortalama Puan';
+                subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Sıralama: ${ruleTxt}`;
             } else if (viewMode === 'group') {
-                subtitle.textContent = `${activeRecs.length} Talebe (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Toplam Doğru`;
+                subtitle.textContent = `${activeRecs.length} Talebe (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Ortalama Puan`;
             } else {
-                subtitle.textContent = `${allRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Genel Ort: ${classAvg} Puan • Sıralama: Kazanılan Kredi → Toplam Doğru`;
+                subtitle.textContent = `${allRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Genel Ort: ${classAvg} Puan • Sıralama: Kazanılan Kredi → Ortalama Puan`;
             }
 
             // Üstteki indirme butonları ve ders filtresi kısayolunu aktif seçime göre canlı güncelle
@@ -10005,14 +10178,38 @@
                 }
             }
             const statEntries = Object.entries(subjStats);
-            if (viewMode === 'summary' && tiers.length >= 2) {
-                subjBox.innerHTML = `<span class="font-extrabold text-indigo-800 self-center">Kulvar Birincileri:</span>` +
+            const podiumThemeStyles = {
+                amber:   { wrap: 'from-amber-50 to-yellow-50/70 border-amber-300 text-amber-950', active: 'ring-2 ring-amber-500 border-amber-500 shadow-sm', badge: 'bg-amber-200/80 text-amber-900', sub: 'text-amber-800' },
+                indigo:  { wrap: 'from-indigo-50 to-blue-50/70 border-indigo-200 text-indigo-950', active: 'ring-2 ring-indigo-500 border-indigo-500 shadow-sm', badge: 'bg-indigo-200/70 text-indigo-900', sub: 'text-indigo-700' },
+                emerald: { wrap: 'from-emerald-50 to-teal-50/70 border-emerald-200 text-emerald-950', active: 'ring-2 ring-emerald-500 border-emerald-500 shadow-sm', badge: 'bg-emerald-200/70 text-emerald-900', sub: 'text-emerald-700' },
+                violet:  { wrap: 'from-violet-50 to-purple-50/70 border-violet-200 text-violet-950', active: 'ring-2 ring-violet-500 border-violet-500 shadow-sm', badge: 'bg-violet-200/70 text-violet-900', sub: 'text-violet-700' },
+                sky:     { wrap: 'from-sky-50 to-cyan-50/70 border-sky-200 text-sky-950', active: 'ring-2 ring-sky-500 border-sky-500 shadow-sm', badge: 'bg-sky-200/70 text-sky-900', sub: 'text-sky-700' },
+                rose:    { wrap: 'from-rose-50 to-pink-50/70 border-rose-200 text-rose-950', active: 'ring-2 ring-rose-500 border-rose-500 shadow-sm', badge: 'bg-rose-200/70 text-rose-900', sub: 'text-rose-700' }
+            };
+            if ((viewMode === 'summary' || viewMode === 'tier') && tiers.length >= 2) {
+                const gridColsCls = tiers.length >= 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : (tiers.length === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3');
+                subjBox.innerHTML = `<div class="w-full grid ${gridColsCls} gap-2">` +
                     tiers.map(t => {
                         const champ = t.records[0];
-                        return `<button type="button" onclick="setClassTierFilter('${t.key}')" class="px-2.5 py-1 rounded-full border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-900 font-semibold transition flex items-center gap-1"><span>🥇 ${t.label}:</span> <strong>${champ.studentName}</strong> <span class="text-indigo-700">(${champ.earnedCredits}/${champ.totalCredits} Kredi)</span></button>`;
-                    }).join('');
+                        const st = podiumThemeStyles[t.theme] || podiumThemeStyles.indigo;
+                        const isAct = omrState.activeTierKey === t.key && !omrState.activeCourseFilter;
+                        const crPct = champ.totalCredits > 0 ? Math.round((champ.earnedCredits / champ.totalCredits) * 100) : 0;
+                        const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
+                        const nextKey = isAct ? 'all' : t.key;
+                        return `<button type="button" onclick="setClassTierFilter('${nextKey}')" title="${t.fullTitle} (Filtrelemek için tıklayın)" class="text-left p-2.5 rounded-xl border bg-gradient-to-br ${st.wrap} ${isAct ? st.active : 'hover:shadow-xs'} transition flex flex-col justify-between gap-1">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <span class="text-[10.5px] font-extrabold tracking-tight truncate">${icon} ${t.label}</span>
+                                <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${st.badge}">${t.records.length} kişi</span>
+                            </div>
+                            <div class="text-xs font-extrabold truncate flex items-center gap-1"><span>🥇</span><span class="truncate">${champ.studentName}</span></div>
+                            <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
+                                <span>${champ.earnedCredits}/${champ.totalCredits} Kredi (%${crPct})</span>
+                                <span class="font-extrabold">Ort: ${champ.avgScore}</span>
+                            </div>
+                        </button>`;
+                    }).join('') + `</div>`;
             } else if ((viewMode === 'summary' || viewMode === 'tier') && statEntries.length > 8) {
-                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> okundu. Talebeler <strong>Kazanılan Kredi → Toplam Doğru</strong> sırasına dizildi; tek bir dersin sıralamasını görmek için sağ üstteki <strong>Derse Göre</strong> menüsünü kullanabilirsiniz.</span>`;
+                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> okundu. Talebeler <strong>Kazanılan Kredi → Ortalama Puan</strong> sırasına dizildi; tek bir dersin sıralamasını görmek için sağ üstteki <strong>Derse Göre</strong> menüsünü kullanabilirsiniz.</span>`;
             } else {
                 subjBox.innerHTML = `<span class="font-bold text-slate-600 self-center">Ders Ortalamaları:</span>` +
                     statEntries.map(([name, st]) => {
@@ -10083,6 +10280,10 @@
                     const crCls = (tc > 0 && ec === tc) ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : (ec >= tc * 0.5 ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200');
                     const grp = groups.find(g => g.key === getRecordCoursePackKey(rec));
                     const packLabel = grp ? grp.shortLabel : `${rec.totalCourses} Ders`;
+                    const crPct = tc > 0 ? Math.round((ec / tc) * 100) : 0;
+                    const hasBlankCourse = (rec.solvedCount || 0) > 0 && rec.solvedCount < rec.totalCourses;
+                    const avgTitle = hasBlankCourse ? ` title="Çözülen ${rec.solvedCount} ders ortalaması: ${rec.solvedAvgScore}"` : '';
+                    const avgSub = hasBlankCourse ? `<div class="text-[9px] font-medium text-slate-400 leading-none mt-0.5">Çöz:${rec.solvedAvgScore}</div>` : '';
                     return `
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
@@ -10096,9 +10297,9 @@
                             <td class="py-2 px-2 text-center text-slate-600 font-medium whitespace-nowrap">${rec.totalCorrect} / ${rec.totalWrong} / ${rec.totalEmpty}</td>
                             <td class="py-2 px-2 text-center whitespace-nowrap text-[11px] font-semibold text-slate-700">${rec.passedCount}/${rec.totalCourses} <span class="text-slate-400">(%${passPct})</span></td>
                             <td class="py-2 px-2 text-center whitespace-nowrap">
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${crCls}">${ec} / ${tc}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${crCls}">${ec} / ${tc} <span class="font-semibold opacity-75">(%${crPct})</span></span>
                             </td>
-                            <td class="py-2 px-2 text-center font-bold ${scoreCls}">${rec.avgScore}</td>
+                            <td class="py-2 px-2 text-center font-bold ${scoreCls}"${avgTitle}>${rec.avgScore}${avgSub}</td>
                             <td class="py-2 pl-2 text-right whitespace-nowrap">
                                 <button type="button" onclick="downloadSingleKarneById('${rec.id}')" class="text-[11px] font-semibold bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 px-2 py-1 rounded-lg transition mr-1">Karne</button>
                                 <button type="button" onclick="removeClassRecordById('${rec.id}')" class="text-[11px] font-semibold bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 px-1.5 py-1 rounded-lg transition" title="Listeden çıkar">×</button>
@@ -10307,11 +10508,12 @@
             curY += 54 * scale;
             const ecRec = record.earnedCredits ?? (record.results || []).reduce((s, r) => s + (r.score >= 50 ? getCourseCredit(r.courseName, record.isIhl) : 0), 0);
             const tcRec = record.totalCredits ?? (record.results || []).reduce((s, r) => s + getCourseCredit(r.courseName, record.isIhl), 0);
+            const hasSolvedDiff = (record.solvedCount || 0) > 0 && record.solvedCount < record.totalCourses;
             const kpis = [
                 { label: 'KAZANILAN KREDİ', val: `${ecRec} / ${tcRec}`, bg: '#eef2ff', border: '#c7d2fe', color: '#3730a3' },
                 { label: 'TOPLAM DOĞRU', val: `${record.totalCorrect} Doğru`, bg: '#ecfdf5', border: '#a7f3d0', color: '#047857' },
                 { label: 'GEÇİLEN DERS', val: `${record.passedCount} / ${record.totalCourses}`, bg: '#f8fafc', border: '#cbd5e1', color: '#0f172a' },
-                { label: 'ORTALAMA PUAN', val: `${record.avgScore} / 100`, bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8' }
+                { label: 'ORTALAMA PUAN', val: `${record.avgScore} / 100`, sub: hasSolvedDiff ? `Çözülen ${record.solvedCount} ders ort: ${record.solvedAvgScore}` : '', bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8' }
             ];
             const kpiGap = 10 * scale;
             const kpiW = (contentW - kpiGap * 3) / 4;
@@ -10328,11 +10530,17 @@
                 ctx.fillStyle = '#475569';
                 ctx.textAlign = 'center';
                 ctx.font = `bold ${Math.round(7.5 * scale)}px Inter, sans-serif`;
-                ctx.fillText(k.label, kx + kpiW / 2, curY + 15 * scale);
+                ctx.fillText(k.label, kx + kpiW / 2, curY + 13 * scale);
 
                 ctx.fillStyle = k.color;
-                ctx.font = `800 ${Math.round(13.5 * scale)}px Inter, sans-serif`;
-                ctx.fillText(k.val, kx + kpiW / 2, curY + 34 * scale);
+                ctx.font = `800 ${Math.round((k.sub ? 12.2 : 13.5) * scale)}px Inter, sans-serif`;
+                ctx.fillText(k.val, kx + kpiW / 2, curY + (k.sub ? 29 : 34) * scale);
+
+                if (k.sub) {
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = `600 ${Math.round(6.3 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(k.sub, kx + kpiW / 2, curY + 41 * scale);
+                }
             });
 
             // 4. Ders Bazlı Performans Tablosu + Görsel Bar + Kredi
@@ -11026,10 +11234,11 @@
                         });
                         curY += kpiH + 10 * scale;
 
-                        // Kulvar Birincileri Özet Şeridi (2+ kredi kulvarı varsa)
+                        // Kulvar Birincileri Özet Şeridi (2+ dinamik kulvar varsa)
                         if (tierChampions) {
-                            const bandH = 38 * scale;
+                            const bandH = 40 * scale;
                             const colW = contentW / tierChampions.length;
+                            const isDense = tierChampions.length >= 4;
                             ctx.fillStyle = '#eef2ff';
                             ctx.fillRect(m, curY, contentW, bandH);
                             ctx.strokeStyle = '#c7d2fe';
@@ -11038,21 +11247,28 @@
                             tierChampions.forEach((t, tIdx) => {
                                 const tx = m + tIdx * colW;
                                 const champ = t.records[0];
+                                if (t.isStars) {
+                                    ctx.fillStyle = '#fef3c7';
+                                    ctx.fillRect(tx + 0.5, curY + 0.5, colW - 1, bandH - 1);
+                                }
                                 if (tIdx > 0) {
-                                    ctx.beginPath(); ctx.moveTo(tx, curY + 5 * scale); ctx.lineTo(tx, curY + bandH - 5 * scale); ctx.stroke();
+                                    ctx.strokeStyle = '#c7d2fe';
+                                    ctx.beginPath(); ctx.moveTo(tx, curY + 4 * scale); ctx.lineTo(tx, curY + bandH - 4 * scale); ctx.stroke();
                                 }
                                 ctx.textAlign = 'center';
                                 ctx.textBaseline = 'top';
-                                ctx.fillStyle = '#4338ca';
-                                ctx.font = `bold ${Math.round(6.8 * scale)}px Inter, sans-serif`;
-                                ctx.fillText(`KULVAR BİRİNCİSİ • ${t.label.toUpperCase()} (${t.records.length} kişi)`, tx + colW / 2, curY + 5 * scale);
+                                ctx.fillStyle = t.isStars ? '#b45309' : '#4338ca';
+                                ctx.font = `bold ${Math.round((isDense ? 5.8 : 6.8) * scale)}px Inter, sans-serif`;
+                                const hdrLbl = t.isStars ? `YILDIZLAR (%100 • ${t.records.length})` : `${t.label.toUpperCase()} (${t.records.length} kişi)`;
+                                ctx.fillText(hdrLbl, tx + colW / 2, curY + 5 * scale);
                                 ctx.fillStyle = '#0f172a';
-                                ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
-                                const cName = champ.studentName.length > 22 ? champ.studentName.slice(0, 21) + '…' : champ.studentName;
-                                ctx.fillText(cName, tx + colW / 2, curY + 15 * scale);
+                                ctx.font = `800 ${Math.round((isDense ? 7.2 : 8.2) * scale)}px Inter, sans-serif`;
+                                const maxCh = isDense ? 17 : 22;
+                                const cName = champ.studentName.length > maxCh ? champ.studentName.slice(0, maxCh - 1) + '…' : champ.studentName;
+                                ctx.fillText(cName, tx + colW / 2, curY + 16 * scale);
                                 ctx.fillStyle = '#047857';
-                                ctx.font = `700 ${Math.round(6.8 * scale)}px Inter, sans-serif`;
-                                ctx.fillText(`${champ.earnedCredits}/${champ.totalCredits} Kredi • ${champ.totalCorrect} Doğru`, tx + colW / 2, curY + 26 * scale);
+                                ctx.font = `700 ${Math.round((isDense ? 6.0 : 6.8) * scale)}px Inter, sans-serif`;
+                                ctx.fillText(`${champ.earnedCredits}/${champ.totalCredits} Kr • Ort: ${champ.avgScore}`, tx + colW / 2, curY + 27 * scale);
                             });
                             curY += bandH + 10 * scale;
                         } else {
@@ -11841,7 +12057,10 @@
             const pageSuffix = (record.pageSignatures && record.pageSignatures.length > 1)
                 ? ` • ${record.totalCourses} Ders / ${record.pageSignatures.length} Sayfa`
                 : '';
-            title.textContent = `${record.studentName} — Sınav Sonuç Raporu (${ec}/${tc} Kredi • Ort: ${record.avgScore}${pageSuffix})`;
+            const solvedSuffix = ((record.solvedCount || 0) > 0 && record.solvedCount < record.totalCourses)
+                ? ` (Çözülen ${record.solvedCount} ders: ${record.solvedAvgScore})`
+                : '';
+            title.textContent = `${record.studentName} — Sınav Sonuç Raporu (${ec}/${tc} Kredi • Ort: ${record.avgScore}${solvedSuffix}${pageSuffix})`;
 
             tbody.innerHTML = results.map(r => {
                 const passed = r.score >= 50;
