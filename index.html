@@ -1179,14 +1179,18 @@
                     <!-- Ders Klasör Listesi -->
                     <div id="quiz-sidebar-list" class="flex-1 overflow-y-auto p-2.5 space-y-2 overscroll-contain max-h-[55vh] md:max-h-none"></div>
 
-                    <!-- Alt Araçlar: Başarı İstatistiklerim -->
-                    <div class="p-2.5 bg-slate-50 border-t border-slate-200 shrink-0">
+                    <!-- Alt Araçlar: Başarı İstatistiklerim & Oturumu Temizle -->
+                    <div class="p-2.5 bg-slate-50 border-t border-slate-200 shrink-0 space-y-1.5">
                         <button type="button" id="quiz-btn-open-stats" class="w-full py-2 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[11px] flex items-center justify-between gap-2 transition">
                             <span class="flex items-center gap-1.5">
                                 <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
                                 <span>Başarı İstatistiklerim</span>
                             </span>
                             <span id="quiz-sidebar-stats-count" class="text-[10px] font-extrabold text-indigo-600"></span>
+                        </button>
+                        <button type="button" id="quiz-btn-clear-session" class="w-full py-1.5 px-3 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-700 border border-dashed border-slate-300 hover:border-rose-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition" title="Cihazda kayıtlı PDF kitapçıklarını ve yarım kalan sınavları temizler">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Oturumu Temizle</span>
                         </button>
                     </div>
                 </aside>
@@ -1198,9 +1202,10 @@
                     <section id="quiz-view-hub" class="space-y-4">
                         <div class="bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-600 text-white rounded-2xl shadow-sm p-5 flex flex-wrap items-center justify-between gap-4">
                             <div>
-                                <div class="flex items-center gap-2 mb-1.5">
+                                <div class="flex flex-wrap items-center gap-2 mb-1.5">
                                     <span class="text-[10.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15 text-white">AÖL Online Sınav Merkezi</span>
                                     <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">5/10 Doğru = Geçti</span>
+                                    <span id="quiz-offline-badge" class="hidden text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-sky-400/20 text-sky-100 border border-sky-300/35">💾 Çevrimdışı Hazır</span>
                                 </div>
                                 <h3 class="text-base sm:text-lg font-extrabold text-white">Hangi dersten sınava girmek istersiniz?</h3>
                                 <p id="quiz-hub-summary-meta" class="text-xs text-indigo-100 mt-0.5">0 ders yüklü</p>
@@ -1696,6 +1701,43 @@
             <div id="quiz-ak-grid" class="p-4 overflow-y-auto space-y-2"></div>
             <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
                 <button type="button" id="quiz-ak-done" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">Kaydet ve Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Online Sınav: Yeni PDF Yükleme Seçeneği Modalı (Sıfırla / Üzerine Ekle) -->
+    <div id="quiz-upload-mode-modal" class="hidden fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                    <i data-lucide="file-plus-2" class="w-4 h-4 text-indigo-600"></i>
+                    <span>Yeni PDF Yükleme Seçeneği</span>
+                </h3>
+                <button type="button" id="quiz-upload-mode-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p id="quiz-upload-mode-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Cihazda zaten kayıtlı PDF kitapçıkları var. Yeni seçtiğiniz dosyalar nasıl yüklensin?
+                </p>
+                <div class="space-y-2.5">
+                    <button type="button" id="quiz-upload-mode-replace" class="w-full text-left p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-start gap-3">
+                        <i data-lucide="refresh-cw" class="w-4 h-4 mt-0.5 shrink-0"></i>
+                        <div>
+                            <div class="font-extrabold text-xs sm:text-sm">Sıfırla ve Yenilerini Yükle</div>
+                            <div class="text-[11px] text-indigo-100 mt-0.5">Eski kayıtlı PDF'leri siler, sadece yeni seçtiklerinizi çevrimdışı kaydeder.</div>
+                        </div>
+                    </button>
+                    <button type="button" id="quiz-upload-mode-append" class="w-full text-left p-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition flex items-start gap-3">
+                        <i data-lucide="folder-plus" class="w-4 h-4 mt-0.5 text-emerald-700 shrink-0"></i>
+                        <div>
+                            <div class="font-extrabold text-xs sm:text-sm">Mevcutların Üzerine Ekle</div>
+                            <div class="text-[11px] text-emerald-700 mt-0.5">Önceki oturumları korur, yeni seçtiklerinizi yanına ekler (örn. 2. ve 3. oturum).</div>
+                        </div>
+                    </button>
+                </div>
+                <div class="flex justify-end pt-1">
+                    <button type="button" id="quiz-upload-mode-cancel" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">Vazgeç</button>
+                </div>
             </div>
         </div>
     </div>
@@ -3639,7 +3681,8 @@
                         if (qSt) qSt.textContent = msg;
                     }
                     const { bytes: cleanPdfBytes, removedCount: wmRemoved } = await stripWatermarkLayerFromPdfBytes(arrayBuffer);
-                    const pdfDoc = await pdfjsLib.getDocument({ data: cleanPdfBytes }).promise;
+                    const rawBytes = cleanPdfBytes instanceof Uint8Array ? cleanPdfBytes.slice() : new Uint8Array(cleanPdfBytes);
+                    const pdfDoc = await pdfjsLib.getDocument({ data: rawBytes.slice() }).promise;
                     const numPages = pdfDoc.numPages;
                     const globalStartPage = state.totalPages + 1;
                     const shortLabel = formatPdfShortLabel(file.name, docIndex);
@@ -3651,6 +3694,7 @@
                         examTermLabel: '',
                         watermarkStripped: wmRemoved > 0,
                         pdfDoc,
+                        rawBytes,
                         numPages,
                         globalStartPage,
                         globalEndPage: globalStartPage + numPages - 1
@@ -3733,6 +3777,11 @@
                 renderCourseList(el.courseSearch.value);
                 renderSelectedCoursesSummary();
                 renderBlankFormPreview();
+                saveWorkspaceToIdb(true).then((ok) => {
+                    if (ok && window.AOLQuiz && typeof window.AOLQuiz.updateOfflineBadge === 'function') {
+                        window.AOLQuiz.updateOfflineBadge();
+                    }
+                });
 
                 if (state.courses.length > 0) {
                     showToast(`${state.pdfDocs.length} PDF yüklendi • Toplam ${state.courses.length} ders ve ${state.answerPages.length} cevap anahtarı sayfası bulundu.`, 'success');
@@ -4858,6 +4907,7 @@
             renderSelectedCoursesSummary();
             renderBlankFormPreview();
             updateSmartAnswerPreview();
+            scheduleWorkspaceMetaSave();
         }
 
         function syncSelectedPagesFromCourses() {
@@ -6095,6 +6145,7 @@
             renderSelectedCoursesSummary();
             renderBlankFormPreview();
             updateSmartAnswerPreview();
+            scheduleWorkspaceMetaSave();
         });
 
         el.tabCoursesAll?.addEventListener('click', () => {
@@ -6154,6 +6205,7 @@
             renderSelectedCoursesSummary();
             renderBlankFormPreview();
             updateSmartAnswerPreview();
+            scheduleWorkspaceMetaSave();
         });
 
         document.getElementById('toggle-smart-mask').addEventListener('change', (e) => {
@@ -6875,7 +6927,10 @@
                 refreshActivePreview();
             });
         });
-        el.btnReset.addEventListener('click', () => location.reload());
+        el.btnReset.addEventListener('click', async () => {
+            await clearWorkspaceIdb();
+            location.reload();
+        });
 
         // =========================================================================
         // OPTİK OKUYUCU (OMR) + 4 KÖŞE REFERANS KARESİ + QR KOD MOTORU
@@ -12729,6 +12784,310 @@
             btnRe?.addEventListener('click', () => { close(); banner?.classList.remove('hidden'); });
         })();
 
+        // =========================================================================
+        // ÇEVRİMDIŞI YEREL OTURUM HAFIZASI (IndexedDB — %100 Cihaz İçi)
+        // =========================================================================
+        const AOL_IDB_NAME = 'selcuklu_aol_workspace_v1';
+        const AOL_IDB_PDF_STORE = 'pdfs';
+        const AOL_IDB_META_STORE = 'meta';
+        let aolWorkspaceMetaTimer = null;
+        let aolWorkspaceSavedOffline = false;
+        let aolWorkspaceTotalBytes = 0;
+
+        function openAolWorkspaceDb() {
+            return new Promise((resolve, reject) => {
+                if (typeof indexedDB === 'undefined') {
+                    reject(new Error('IndexedDB desteklenmiyor'));
+                    return;
+                }
+                const req = indexedDB.open(AOL_IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(AOL_IDB_PDF_STORE)) {
+                        db.createObjectStore(AOL_IDB_PDF_STORE);
+                    }
+                    if (!db.objectStoreNames.contains(AOL_IDB_META_STORE)) {
+                        db.createObjectStore(AOL_IDB_META_STORE);
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function buildWorkspaceMetaPayload() {
+            return {
+                version: 1,
+                updatedAt: Date.now(),
+                fileName: state.fileName || '',
+                totalPages: state.totalPages || 0,
+                pdfMeta: (state.pdfDocs || []).map((d) => ({
+                    docIndex: d.docIndex,
+                    fileName: d.fileName,
+                    shortLabel: d.shortLabel,
+                    examTermLabel: d.examTermLabel || '',
+                    watermarkStripped: !!d.watermarkStripped,
+                    numPages: d.numPages,
+                    globalStartPage: d.globalStartPage,
+                    globalEndPage: d.globalEndPage
+                })),
+                pageMapMeta: (state.pageMap || []).map((p) => ({
+                    docIndex: p.docIndex,
+                    localPageNum: p.localPageNum,
+                    fileName: p.fileName,
+                    shortLabel: p.shortLabel,
+                    examTermLabel: p.examTermLabel || '',
+                    watermarkStripped: !!p.watermarkStripped
+                })),
+                pageTexts: state.pageTexts || [],
+                courses: state.courses || [],
+                answerPages: state.answerPages || [],
+                selectedCourseCodes: Array.from(state.selectedCourseCodes || [])
+            };
+        }
+
+        async function saveWorkspaceToIdb(includePdfs = true) {
+            try {
+                if (!state.pdfDocs || state.pdfDocs.length === 0) {
+                    await clearWorkspaceIdb();
+                    return false;
+                }
+                const db = await openAolWorkspaceDb();
+                const stores = includePdfs ? [AOL_IDB_PDF_STORE, AOL_IDB_META_STORE] : [AOL_IDB_META_STORE];
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(stores, 'readwrite');
+                    if (includePdfs) {
+                        const pdfStore = tx.objectStore(AOL_IDB_PDF_STORE);
+                        pdfStore.clear();
+                        let totalBytes = 0;
+                        for (const d of state.pdfDocs) {
+                            if (d.rawBytes && d.rawBytes.byteLength > 0) {
+                                totalBytes += d.rawBytes.byteLength;
+                                pdfStore.put({
+                                    docIndex: d.docIndex,
+                                    bytes: d.rawBytes
+                                }, `pdf_${d.docIndex}`);
+                            }
+                        }
+                        aolWorkspaceTotalBytes = totalBytes;
+                    }
+                    const metaStore = tx.objectStore(AOL_IDB_META_STORE);
+                    metaStore.put(buildWorkspaceMetaPayload(), 'workspace');
+                    tx.oncomplete = () => {
+                        aolWorkspaceSavedOffline = true;
+                        db.close();
+                        resolve(true);
+                    };
+                    tx.onerror = () => {
+                        db.close();
+                        resolve(false);
+                    };
+                    tx.onabort = () => {
+                        db.close();
+                        resolve(false);
+                    };
+                });
+            } catch (err) {
+                console.warn('IndexedDB kayıt hatası:', err);
+                return false;
+            }
+        }
+
+        function scheduleWorkspaceMetaSave() {
+            if (!state.pdfDocs || state.pdfDocs.length === 0) return;
+            if (aolWorkspaceMetaTimer) clearTimeout(aolWorkspaceMetaTimer);
+            aolWorkspaceMetaTimer = setTimeout(() => {
+                aolWorkspaceMetaTimer = null;
+                saveWorkspaceToIdb(false);
+            }, 350);
+        }
+
+        async function saveQuizStateToIdb(quizPayload) {
+            try {
+                const db = await openAolWorkspaceDb();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(AOL_IDB_META_STORE, 'readwrite');
+                    const store = tx.objectStore(AOL_IDB_META_STORE);
+                    if (!quizPayload) store.delete('quizState');
+                    else store.put(quizPayload, 'quizState');
+                    tx.oncomplete = () => { db.close(); resolve(true); };
+                    tx.onerror = () => { db.close(); resolve(false); };
+                });
+            } catch (_) {
+                return false;
+            }
+        }
+
+        async function loadQuizStateFromIdb() {
+            try {
+                const db = await openAolWorkspaceDb();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(AOL_IDB_META_STORE, 'readonly');
+                    const req = tx.objectStore(AOL_IDB_META_STORE).get('quizState');
+                    req.onsuccess = () => { db.close(); resolve(req.result || null); };
+                    req.onerror = () => { db.close(); resolve(null); };
+                });
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function clearWorkspaceIdb() {
+            aolWorkspaceSavedOffline = false;
+            aolWorkspaceTotalBytes = 0;
+            try {
+                const db = await openAolWorkspaceDb();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction([AOL_IDB_PDF_STORE, AOL_IDB_META_STORE], 'readwrite');
+                    tx.objectStore(AOL_IDB_PDF_STORE).clear();
+                    tx.objectStore(AOL_IDB_META_STORE).clear();
+                    tx.oncomplete = () => { db.close(); resolve(true); };
+                    tx.onerror = () => { db.close(); resolve(false); };
+                });
+            } catch (_) {
+                return false;
+            }
+        }
+
+        async function clearWorkspaceSession() {
+            await clearWorkspaceIdb();
+            state.pdfDocs = [];
+            state.pageMap = [];
+            state.fileName = '';
+            state.totalPages = 0;
+            state.pageTexts = [];
+            state.courses = [];
+            state.answerPages = [];
+            state.selectedCourseCodes.clear();
+            state.selectedPages = [];
+            state.activeSlideId = null;
+            state.activeSessionFilter = 'all';
+            pageThumbnailCache.clear();
+            if (el.workspaceSection) el.workspaceSection.classList.add('hidden');
+            if (el.uploadSection) el.uploadSection.classList.remove('hidden');
+            if (el.dropZone) el.dropZone.classList.remove('hidden');
+            if (el.analyzingBox) el.analyzingBox.classList.add('hidden');
+            if (el.btnReset) el.btnReset.classList.add('hidden');
+            if (el.btnAddMorePdf) el.btnAddMorePdf.classList.add('hidden');
+        }
+
+        async function restoreWorkspaceFromIdb() {
+            try {
+                const db = await openAolWorkspaceDb();
+                const { meta, pdfMap } = await new Promise((resolve) => {
+                    const tx = db.transaction([AOL_IDB_META_STORE, AOL_IDB_PDF_STORE], 'readonly');
+                    const metaReq = tx.objectStore(AOL_IDB_META_STORE).get('workspace');
+                    const pdfStore = tx.objectStore(AOL_IDB_PDF_STORE);
+                    const pdfMapOut = new Map();
+                    const cursorReq = pdfStore.openCursor();
+                    cursorReq.onsuccess = (e) => {
+                        const cursor = e.target.result;
+                        if (cursor) {
+                            pdfMapOut.set(cursor.key, cursor.value);
+                            cursor.continue();
+                        }
+                    };
+                    tx.oncomplete = () => {
+                        db.close();
+                        resolve({ meta: metaReq.result || null, pdfMap: pdfMapOut });
+                    };
+                    tx.onerror = () => {
+                        db.close();
+                        resolve({ meta: null, pdfMap: new Map() });
+                    };
+                });
+
+                if (!meta || !Array.isArray(meta.pdfMeta) || meta.pdfMeta.length === 0) return false;
+                if (typeof pdfjsLib === 'undefined') return false;
+
+                const restoredDocs = [];
+                let totalBytes = 0;
+                for (const pm of meta.pdfMeta) {
+                    const rec = pdfMap.get(`pdf_${pm.docIndex}`);
+                    if (!rec || !rec.bytes || !rec.bytes.byteLength) return false;
+                    const rawBytes = rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
+                    totalBytes += rawBytes.byteLength;
+                    const pdfDoc = await pdfjsLib.getDocument({ data: rawBytes.slice() }).promise;
+                    restoredDocs.push({
+                        docIndex: pm.docIndex,
+                        fileName: pm.fileName,
+                        shortLabel: pm.shortLabel,
+                        examTermLabel: pm.examTermLabel || '',
+                        watermarkStripped: !!pm.watermarkStripped,
+                        pdfDoc,
+                        rawBytes,
+                        numPages: pm.numPages || pdfDoc.numPages,
+                        globalStartPage: pm.globalStartPage,
+                        globalEndPage: pm.globalEndPage
+                    });
+                }
+
+                const docByIdx = new Map(restoredDocs.map(d => [d.docIndex, d]));
+                state.pdfDocs = restoredDocs;
+                state.fileName = meta.fileName || `${restoredDocs.length}_Kitapcik`;
+                state.totalPages = meta.totalPages || 0;
+                state.pageMap = (meta.pageMapMeta || []).map((pm) => ({
+                    docIndex: pm.docIndex,
+                    localPageNum: pm.localPageNum,
+                    pdfDoc: docByIdx.get(pm.docIndex)?.pdfDoc || null,
+                    fileName: pm.fileName,
+                    shortLabel: pm.shortLabel,
+                    examTermLabel: pm.examTermLabel || '',
+                    watermarkStripped: !!pm.watermarkStripped
+                }));
+                state.pageTexts = meta.pageTexts || [];
+                state.courses = meta.courses || [];
+                state.answerPages = meta.answerPages || [];
+                state.selectedCourseCodes = new Set(meta.selectedCourseCodes || []);
+                state.activeSessionFilter = 'all';
+                aolWorkspaceSavedOffline = true;
+                aolWorkspaceTotalBytes = totalBytes;
+
+                syncSelectedPagesFromCourses();
+                if (el.analyzingBox) el.analyzingBox.classList.add('hidden');
+                if (el.uploadSection) el.uploadSection.classList.add('hidden');
+                const isQuizOpen = !document.getElementById('quiz-section')?.classList.contains('hidden');
+                const isOmrOpen = !document.getElementById('omr-section')?.classList.contains('hidden');
+                if (!isQuizOpen && !isOmrOpen && el.workspaceSection) {
+                    el.workspaceSection.classList.remove('hidden');
+                }
+                if (el.btnReset) el.btnReset.classList.remove('hidden');
+                if (el.btnAddMorePdf) el.btnAddMorePdf.classList.remove('hidden');
+                const s2 = document.getElementById('step-2-badge');
+                if (s2) {
+                    s2.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-200';
+                    const sp = s2.querySelector('span');
+                    if (sp) sp.className = 'w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center';
+                }
+
+                renderSessionFilterBar();
+                renderCourseList(el.courseSearch ? el.courseSearch.value : '');
+                renderSelectedCoursesSummary();
+                renderBlankFormPreview();
+
+                if (window.AOLQuiz && typeof window.AOLQuiz.onHostDataChanged === 'function') {
+                    window.AOLQuiz.onHostDataChanged();
+                }
+                if (window.AOLQuiz && typeof window.AOLQuiz.updateOfflineBadge === 'function') {
+                    window.AOLQuiz.updateOfflineBadge();
+                }
+                showToast(`💾 Kayıtlı oturum geri yüklendi (${restoredDocs.length} PDF • ${state.courses.length} ders — Çevrimdışı hazır)`, 'success');
+                return true;
+            } catch (err) {
+                console.warn('Kayıtlı oturum geri yüklenemedi:', err);
+                return false;
+            }
+        }
+
+        function getWorkspaceStorageInfo() {
+            return {
+                pdfCount: (state.pdfDocs || []).length,
+                courseCount: (state.courses || []).length,
+                totalBytes: aolWorkspaceTotalBytes,
+                savedOffline: aolWorkspaceSavedOffline && (state.pdfDocs || []).length > 0
+            };
+        }
+
         // Online Sınav & Gelişim Takibi Modül Köprüsü (quiz.js ve progress.js ile güvenli veri paylaşımı)
         window.aolAppBridge = {
             state,
@@ -12744,6 +13103,11 @@
             getCourseCredit,
             isIhlCourseList,
             getCurriculumWarningForCourse,
+            saveWorkspaceToIdb,
+            clearWorkspaceSession,
+            saveQuizStateToIdb,
+            loadQuizStateFromIdb,
+            getWorkspaceStorageInfo,
             getOmrClassRecords: () => omrState.classRecords || [],
             drawEmblem: (ctx, x, y, size) => {
                 ctx.save();
@@ -12769,6 +13133,15 @@
             }
         };
 
+        // Kayıtlı çevrimdışı oturumu açılışta otomatik geri yükle
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', () => {
+                restoreWorkspaceFromIdb();
+            });
+        } else {
+            setTimeout(() => restoreWorkspaceFromIdb(), 0);
+        }
+
         // PWA Service Worker Kaydı (Çevrimdışı Hızlı Çalışma & Uygulama Olarak Yükleme)
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
             window.addEventListener('load', () => {
@@ -12777,7 +13150,7 @@
         }
 
     </script>
-    <script src="./quiz.js?v=4"></script>
+    <script src="./quiz.js?v=5"></script>
     <script src="./progress.js?v=1"></script>
 </body>
 </html>

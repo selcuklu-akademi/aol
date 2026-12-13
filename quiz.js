@@ -199,6 +199,71 @@
         return list;
     }
 
+    let quizStateSaveTimer = null;
+
+    function scheduleQuizStateSave() {
+        const bridge = getBridge();
+        if (!bridge || typeof bridge.saveQuizStateToIdb !== 'function') return;
+        if (quizStateSaveTimer) clearTimeout(quizStateSaveTimer);
+        quizStateSaveTimer = setTimeout(() => {
+            quizStateSaveTimer = null;
+            const payload = {
+                version: 1,
+                updatedAt: Date.now(),
+                examStates: Array.from(qState.examStates.entries()),
+                localSelectedKeys: Array.from(qState.localSelectedKeys),
+                sidebarFilter: qState.sidebarFilter
+            };
+            bridge.saveQuizStateToIdb(payload);
+        }, 350);
+    }
+
+    async function restoreQuizStateFromIdb() {
+        const bridge = getBridge();
+        if (!bridge || typeof bridge.loadQuizStateFromIdb !== 'function') return;
+        try {
+            const saved = await bridge.loadQuizStateFromIdb();
+            if (!saved) return;
+            if (Array.isArray(saved.examStates)) {
+                qState.examStates = new Map(saved.examStates);
+            }
+            if (Array.isArray(saved.localSelectedKeys)) {
+                qState.localSelectedKeys = new Set(saved.localSelectedKeys);
+            }
+            if (saved.sidebarFilter === 'all' || saved.sidebarFilter === 'selected' || saved.sidebarFilter === 'multi') {
+                qState.sidebarFilter = saved.sidebarFilter;
+            }
+            if (qState.initialized) {
+                renderSidebar();
+                if (qState.activeView === 'hub' || !qState.activeQuiz) {
+                    renderHubView();
+                }
+            }
+        } catch (_) {}
+    }
+
+    function updateOfflineBadge() {
+        const badge = document.getElementById('quiz-offline-badge');
+        if (!badge) return;
+        const bridge = getBridge();
+        const info = bridge && typeof bridge.getWorkspaceStorageInfo === 'function'
+            ? bridge.getWorkspaceStorageInfo()
+            : null;
+        if (!info || !info.savedOffline || info.pdfCount === 0) {
+            badge.classList.add('hidden');
+            return;
+        }
+        const mb = info.totalBytes > 0 ? ` • ${(info.totalBytes / (1024 * 1024)).toFixed(1)} MB` : '';
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            badge.textContent = `✈️ Çevrimdışı Mod • ${info.pdfCount} PDF Hazır`;
+            badge.className = 'text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-amber-300/25 text-amber-100 border border-amber-200/40';
+        } else {
+            badge.textContent = `💾 Çevrimdışı Hazır • ${info.pdfCount} PDF${mb}`;
+            badge.className = 'text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-sky-400/20 text-sky-100 border border-sky-300/35';
+        }
+        badge.classList.remove('hidden');
+    }
+
     function toggleSubjectSelected(subjectKey) {
         const bridge = getBridge();
         const catalog = buildUnifiedCatalog();
@@ -230,6 +295,7 @@
 
         renderSidebar();
         if (qState.activeView === 'hub') renderHubView();
+        scheduleQuizStateSave();
     }
 
     // =========================================================================
@@ -1565,6 +1631,7 @@
             completed: aq.completed,
             snapshot: aq.snapshot || null
         });
+        scheduleQuizStateSave();
     }
 
     function launchQuizSession(cfg) {
@@ -2500,16 +2567,96 @@
         const bridge = getBridge();
 
         // Upload PDFs directly from Quiz welcome / sidebar (stays in Quiz mode!)
-        const handleQuizPdfSelect = async (files) => {
+        let pendingUploadFiles = null;
+        const uploadModeModal = document.getElementById('quiz-upload-mode-modal');
+        const uploadModeDesc = document.getElementById('quiz-upload-mode-desc');
+        const closeUploadModeModal = () => {
+            pendingUploadFiles = null;
+            uploadModeModal?.classList.add('hidden');
+        };
+
+        const executeQuizPdfUpload = async (files, appendMode) => {
             if (!files || !files.length || !bridge) return;
-            const hasExisting = bridge.state.pdfDocs.length > 0;
-            showCroppingLoader('AÖL PDF Kitapçıkları Analiz Ediliyor...', `${files.length} PDF dosyası taranıyor ve dersler gruplanıyor...`, 35);
+            if (!appendMode) {
+                stopTimer();
+                clearAutoAdvance();
+                qState.cropCache.clear();
+                qState.smartSetCache.clear();
+                qState.examStates.clear();
+                qState.localSelectedKeys.clear();
+                qState.expandedFolders.clear();
+                qState.activeQuiz = null;
+                qState.activeView = 'hub';
+                qState.sidebarFilter = 'all';
+                if (typeof bridge.saveQuizStateToIdb === 'function') {
+                    await bridge.saveQuizStateToIdb(null);
+                }
+            }
+            showCroppingLoader('AÖL PDF Kitapçıkları Analiz Ediliyor...', `${files.length} PDF dosyası taranıyor ve çevrimdışı hafızaya kaydediliyor...`, 35);
             // Temporarily keep user in Quiz tab
-            await bridge.handleFilesUpload(files, hasExisting);
+            await bridge.handleFilesUpload(files, appendMode);
             bridge.switchMainTab('quiz');
             renderSidebar();
             renderHubView();
+            updateOfflineBadge();
         };
+
+        const handleQuizPdfSelect = async (files) => {
+            if (!files || !files.length || !bridge) return;
+            const hasExisting = bridge.state.pdfDocs.length > 0;
+            if (hasExisting && uploadModeModal) {
+                pendingUploadFiles = Array.from(files);
+                if (uploadModeDesc) {
+                    uploadModeDesc.innerHTML = `Cihazda şu an <strong>${bridge.state.pdfDocs.length} PDF</strong> (${bridge.state.courses.length} ders) çevrimdışı kayıtlı. Yeni seçtiğiniz <strong>${pendingUploadFiles.length} PDF</strong> nasıl yüklensin?`;
+                }
+                uploadModeModal.classList.remove('hidden');
+                refreshIcons();
+                return;
+            }
+            await executeQuizPdfUpload(files, false);
+        };
+
+        document.getElementById('quiz-upload-mode-replace')?.addEventListener('click', () => {
+            const files = pendingUploadFiles;
+            closeUploadModeModal();
+            if (files && files.length) executeQuizPdfUpload(files, false);
+        });
+        document.getElementById('quiz-upload-mode-append')?.addEventListener('click', () => {
+            const files = pendingUploadFiles;
+            closeUploadModeModal();
+            if (files && files.length) executeQuizPdfUpload(files, true);
+        });
+        document.getElementById('quiz-upload-mode-cancel')?.addEventListener('click', closeUploadModeModal);
+        document.getElementById('quiz-upload-mode-close')?.addEventListener('click', closeUploadModeModal);
+        uploadModeModal?.addEventListener('click', (e) => { if (e.target === uploadModeModal) closeUploadModeModal(); });
+
+        // Oturumu Temizle (Cihazdaki kayıtlı PDF'leri ve yarım kalan sınavları sıfırla)
+        document.getElementById('quiz-btn-clear-session')?.addEventListener('click', async () => {
+            if (!bridge || typeof bridge.clearWorkspaceSession !== 'function') return;
+            const pdfCount = bridge.state.pdfDocs.length;
+            const ok = confirm(
+                `Cihazdaki çevrimdışı hafızada kayıtlı ${pdfCount} PDF kitapçığı ve yarım kalan sınavlar temizlenecek.\n\n(Genel Başarı İstatistikleriniz korunur.)\n\nDevam etmek istiyor musunuz?`
+            );
+            if (!ok) return;
+            stopTimer();
+            clearAutoAdvance();
+            qState.cropCache.clear();
+            qState.smartSetCache.clear();
+            qState.examStates.clear();
+            qState.localSelectedKeys.clear();
+            qState.expandedFolders.clear();
+            qState.activeQuiz = null;
+            qState.activeView = 'hub';
+            qState.sidebarFilter = 'all';
+            await bridge.clearWorkspaceSession();
+            renderSidebar();
+            renderHubView();
+            updateOfflineBadge();
+            showToast('Çevrimdışı oturum hafızası temizlendi. Yeni PDF yükleyebilirsiniz.', 'info');
+        });
+
+        window.addEventListener('online', updateOfflineBadge);
+        window.addEventListener('offline', updateOfflineBadge);
 
         qEls.pdfInput?.addEventListener('change', (e) => {
             if (e.target.files?.length) handleQuizPdfSelect(e.target.files);
@@ -2807,7 +2954,10 @@
         cacheElements();
         bindEvents();
         updateStatsBadges();
-        onHostDataChanged();
+        restoreQuizStateFromIdb().then(() => {
+            onHostDataChanged();
+            updateOfflineBadge();
+        });
     }
 
     function onHostDataChanged() {
@@ -2821,6 +2971,7 @@
         if (qState.activeView === 'hub' || !qState.activeQuiz) {
             renderHubView();
         }
+        updateOfflineBadge();
     }
 
     function onTabActivated() {
@@ -2829,6 +2980,7 @@
         if (!qState.activeQuiz || qState.activeView === 'hub') {
             renderHubView();
         }
+        updateOfflineBadge();
         refreshIcons();
     }
 
@@ -2836,6 +2988,7 @@
         init,
         onHostDataChanged,
         onTabActivated,
+        updateOfflineBadge,
         cropCourseQuestions,
         buildUnifiedCatalog,
         getCanonicalSubjectKey,

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'selcuklu-akademi-aol-v26';
+const CACHE_NAME = 'selcuklu-akademi-aol-v27';
 const APP_SHELL = [
   './',
   './index.html',
-  './quiz.js',
-  './progress.js',
+  './quiz.js?v=5',
+  './progress.js?v=1',
   './logo.png',
   './logo-outline.png',
   './manifest.json'
@@ -65,6 +65,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function fetchWithTimeout(req, timeoutMs = 2500) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('network-timeout')), timeoutMs);
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -75,10 +90,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML ve yerel JS dosyaları: Ağ öncelikli (güncellemeleri anında alır, internet yoksa önbellekten açar)
+  // HTML ve yerel JS dosyaları: Kısa zaman aşımlı ağ öncelikli (zayıf/kesik yurt Wi-Fi'ında 2.5 sn içinde önbellekten açar)
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/') || (url.origin === self.location.origin && url.pathname.endsWith('.js'))) {
     event.respondWith(
-      fetch(req, { cache: 'no-cache' })
+      fetchWithTimeout(req, 2500)
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
@@ -86,7 +101,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
+        .catch(() => caches.match(req).then((m) => m || caches.match(req, { ignoreSearch: true })).then((m) => m || caches.match('./index.html')))
     );
     return;
   }
