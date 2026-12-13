@@ -9566,6 +9566,15 @@
             const sel = document.getElementById('omr-course-filter-select');
             if (sel) sel.value = '';
             renderClassRankingTable();
+            // Küçük/dar ekranda sıralama tablosu alt kenarın dışında kaldıysa aşağıya yumuşakça kaydır
+            const theadEl = document.getElementById('omr-class-ranking-thead');
+            if (theadEl) {
+                const rect = theadEl.getBoundingClientRect();
+                if (rect.top > window.innerHeight - 140) {
+                    const targetY = window.scrollY + rect.top - 120;
+                    window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+                }
+            }
         };
 
         window.setClassGroupFilter = function(key) {
@@ -9870,7 +9879,10 @@
 
             const activeBtn = strip.querySelector('[data-omr-thumb].border-blue-600');
             if (activeBtn) {
-                try { activeBtn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+                try {
+                    const targetLeft = activeBtn.offsetLeft - (strip.clientWidth / 2) + (activeBtn.offsetWidth / 2);
+                    strip.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+                } catch (_) {}
             }
         }
 
