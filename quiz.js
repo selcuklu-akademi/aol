@@ -632,9 +632,9 @@
                     const ew = it.width > 0 ? it.width : it.str.length * 9;
                     ctx.fillRect(Math.max(0, (it.x - 16) * scaleX), Math.max(0, (it.topY - 12) * scaleY), (ew + 32) * scaleX, 18 * scaleY);
                 }
-                if (it.topY > pInfo.height - 65 && /TEST\s*BİTTİ|CEVAPLARINIZI|KONTROL\s*EDİNİZ/i.test(it.str)) {
+                if (/TEST\s*BİTTİ|CEVAPLARINIZI|KONTROL\s*EDİNİZ/i.test(it.str)) {
                     const ew = it.width > 0 ? it.width : it.str.length * 8;
-                    ctx.fillRect(Math.max(0, (it.x - 18) * scaleX), Math.max(0, (it.topY - 12) * scaleY), Math.max(80 * scaleX, (ew + 36) * scaleX), 22 * scaleY);
+                    ctx.fillRect(Math.max(0, (it.x - 18) * scaleX), Math.max(0, (it.topY - 13) * scaleY), Math.max(85 * scaleX, (ew + 36) * scaleX), 24 * scaleY);
                 }
             }
 
@@ -803,7 +803,9 @@
         }
 
         // Detect shared passage instruction rows (e.g. "1-3. soruları aşağıdaki parçaya göre...")
+        // Exclude generic foreign-language fill-in-the-blank range instructions (e.g. "1 - 9. sorularda boş bırakılan yere/yerlere...")
         const sharedPassages = [];
+        const ignoredRangeBoxes = [];
         for (const slot of colSlots) {
             for (let ri = 0; ri < slot.rows.length; ri++) {
                 const m = slot.rows[ri].text.match(/^(\d+)\s*[\-–—]\s*(\d+)\.\s*soru/i);
@@ -812,14 +814,32 @@
                     const toQ = parseInt(m[2], 10);
                     const nextQRow = picked.find(p => p.gp === slot.gp && p.col === slot.col && p.topY > slot.rows[ri].topY);
                     if (nextQRow && toQ >= fromQ) {
-                        sharedPassages.push({
-                            fromQ,
-                            toQ,
-                            gp: slot.gp,
-                            col: slot.col,
-                            topY: slot.rows[ri].topY,
-                            endY: nextQRow.topY - 4
-                        });
+                        const blockRows = slot.rows.filter(r => r.topY >= slot.rows[ri].topY - 1 && r.topY < nextQRow.topY - 6);
+                        const blockTxt = blockRows.map(r => r.text).join(' ').replace(/\s+/g, ' ').trim();
+                        const isGenericFill =
+                            /boş\s*bırakılan\s*yere|uygun\s*gelen\s*kelime\s*ya\s*da\s*ifadeyi|doğru\s*seçeneği\s*işaretleyiniz/i.test(blockTxt)
+                            && !/metne|parçaya|tabloya|grafiğe|diyaloğa|şiire|haritaya|görsele|aşağıdaki\s+(metin|parça|tablo|grafik|diyalog|şiir)/i.test(blockTxt);
+
+                        if (isGenericFill) {
+                            const lastBlockRow = blockRows[blockRows.length - 1] || slot.rows[ri];
+                            ignoredRangeBoxes.push({
+                                fromQ,
+                                toQ,
+                                gp: slot.gp,
+                                col: slot.col,
+                                topY: slot.rows[ri].topY,
+                                bottomY: lastBlockRow.topY + 10
+                            });
+                        } else {
+                            sharedPassages.push({
+                                fromQ,
+                                toQ,
+                                gp: slot.gp,
+                                col: slot.col,
+                                topY: slot.rows[ri].topY,
+                                endY: nextQRow.topY - 13
+                            });
+                        }
                     }
                 }
             }
@@ -843,6 +863,12 @@
             const matchingPassage = sharedPassages.find(sp => sp.fromQ === cur.qNum && sp.gp === cur.gp && sp.col === cur.col);
             if (matchingPassage) {
                 bandTopPt = matchingPassage.topY - 10;
+            } else {
+                // If a generic foreign-language instruction box sits right above this question, stay strictly below its bottom border
+                const boxAbove = ignoredRangeBoxes.find(b => b.gp === cur.gp && b.col === cur.col && b.topY < cur.topY && (cur.topY - b.bottomY) < 28);
+                if (boxAbove) {
+                    bandTopPt = Math.max(bandTopPt, Math.min(cur.topY - 9, boxAbove.bottomY + 3));
+                }
             }
             if (cur.gp === course.startPage && cur.col === course.startCol) {
                 bandTopPt = Math.max(bandTopPt, course.startTopY + 12);
@@ -853,15 +879,29 @@
             const nextInSameCol = picked.find((p, idx) => idx > i && p.gp === cur.gp && p.col === cur.col);
             let hardFloorPt = pInfo.height - 46;
             if (nextInSameCol) {
-                // Check if there is a shared passage instruction right before nextInSameCol
+                // Check if there is a shared passage or generic instruction box right before nextInSameCol
                 const nextPassage = sharedPassages.find(sp => sp.fromQ === nextInSameCol.qNum && sp.gp === cur.gp && sp.col === cur.col);
-                hardFloorPt = (nextPassage ? nextPassage.topY : nextInSameCol.topY) - 10;
+                const nextIgnoredBox = ignoredRangeBoxes.find(b => b.gp === cur.gp && b.col === cur.col && b.topY > cur.topY && b.topY < nextInSameCol.topY);
+                const nextBoundaryY = nextPassage
+                    ? nextPassage.topY
+                    : (nextIgnoredBox ? nextIgnoredBox.topY : nextInSameCol.topY);
+                hardFloorPt = nextBoundaryY - 11;
             } else if (cur.gp === course.endPage && cur.col === course.endCol) {
                 hardFloorPt = Math.min(hardFloorPt, course.endTopY - 16);
             }
 
+            // Also stop above any mid-column "TEST BİTTİ. CEVAPLARINIZI KONTROL EDİNİZ." notice
+            const testBittiRow = cur.slot.rows.find(r => r.topY > cur.topY && r.topY < hardFloorPt && /TEST\s*BİTTİ|CEVAPLARINIZI\s*KONTROL\s*EDİNİZ/i.test(r.text));
+            if (testBittiRow) {
+                hardFloorPt = Math.min(hardFloorPt, testBittiRow.topY - 12);
+            }
+
             // Gather text tokens strictly inside this question's vertical band
-            const qRows = cur.slot.rows.filter(r => r.topY >= bandTopPt - 2 && r.topY <= hardFloorPt + 2);
+            const qRows = cur.slot.rows.filter(r =>
+                r.topY >= bandTopPt - 2
+                && r.topY <= hardFloorPt + 2
+                && !/TEST\s*BİTTİ|CEVAPLARINIZI\s*KONTROL\s*EDİNİZ/i.test(r.text)
+            );
             const textMaxBottomPt = qRows.length > 0
                 ? Math.max(...qRows.map(r => r.topY + 12))
                 : Math.min(hardFloorPt, bandTopPt + 90);

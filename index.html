@@ -3195,9 +3195,15 @@
             ctx.lineTo(pageW / 2 + 72 * scale, bandY + 37 * scale);
             ctx.stroke();
 
+            const isKarmaBooklet = Array.isArray(selectedCourses) && selectedCourses.some(c => c && c.isKarma);
+
             ctx.fillStyle = '#1e293b';
-            ctx.font = `800 ${Math.round(12.2 * scale)}px Inter, sans-serif`;
-            ctx.fillText('AÇIK LİSE UYUMLU DENEME ÇALIŞMASI', pageW / 2, bandY + 53 * scale);
+            ctx.font = `800 ${Math.round((isKarmaBooklet ? 11.4 : 12.2) * scale)}px Inter, sans-serif`;
+            ctx.fillText(
+                isKarmaBooklet ? 'AÇIK LİSE UYUMLU KARMA DENEME ÇALIŞMASI' : 'AÇIK LİSE UYUMLU DENEME ÇALIŞMASI',
+                pageW / 2,
+                bandY + 53 * scale
+            );
 
             // Talebe Adı Soyadı Kutusu (Toner dostu beyaz zemin)
             const stBoxY = 304 * scale;
@@ -3231,11 +3237,73 @@
             ctx.lineTo(pageW - m - 28 * scale, listY + 12 * scale);
             ctx.stroke();
 
+            // Karma kitapçıkta kaynak dönemleri (Ay Yıl formatında, kronolojik) zarifçe göster
+            let sourceTermsExtraH = 0;
+            if (isKarmaBooklet) {
+                const termMap = new Map();
+                for (const c of (selectedCourses || [])) {
+                    for (const pq of (c.pickedQuestions || [])) {
+                        const fmt = (pq.sourceMonthYear && pq.sourceYm)
+                            ? { label: pq.sourceMonthYear, ym: pq.sourceYm }
+                            : formatTermMonthYear(pq.sourceTerm || pq.termLabel || '', '');
+                        if (fmt.label && !termMap.has(fmt.label)) {
+                            termMap.set(fmt.label, fmt.ym || 0);
+                        }
+                    }
+                }
+                const sortedTerms = Array.from(termMap.entries())
+                    .sort((a, b) => (a[1] - b[1]) || a[0].localeCompare(b[0], 'tr-TR'))
+                    .map(([lbl]) => lbl);
+
+                if (sortedTerms.length > 0) {
+                    const maxTermW = innerW - 56 * scale;
+                    ctx.save();
+                    ctx.font = `600 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+
+                    const lines = [];
+                    let curLine = 'Kaynak Dönemler: ';
+                    sortedTerms.forEach((tLbl, ti) => {
+                        const sep = ti === 0 ? '' : ' • ';
+                        const candidate = curLine + sep + tLbl;
+                        if (ctx.measureText(candidate).width > maxTermW && curLine !== 'Kaynak Dönemler: ') {
+                            lines.push(curLine);
+                            curLine = tLbl;
+                        } else {
+                            curLine = candidate;
+                        }
+                    });
+                    if (curLine) lines.push(curLine);
+
+                    const lineStep = 13 * scale;
+                    lines.forEach((ln, li) => {
+                        const ly = listY + 24 * scale + li * lineStep;
+                        if (li === 0 && ln.startsWith('Kaynak Dönemler: ')) {
+                            const prefix = 'Kaynak Dönemler: ';
+                            ctx.font = `700 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
+                            ctx.fillStyle = '#334155';
+                            ctx.fillText(prefix, m + 28 * scale, ly);
+                            const prefW = ctx.measureText(prefix).width;
+                            ctx.font = `600 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
+                            ctx.fillStyle = '#475569';
+                            ctx.fillText(ln.slice(prefix.length), m + 28 * scale + prefW, ly);
+                        } else {
+                            ctx.font = `600 ${Math.round(8.6 * scale)}px Inter, sans-serif`;
+                            ctx.fillStyle = '#475569';
+                            ctx.fillText(ln, m + 28 * scale, ly);
+                        }
+                    });
+                    ctx.restore();
+                    sourceTermsExtraH = (lines.length * 13 + 8) * scale;
+                }
+            }
+
             const cols = selectedCourses.length > 6 ? 2 : 1;
             const colW = (innerW - 56 * scale) / cols;
             const colGapHalf = cols === 2 ? 12 * scale : 0;
             const rowStep = (selectedCourses.length > 8 ? 20 : 24) * scale;
-            const startListY = listY + 30 * scale;
+            const startListY = listY + 30 * scale + sourceTermsExtraH;
             const maxListY = pageH - 175 * scale;
             let lastRenderedY = startListY;
 
@@ -4285,6 +4353,20 @@
             return null;
         }
 
+        function formatTermMonthYear(rawTermLabel, rawFileName = '') {
+            const MONTH_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+            const ym = parseExamYearMonth(`${rawTermLabel || ''} ${rawFileName || ''}`);
+            if (ym && ym >= 202001) {
+                const y = Math.floor(ym / 100);
+                const m = ym % 100;
+                if (m >= 1 && m <= 12) {
+                    return { label: `${MONTH_TR[m - 1]} ${y}`, ym };
+                }
+            }
+            const fallback = String(rawTermLabel || '').trim();
+            return { label: fallback || 'Dönem', ym: ym || 0 };
+        }
+
         function getCurriculumWarningForCourse(course) {
             if (!course) return null;
             const doc = (state.pdfDocs || []).find(d => d.docIndex === course.docIndex);
@@ -4359,8 +4441,15 @@
                 const termLabel = (window.AOLQuiz && typeof window.AOLQuiz.formatTermShortLabel === 'function')
                     ? window.AOLQuiz.formatTermShortLabel(doc?.examTermLabel, doc?.shortLabel || c.sourceLabel)
                     : (doc?.examTermLabel || c.sourceLabel || 'Dönem');
+                const myInfo = formatTermMonthYear(doc?.examTermLabel || termLabel, doc?.fileName || '');
                 const isOldCurr = !!getCurriculumWarningForCourse(c);
-                entry.courses.push({ course: c, termLabel, isOldCurr });
+                entry.courses.push({
+                    course: c,
+                    termLabel,
+                    monthYearLabel: myInfo.label,
+                    monthYearYm: myInfo.ym,
+                    isOldCurr
+                });
             }
             return Array.from(byKey.values());
         }
@@ -4511,7 +4600,9 @@
                             pool.push({
                                 ...q,
                                 poolId: `${item.course.uniqueId}_q${q.number}`,
-                                sourceTerm: item.termLabel
+                                sourceTerm: item.termLabel,
+                                sourceMonthYear: item.monthYearLabel || '',
+                                sourceYm: item.monthYearYm || 0
                             });
                         }
                     }
@@ -4565,7 +4656,9 @@
                 const prevPages = [];
                 for (let gi = 0; gi < generated.length; gi++) {
                     const kc = generated[gi];
-                    const canvases = await renderKarmaCourseCanvases(kc, 1.5, previewStudent);
+                    const canvases = await renderKarmaCourseCanvases(kc, 1.5, previewStudent, {
+                        isLastCourse: gi === generated.length - 1
+                    });
                     canvases.forEach((cnv, pIdx) => {
                         prevPages.push({
                             canvas: cnv,
@@ -4577,12 +4670,12 @@
                     });
                 }
                 const totalPrev = prevPages.length;
+                const karmaFooterLeft = `${getFormattedExamDate()} • Karma Deneme`;
                 prevPages.forEach((pp, idx) => {
-                    const leftLbl = `Karma Deneme #${state.karmaBatchNumber} • ${pp.courseName}`;
                     drawCoursePageFooter(pp.canvas.getContext('2d'), 0, pp.canvas.width, pp.canvas.height, 1.5, {
                         pageIdx: idx + 1,
                         totalPages: totalPrev,
-                        leftText: leftLbl.length > 36 ? leftLbl.slice(0, 35) + '…' : leftLbl
+                        leftText: karmaFooterLeft
                     });
                     const tCnv = document.createElement('canvas');
                     tCnv.width = 96;
@@ -4626,7 +4719,10 @@
         }
 
         // MEB Orijinal 3 Sütunlu A4 Karma Sayfa Üretici (1 ders ≈ 1 sayfa; sığmazsa otomatik sonraki sayfaya akar)
-        async function renderKarmaCourseCanvases(karmaCourse, scale, studentNameOverride) {
+        async function renderKarmaCourseCanvases(karmaCourse, scale, studentNameOverride, opts = {}) {
+            const isLastCourse = !!(opts && opts.isLastCourse);
+            const courseUpper = String(karmaCourse.name || '').toLocaleUpperCase('tr-TR');
+            const isForeignLang = /\b(İNGİLİZCE|INGILIZCE|ALMANCA|FRANSIZCA|YABANCI\s*DİL)\b/i.test(courseUpper);
             const pageW = Math.round(595 * scale);
             const pageH = Math.round(842 * scale);
             const marginX = Math.round(24 * scale);
@@ -4683,6 +4779,29 @@
                     ctx.fillText(clipped, colXs[0] + colW / 2, topY + hdrH / 2);
                     ctx.restore();
                     startCol0Y = topY + hdrH + Math.round(6 * scale);
+
+                    // Yabancı dil derslerinde (İngilizce, Almanca, Fransızca) tek bir temiz genel yönerge notu
+                    if (isForeignLang) {
+                        const instH = Math.round(22 * scale);
+                        ctx.save();
+                        ctx.strokeStyle = '#64748b';
+                        ctx.lineWidth = Math.max(1, 0.7 * scale);
+                        ctx.beginPath();
+                        ctx.moveTo(colXs[0] + Math.round(4 * scale), startCol0Y);
+                        ctx.lineTo(colXs[0] + colW - Math.round(4 * scale), startCol0Y);
+                        ctx.moveTo(colXs[0] + Math.round(4 * scale), startCol0Y + instH);
+                        ctx.lineTo(colXs[0] + colW - Math.round(4 * scale), startCol0Y + instH);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#1e293b';
+                        ctx.font = `700 ${Math.round(6.8 * scale)}px Inter, sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('Boşluklu sorularda uygun gelen kelime', colXs[0] + colW / 2, startCol0Y + Math.round(7.5 * scale));
+                        ctx.fillText('ya da ifadeyi işaretleyiniz.', colXs[0] + colW / 2, startCol0Y + Math.round(15.5 * scale));
+                        ctx.restore();
+                        startCol0Y += instH + Math.round(6 * scale);
+                    }
                 }
 
                 canvases.push(cnv);
@@ -4759,6 +4878,38 @@
                 ctx.restore();
 
                 pg.curY = qy + drawH + qGapY;
+            }
+
+            // Kitapçığın en son dersinin son sorusunun altına MEB tarzı bitiş ikazı (Seçenek 2B)
+            if (isLastCourse) {
+                const endBlockH = Math.round(30 * scale);
+                if (pg.curY + endBlockH > bottomY) {
+                    if (pg.colIdx < 2) {
+                        pg.colIdx += 1;
+                        pg.curY = topY + Math.round(10 * scale);
+                    } else {
+                        pg.curY = Math.max(topY, bottomY - endBlockH);
+                    }
+                }
+                const ecx = colXs[pg.colIdx] + colW / 2;
+                const ecy = pg.curY + Math.round(6 * scale);
+                const ectx = pg.ctx;
+                ectx.save();
+                ectx.strokeStyle = '#94a3b8';
+                ectx.lineWidth = Math.max(1, 0.7 * scale);
+                ectx.beginPath();
+                ectx.moveTo(ecx - Math.round(colW * 0.30), ecy);
+                ectx.lineTo(ecx + Math.round(colW * 0.30), ecy);
+                ectx.stroke();
+
+                ectx.fillStyle = '#0f172a';
+                ectx.textAlign = 'center';
+                ectx.textBaseline = 'top';
+                ectx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+                ectx.fillText('TEST BİTTİ.', ecx, ecy + Math.round(5 * scale));
+                ectx.font = `800 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
+                ectx.fillText('CEVAPLARINIZI KONTROL EDİNİZ.', ecx, ecy + Math.round(16 * scale));
+                ectx.restore();
             }
 
             return canvases;
@@ -6663,19 +6814,21 @@
                         bar.style.width = `${pct}%`;
                         stepText.textContent = `Karma 3 sütunlu sayfa hazırlanıyor: ${kc.name} (${ci + 1}/${selectedCourses.length})...`;
                         pctText.textContent = `${pct}%`;
-                        const kCanvases = await renderKarmaCourseCanvases(kc, scale, '');
+                        const kCanvases = await renderKarmaCourseCanvases(kc, scale, '', {
+                            isLastCourse: ci === selectedCourses.length - 1
+                        });
                         for (const kCnv of kCanvases) {
                             cleanedQuestionCanvases.push({ pNum: ci + 1, canvas: kCnv, isKarmaPage: true, karmaCourse: kc });
                         }
                     }
                     // Tüm karma sayfaların altına orijinal dönem formatında alt bilgi (Sol + Telif + Sayfa X/Y) bas
                     const totalKarmaPages = cleanedQuestionCanvases.length;
+                    const karmaPdfFooterLeft = `${getFormattedExamDate()} • Karma Deneme`;
                     cleanedQuestionCanvases.forEach((item, idx) => {
-                        const leftLbl = `Karma Deneme #${state.karmaBatchNumber || 1} • ${item.karmaCourse.name}`;
                         drawCoursePageFooter(item.canvas.getContext('2d'), 0, item.canvas.width, item.canvas.height, scale, {
                             pageIdx: idx + 1,
                             totalPages: totalKarmaPages,
-                            leftText: leftLbl.length > 36 ? leftLbl.slice(0, 35) + '…' : leftLbl
+                            leftText: karmaPdfFooterLeft
                         });
                     });
                 } else {
@@ -13150,7 +13303,7 @@
         }
 
     </script>
-    <script src="./quiz.js?v=6"></script>
+    <script src="./quiz.js?v=7"></script>
     <script src="./progress.js?v=1"></script>
 </body>
 </html>
