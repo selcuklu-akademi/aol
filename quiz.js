@@ -294,8 +294,8 @@
         const detectedXs = [];
 
         const bands = [
-            { centerRatio: 0.342, minR: 0.315, maxR: 0.368 },
-            { centerRatio: 0.658, minR: 0.632, maxR: 0.685 }
+            { centerRatio: 0.338, minR: 0.300, maxR: 0.380 },
+            { centerRatio: 0.652, minR: 0.618, maxR: 0.700 }
         ];
 
         for (const band of bands) {
@@ -579,6 +579,8 @@
                 pInfo,
                 scaleX,
                 scaleY,
+                div1Pt: div1X / scaleX,
+                div2Pt: div2X / scaleX,
                 colPxBounds: [
                     [0, div1X],
                     [div1X, div2X],
@@ -595,10 +597,13 @@
             const { pInfo } = rp;
             const W = pInfo.width;
             const H = pInfo.height;
+            const d1 = rp.div1Pt || (W * 0.338);
+            const d2 = rp.div2Pt || (W * 0.652);
 
             for (const it of pInfo.items) {
                 if (it.topY < 38 || it.topY > H - 46) continue;
-                const col = getCol(it.x, W);
+                // Her sayfanın gerçek dikey sütun çizgisini (tek/çift sayfa cilt kaymasına göre) kullan
+                const col = (it.x < d1) ? 0 : (it.x < d2 ? 1 : 2);
 
                 // Respect exact course start boundary
                 if (gp === course.startPage) {
