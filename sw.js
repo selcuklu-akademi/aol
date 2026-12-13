@@ -1,4 +1,4 @@
-const CACHE_NAME = 'selcuklu-akademi-aol-v22';
+const CACHE_NAME = 'selcuklu-akademi-aol-v23';
 const APP_SHELL = [
   './',
   './index.html',
@@ -78,7 +78,7 @@ self.addEventListener('fetch', (event) => {
   // HTML ve yerel JS dosyaları: Ağ öncelikli (güncellemeleri anında alır, internet yoksa önbellekten açar)
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/') || (url.origin === self.location.origin && url.pathname.endsWith('.js'))) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();

@@ -2867,6 +2867,7 @@
         }
 
         function drawOpticAnswerFormOnCanvas(ctx, canvasW, canvasH, scale, opts = {}) {
+            const isV7Style = !!opts.v7Style;
             const boxW = opts.boxW || (144 * scale);
             const headerH = opts.headerH || (28 * scale);
             const rowH = opts.rowH || (20 * scale);
@@ -2880,29 +2881,53 @@
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(boxX, boxY, boxW, totalH);
             ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.4 * scale;
+            ctx.lineWidth = (isV7Style ? 1.3 : 1.4) * scale;
             ctx.strokeRect(boxX, boxY, boxW, totalH);
 
-            ctx.fillStyle = '#f1f5f9';
+            const subHeaderH = isV7Style ? (opts.subHeaderH || (rowH < 15 * scale ? 8 * scale : 9.5 * scale)) : 0;
+            const titleH = headerH - subHeaderH;
+            const numColW = (opts.numColW || 24 * scale);
+            const optAreaW = boxW - numColW;
+            const optStep = optAreaW / 4;
+            const letters = ['A', 'B', 'C', 'D'];
+
+            ctx.fillStyle = isV7Style ? '#ffffff' : '#f1f5f9';
             ctx.fillRect(boxX, boxY, boxW, headerH);
-            ctx.strokeRect(boxX, boxY, boxW, headerH);
+            if (!isV7Style) {
+                ctx.strokeRect(boxX, boxY, boxW, headerH);
+            } else {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 0.6 * scale;
+                ctx.beginPath();
+                ctx.moveTo(boxX, boxY + titleH);
+                ctx.lineTo(boxX + boxW, boxY + titleH);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 0.85 * scale;
+                ctx.beginPath();
+                ctx.moveTo(boxX, boxY + headerH);
+                ctx.lineTo(boxX + boxW, boxY + headerH);
+                ctx.stroke();
+            }
 
             ctx.fillStyle = '#0f172a';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             const maxTextW = boxW - 10 * scale;
 
-            ctx.font = `bold ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+            const baseTitleFont = isV7Style ? (rowH < 15 * scale ? 7.6 : 8.2) : 8.2;
+            ctx.font = `bold ${Math.round(baseTitleFont * scale)}px Inter, sans-serif`;
             if (ctx.measureText(titleText).width <= maxTextW) {
-                ctx.fillText(titleText, boxX + boxW / 2, boxY + headerH / 2);
+                ctx.fillText(titleText, boxX + boxW / 2, boxY + titleH / 2);
             } else {
                 const suffix = 'Cevap Formu';
                 let line1 = titleText.replace(/\s*Cevap Formu$/i, '').trim();
                 let line2 = suffix;
 
-                let fontSize = 7.6 * scale;
+                let fontSize = (isV7Style ? 7.0 : 7.6) * scale;
                 ctx.font = `bold ${Math.round(fontSize)}px Inter, sans-serif`;
-                while (ctx.measureText(line1).width > maxTextW && fontSize > 5.8 * scale) {
+                while (ctx.measureText(line1).width > maxTextW && fontSize > 5.4 * scale) {
                     fontSize -= 0.4 * scale;
                     ctx.font = `bold ${Math.round(fontSize)}px Inter, sans-serif`;
                 }
@@ -2913,35 +2938,68 @@
                     line1 += '…';
                 }
 
-                ctx.fillText(line1, boxX + boxW / 2, boxY + headerH * 0.34);
-                ctx.font = `bold ${Math.round(7.2 * scale)}px Inter, sans-serif`;
-                ctx.fillText(line2, boxX + boxW / 2, boxY + headerH * 0.72);
+                if (isV7Style && rowH < 15 * scale) {
+                    ctx.fillText(line1, boxX + boxW / 2, boxY + titleH / 2);
+                } else {
+                    ctx.fillText(line1, boxX + boxW / 2, boxY + titleH * 0.34);
+                    ctx.font = `bold ${Math.round(6.6 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(line2, boxX + boxW / 2, boxY + titleH * 0.72);
+                }
             }
 
-            const numColW = 24 * scale;
-            const optAreaW = boxW - numColW;
-            const optStep = optAreaW / 4;
-            const letters = ['A', 'B', 'C', 'D'];
+            if (isV7Style) {
+                const subCenterY = boxY + titleH + subHeaderH / 2 + 0.3 * scale;
+                ctx.fillStyle = '#334155';
+                ctx.font = `700 ${Math.round((rowH < 15 * scale ? 6.2 : 6.8) * scale)}px Inter, sans-serif`;
+                ctx.fillText('S.', boxX + numColW / 2, subCenterY);
+                letters.forEach((ltr, idx) => {
+                    const cx = boxX + numColW + optStep * (idx + 0.5);
+                    ctx.fillText(ltr, cx, subCenterY);
+                });
+            }
+
             const answerMap = {};
             if (opts.filled && Array.isArray(opts.answers)) {
                 opts.answers.forEach(a => { answerMap[a.q] = a.ans; });
             }
 
+            if (isV7Style) {
+                // Sütun ayırıcı ince dikey çizgi (baloncuk alanında sıfır gri zebra/çerçeve)
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 0.55 * scale;
+                ctx.beginPath();
+                ctx.moveTo(boxX + numColW, boxY + titleH);
+                ctx.lineTo(boxX + numColW, boxY + totalH);
+                ctx.stroke();
+            }
+
             for (let q = 1; q <= 10; q++) {
                 const ry = boxY + headerH + (q - 1) * rowH;
 
-                ctx.fillStyle = q % 2 === 0 ? '#f8fafc' : '#ffffff';
-                ctx.fillRect(boxX, ry, numColW, rowH);
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 0.7 * scale;
-                ctx.strokeRect(boxX, ry, boxW, rowH);
+                if (!isV7Style) {
+                    ctx.fillStyle = q % 2 === 0 ? '#f8fafc' : '#ffffff';
+                    ctx.fillRect(boxX, ry, numColW, rowH);
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 0.7 * scale;
+                    ctx.strokeRect(boxX, ry, boxW, rowH);
+                } else if (q === 6) {
+                    // 5. ve 6. soru arasına satır atlamayı önleyen hafif ayırıcı çizgi
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 0.65 * scale;
+                    ctx.beginPath();
+                    ctx.moveTo(boxX, ry);
+                    ctx.lineTo(boxX + boxW, ry);
+                    ctx.stroke();
+                }
 
                 ctx.fillStyle = '#0f172a';
-                ctx.font = `bold ${Math.round(8.5 * scale)}px Inter, sans-serif`;
+                ctx.font = `bold ${Math.round((isV7Style && rowH < 15 * scale ? 7.6 : 8.5) * scale)}px Inter, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.fillText(String(q), boxX + numColW / 2, ry + rowH / 2);
 
-                const radius = Math.min(6.5 * scale, rowH * 0.34);
+                const radius = isV7Style
+                    ? Math.min(6.4 * scale, rowH * 0.41)
+                    : Math.min(6.5 * scale, rowH * 0.34);
                 letters.forEach((ltr, idx) => {
                     const cx = boxX + numColW + optStep * (idx + 0.5);
                     const cy = ry + rowH / 2;
@@ -2952,6 +3010,12 @@
                     if (isMarked) {
                         ctx.fillStyle = '#0f172a';
                         ctx.fill();
+                    } else if (isV7Style) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fill();
+                        ctx.strokeStyle = '#94a3b8';
+                        ctx.lineWidth = 0.65 * scale;
+                        ctx.stroke();
                     } else {
                         ctx.fillStyle = '#ffffff';
                         ctx.fill();
@@ -2960,14 +3024,22 @@
                         ctx.stroke();
                     }
 
-                    ctx.fillStyle = isMarked ? '#ffffff' : '#64748b';
-                    ctx.font = `bold ${Math.round(7.5 * scale)}px Inter, sans-serif`;
+                    if (isMarked) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = `bold ${Math.round((isV7Style ? 6.6 : 7.5) * scale)}px Inter, sans-serif`;
+                    } else if (isV7Style) {
+                        ctx.fillStyle = '#a1a1aa';
+                        ctx.font = `400 ${Math.round((rowH < 15 * scale ? 5.6 : 6.4) * scale)}px Inter, sans-serif`;
+                    } else {
+                        ctx.fillStyle = '#64748b';
+                        ctx.font = `bold ${Math.round(7.5 * scale)}px Inter, sans-serif`;
+                    }
                     ctx.fillText(ltr, cx, cy + 0.3 * scale);
                 });
             }
 
             ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.4 * scale;
+            ctx.lineWidth = (isV7Style ? 1.3 : 1.4) * scale;
             ctx.strokeRect(boxX, boxY, boxW, totalH);
             ctx.restore();
 
@@ -5518,7 +5590,7 @@
             return a4Cnv;
         }
 
-        // Optik Form sayfası çizici (9 form = 3x3, 10-12 form = 3x4; QR kodla SIFIR çakışma)
+        // Optik Form sayfası çizici (v7: 6 referans kareli, sıfır gri zemin, iri baloncuklu yüksek doğruluk düzeni)
         function appendOpticFormPagesToDoc(doc, coursesForForms, scale, overrideStudentName, pushExtraPage, createExtraPageCanvas, skipBlankBack = false) {
             if (!coursesForForms || coursesForForms.length === 0) return;
 
@@ -5527,11 +5599,13 @@
             const useCompact = coursesForForms.length >= 10;
             const cols = 3;
             const maxPerPage = useCompact ? 12 : 9;
-            const gapX = 18 * scale;
-            const gapY = (useCompact ? 8 : 12) * scale;
-            const optHeaderH = (useCompact ? 20 : 24) * scale;
-            const optRowH = (useCompact ? 13.5 : 18) * scale;
-            const formMarginX = 44 * scale;
+            const gapX = 14 * scale;
+            const gapY = (useCompact ? 4.5 : 10) * scale;
+            const optHeaderH = (useCompact ? 20 : 26) * scale;
+            const optSubHeaderH = (useCompact ? 8 : 9.5) * scale;
+            const optRowH = (useCompact ? 13.8 : 17.8) * scale;
+            const numColW = 21 * scale;
+            const formMarginX = 48 * scale;
             const boxW = Math.floor((pageW - formMarginX * 2 - gapX * (cols - 1)) / cols);
             const boxH = optHeaderH + optRowH * 10;
 
@@ -5552,10 +5626,10 @@
                         : `Optik Form • Sayfa ${pageNum}/${totalOpticPages}`;
                 }
                 const current = createExtraPageCanvas(pageBannerName);
-                let curY = 58 * scale;
+                let curY = (useCompact ? 46 : 52) * scale;
 
-                // 4 Köşe Hizalama Karesi
-                drawOMRCornerMarkers(current.ctx, pageW, pageH, scale);
+                // 6 Referans Hizalama Karesi (v7)
+                drawOMRCornerMarkers(current.ctx, pageW, pageH, scale, true);
 
                 let colIdx = 0;
                 for (let idx = 0; idx < pageCourses.length; idx++) {
@@ -5566,7 +5640,10 @@
                         customY: curY,
                         boxW,
                         headerH: optHeaderH,
+                        subHeaderH: optSubHeaderH,
                         rowH: optRowH,
+                        numColW,
+                        v7Style: true,
                         title: getCourseOpticFormTitle(c),
                         filled: state.fillOpticForm,
                         answers: c ? (c.answers || []) : []
@@ -5579,7 +5656,7 @@
                     }
                 }
 
-                // Sayfa Altına QR Kod (y=718..808 arası -> 3. veya 4. satır max y=702'de biter, SIFIR çakışma!)
+                // Sayfa Altına İri QR Kod + Yan Boşluklara Kodlama Rehberi (SIFIR çakışma)
                 // QR payload içine daima saf talebe adı yazılır (Sayfa 1/2 birleştirmenin talebe bazlı eşleşmesi için)
                 drawOMRQrFooter(current.ctx, pageW, pageH, scale, pageCourses, useCompact, overrideStudentName, {
                     pageNum,
@@ -6910,7 +6987,7 @@
         function encodeSA2Payload(useCompact, studentName, pageCourses, dormName) {
             const enc = new TextEncoder();
             const raw = [];
-            raw.push(6); // v6 = A5 ultra-kompakt binary + yurt adı
+            raw.push(7); // v7 = yüksek doğruluk A4 optik form (6 referans karesi + temiz zemin + iri baloncuk)
             raw.push((useCompact ? 0x80 : 0) | (pageCourses.length & 0x3F));
 
             let sBytes = enc.encode(studentName || '');
@@ -6983,7 +7060,7 @@
                 if (!encBytes || encBytes.length < 3) return null;
                 const buf = xorCipherBytes(encBytes);
                 const ver = buf[0];
-                if (ver !== 5 && ver !== 6) return null;
+                if (ver !== 5 && ver !== 6 && ver !== 7) return null;
 
                 const dec = new TextDecoder();
                 const useCompact = (buf[1] & 0x80) ? 1 : 0;
@@ -7043,7 +7120,7 @@
                 }
 
                 if (courses.length === 0) return null;
-                return { v: 3, s: studentName, dorm: dormName, k: useCompact, d: courses };
+                return { v: ver >= 7 ? 7 : 3, s: studentName, dorm: dormName, k: useCompact, d: courses };
             } catch (e) {
                 console.warn('SA2 QR çözülemedi:', e);
                 return null;
@@ -7071,10 +7148,23 @@
             bl: { x: 24, y: 816 }
         };
 
-        function drawOMRCornerMarkers(ctx, pageW, pageH, scale) {
-            const size = 18 * scale;
+        // v7: Kenardan güvenli içeride (≥10.5mm yan, ≥14mm alt) 6 noktalı referans çerçevesi
+        const OMR_FRAME_V7 = {
+            tl: { x: 30, y: 54 },
+            tr: { x: 565, y: 54 },
+            ml: { x: 30, y: 428 },
+            mr: { x: 565, y: 428 },
+            br: { x: 565, y: 802 },
+            bl: { x: 30, y: 802 }
+        };
+
+        function drawOMRCornerMarkers(ctx, pageW, pageH, scale, useV7 = false) {
+            const size = (useV7 ? 20 : 18) * scale;
             const half = size / 2;
-            const pts = [OMR_FRAME.tl, OMR_FRAME.tr, OMR_FRAME.br, OMR_FRAME.bl];
+            const innerHalf = (useV7 ? 4.2 : 2.8) * scale;
+            const pts = useV7
+                ? [OMR_FRAME_V7.tl, OMR_FRAME_V7.tr, OMR_FRAME_V7.mr, OMR_FRAME_V7.br, OMR_FRAME_V7.bl, OMR_FRAME_V7.ml]
+                : [OMR_FRAME.tl, OMR_FRAME.tr, OMR_FRAME.br, OMR_FRAME.bl];
 
             ctx.save();
             for (const p of pts) {
@@ -7086,9 +7176,9 @@
                 // Kalın siyah referans karesi
                 ctx.fillStyle = '#000000';
                 ctx.fillRect(cx - half, cy - half, size, size);
-                // Merkezde belirgin beyaz hedef noktası
+                // Merkezde tıkanmayan belirgin beyaz hedef noktası
                 ctx.fillStyle = '#ffffff';
-                ctx.fillRect(cx - 2.8 * scale, cy - 2.8 * scale, 5.6 * scale, 5.6 * scale);
+                ctx.fillRect(cx - innerHalf, cy - innerHalf, innerHalf * 2, innerHalf * 2);
             }
             ctx.restore();
         }
@@ -7099,20 +7189,19 @@
                 const activeName = overrideStudentName !== undefined ? overrideStudentName : state.studentName;
                 const cleanStudent = (formatStudentName(activeName) || '').replace(/[|~]/g, ' ').trim();
 
-                // A5 Uyumlu SA2 Ultra-Kompakt Şifreli Karekod (ECC M %15 hata düzeltme + Alphanumeric iri noktalar)
+                // v7 Uyumlu SA2 Ultra-Kompakt Şifreli Karekod (ECC M %15 hata düzeltme + iri noktalar)
                 const sa2Str = encodeSA2Payload(useCompact, cleanStudent, pageCourses, state.dormitoryName);
                 const qr = qrcode(0, 'M');
                 qr.addData(sa2Str, 'Alphanumeric');
                 qr.make();
 
                 const modCount = qr.getModuleCount();
-                // 9'lu ve 12'li formda 10. soruyla SIFIR çakışma (<=9 ders: 106pt, 10-12 ders: 104pt)
-                const targetSize = (useCompact ? 104 : 106) * scale;
+                const targetSize = 114 * scale;
                 const cell = Math.max(2, Math.floor(targetSize / modCount));
                 const qrSize = cell * modCount;
                 const qx = Math.round((pageW - qrSize) / 2);
-                const qy = Math.round(pageH - 22 * scale - qrSize);
-                const quiet = Math.max(6 * scale, cell * 2);
+                const qy = Math.round(pageH - 30 * scale - qrSize);
+                const quiet = Math.max(7 * scale, cell * 2);
 
                 ctx.save();
                 ctx.fillStyle = '#ffffff';
@@ -7126,15 +7215,104 @@
                     }
                 }
 
+                // QR kodun sol ve sağındaki boş alana şıkları daraltmayan Kodlama & Çekim Rehberi kutuları
+                const leftBoxX = 52 * scale;
+                const leftBoxR = qx - quiet - 8 * scale;
+                const leftBoxW = leftBoxR - leftBoxX;
+                const rightBoxX = qx + qrSize + quiet + 8 * scale;
+                const rightBoxR = 543 * scale;
+                const rightBoxW = rightBoxR - rightBoxX;
+                const infoY = qy + 8 * scale;
+                const infoH = Math.max(66 * scale, qrSize - 14 * scale);
+
+                if (leftBoxW >= 110 * scale) {
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 0.7 * scale;
+                    ctx.strokeRect(leftBoxX, infoY, leftBoxW, infoH);
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `700 ${Math.round(7.0 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('KODLAMA REHBERİ', leftBoxX + 8 * scale, infoY + 7 * scale);
+
+                    // Doğru örnek: tam dolu daire
+                    const row1Y = infoY + 25 * scale;
+                    const exR = 5.0 * scale;
+                    ctx.beginPath();
+                    ctx.arc(leftBoxX + 14 * scale, row1Y, exR, 0, Math.PI * 2);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fill();
+                    ctx.font = `700 ${Math.round(6.6 * scale)}px Inter, sans-serif`;
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('Doğru (Tam doldurunuz)', leftBoxX + 24 * scale, row1Y);
+
+                    // Yanlış örnekler: tik, çarpı, yarım
+                    const row2Y = infoY + 44 * scale;
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 0.7 * scale;
+                    const badXs = [leftBoxX + 14 * scale, leftBoxX + 28 * scale, leftBoxX + 42 * scale];
+                    badXs.forEach((bx, bi) => {
+                        ctx.beginPath();
+                        ctx.arc(bx, row2Y, exR, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        if (bi === 0) {
+                            // Tik
+                            ctx.moveTo(bx - 2.5 * scale, row2Y);
+                            ctx.lineTo(bx - 0.5 * scale, row2Y + 2.5 * scale);
+                            ctx.lineTo(bx + 3 * scale, row2Y - 2.5 * scale);
+                            ctx.stroke();
+                        } else if (bi === 1) {
+                            // Çarpı
+                            ctx.moveTo(bx - 2.4 * scale, row2Y - 2.4 * scale);
+                            ctx.lineTo(bx + 2.4 * scale, row2Y + 2.4 * scale);
+                            ctx.moveTo(bx + 2.4 * scale, row2Y - 2.4 * scale);
+                            ctx.lineTo(bx - 2.4 * scale, row2Y + 2.4 * scale);
+                            ctx.stroke();
+                        } else {
+                            // Yarım dolu
+                            ctx.arc(bx, row2Y, exR - 0.5 * scale, -Math.PI / 2, Math.PI / 2);
+                            ctx.fillStyle = '#475569';
+                            ctx.fill();
+                        }
+                    });
+                    ctx.fillStyle = '#475569';
+                    ctx.font = `600 ${Math.round(6.5 * scale)}px Inter, sans-serif`;
+                    ctx.fillText('Yanlış Kodlama', leftBoxX + 52 * scale, row2Y);
+
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = `500 ${Math.round(6.0 * scale)}px Inter, sans-serif`;
+                    ctx.fillText('Taşırmadan koyu ve tek şık işaretleyiniz.', leftBoxX + 8 * scale, infoY + infoH - 12 * scale);
+                }
+
+                if (rightBoxW >= 110 * scale) {
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 0.7 * scale;
+                    ctx.strokeRect(rightBoxX, infoY, rightBoxW, infoH);
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `700 ${Math.round(7.0 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('TARAMA / FOTOĞRAF', rightBoxX + 8 * scale, infoY + 7 * scale);
+
+                    ctx.fillStyle = '#334155';
+                    ctx.font = `500 ${Math.round(6.3 * scale)}px Inter, sans-serif`;
+                    ctx.fillText('• 6 siyah kare ve QR kod görünmelidir.', rightBoxX + 8 * scale, infoY + 22 * scale);
+                    ctx.fillText('• Kağıdı düz zeminde gölgesiz çekiniz.', rightBoxX + 8 * scale, infoY + 35 * scale);
+                    ctx.fillText('• Kağıdı katlamayınız / buruşturmayınız.', rightBoxX + 8 * scale, infoY + 48 * scale);
+                }
+
                 // QR kodun hemen altına ortalı bilgi notu
                 ctx.fillStyle = '#475569';
-                ctx.font = `600 ${Math.round(7.2 * scale)}px Inter, sans-serif`;
+                ctx.font = `600 ${Math.round(7.0 * scale)}px Inter, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'bottom';
                 const pagePrefix = (pageInfo && pageInfo.totalPages > 1)
                     ? `Sayfa ${pageInfo.pageNum}/${pageInfo.totalPages} • `
                     : '';
-                ctx.fillText(`${pagePrefix}Optik Okuyucu Uyumlu Form • 4 siyah köşe karesi ve QR kod görünecek şekilde fotoğraf çekiniz.`, pageW / 2, pageH - 12 * scale);
+                ctx.fillText(`${pagePrefix}Optik Okuyucu Uyumlu Form (v7) • 6 siyah kare ve QR kod görünecek şekilde çekiniz.`, pageW / 2, pageH - 14 * scale);
                 ctx.restore();
             } catch (e) {
                 console.warn('QR kod oluşturulamadı:', e);
@@ -7515,11 +7693,12 @@
         });
 
         // 4 köşedeki siyah referans karelerini ölçekten bağımsız Bağlı Bileşen (Blob) analiziyle tespit eder
-        function autoDetectOMRCorners(img) {
-            const maxDim = 900;
-            const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-            const w = Math.round(img.naturalWidth * ratio);
-            const h = Math.round(img.naturalHeight * ratio);
+        function buildOMRGrayMap(img, maxDim = 900) {
+            const nw = img.naturalWidth || img.width;
+            const nh = img.naturalHeight || img.height;
+            const ratio = Math.min(1, maxDim / Math.max(nw, nh));
+            const w = Math.round(nw * ratio);
+            const h = Math.round(nh * ratio);
 
             const cnv = document.createElement('canvas');
             cnv.width = w;
@@ -7528,11 +7707,160 @@
             ctx.drawImage(img, 0, 0, w, h);
             const data = ctx.getImageData(0, 0, w, h).data;
 
-            // Gri ton haritası
             const gray = new Uint8Array(w * h);
             for (let i = 0, p = 0; i < data.length; i += 4, p++) {
                 gray[p] = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
             }
+            return { gray, w, h, ratio };
+        }
+
+        function findSquareBlobInGray(gray, w, h, qrExcl, x0, y0, x1, y1, preferX, preferY) {
+            const bx0 = Math.max(2, Math.floor(x0));
+            const by0 = Math.max(2, Math.floor(y0));
+            const bx1 = Math.min(w - 2, Math.ceil(x1));
+            const by1 = Math.min(h - 2, Math.ceil(y1));
+            const rw = bx1 - bx0;
+            const rh = by1 - by0;
+            if (rw < 10 || rh < 10) return null;
+
+            const isInQrBox = (x, y) => qrExcl && x >= qrExcl.x0 && x <= qrExcl.x1 && y >= qrExcl.y0 && y <= qrExcl.y1;
+
+            // Bölgedeki kağıt parlaklığını (80. yüzdelik) hesapla (koyu masa kenarı etkilemesin)
+            const lums = [];
+            for (let y = by0; y < by1; y += 2) {
+                for (let x = bx0; x < bx1; x += 2) {
+                    lums.push(gray[y * w + x]);
+                }
+            }
+            lums.sort((a, b) => a - b);
+            const paperLum = lums.length > 0 ? lums[Math.floor(lums.length * 0.80)] : 200;
+            const darkThresh = Math.min(135, Math.max(55, paperLum * 0.58));
+
+            const visited = new Uint8Array(rw * rh);
+            const minSide = Math.max(5, Math.round(w * 0.011));
+            const maxSide = Math.max(24, Math.round(w * 0.052));
+            const maxDiag = Math.hypot(rw, rh) || 1;
+
+            let bestCandidate = null;
+            let bestScore = -1;
+
+            const queueX = new Int32Array(rw * rh);
+            const queueY = new Int32Array(rw * rh);
+
+            for (let ly = 0; ly < rh; ly++) {
+                for (let lx = 0; lx < rw; lx++) {
+                    const vIdx = ly * rw + lx;
+                    if (visited[vIdx]) continue;
+                    const gx = bx0 + lx;
+                    const gy = by0 + ly;
+                    if (gray[gy * w + gx] >= darkThresh) continue;
+
+                    let head = 0, tail = 0;
+                    queueX[tail] = lx;
+                    queueY[tail] = ly;
+                    tail++;
+                    visited[vIdx] = 1;
+
+                    let minX = gx, maxX = gx, minY = gy, maxY = gy;
+                    let count = 0;
+                    let touchesEdge = false;
+
+                    while (head < tail) {
+                        const cx = queueX[head];
+                        const cy = queueY[head];
+                        head++;
+                        const pgx = bx0 + cx;
+                        const pgy = by0 + cy;
+                        count++;
+                        if (pgx < minX) minX = pgx;
+                        if (pgx > maxX) maxX = pgx;
+                        if (pgy < minY) minY = pgy;
+                        if (pgy > maxY) maxY = pgy;
+                        if (cx === 0 || cy === 0 || cx === rw - 1 || cy === rh - 1) touchesEdge = true;
+
+                        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                        for (const [dx, dy] of dirs) {
+                            const nx = cx + dx, ny = cy + dy;
+                            if (nx >= 0 && nx < rw && ny >= 0 && ny < rh) {
+                                const nIdx = ny * rw + nx;
+                                if (!visited[nIdx] && gray[(by0 + ny) * w + (bx0 + nx)] < darkThresh) {
+                                    visited[nIdx] = 1;
+                                    queueX[tail] = nx;
+                                    queueY[tail] = ny;
+                                    tail++;
+                                }
+                            }
+                        }
+                    }
+
+                    if (touchesEdge && count > maxSide * maxSide * 1.4) continue;
+
+                    const bw = maxX - minX + 1;
+                    const bh = maxY - minY + 1;
+                    if (bw < minSide || bh < minSide || bw > maxSide || bh > maxSide) continue;
+
+                    const aspect = bw / bh;
+                    if (aspect < 0.70 || aspect > 1.42) continue;
+
+                    const fill = count / (bw * bh);
+                    if (fill < 0.50 || fill > 0.97) continue;
+
+                    const cx = (minX + maxX) / 2;
+                    const cy = (minY + maxY) / 2;
+
+                    if (isInQrBox(cx, cy)) continue;
+
+                    const pad = Math.max(3, Math.round(Math.max(bw, bh) * 0.35));
+                    const probes = [
+                        [minX - pad, cy], [maxX + pad, cy], [cx, minY - pad], [cx, maxY + pad],
+                        [minX - pad, minY - pad], [maxX + pad, minY - pad],
+                        [minX - pad, maxY + pad], [maxX + pad, maxY + pad]
+                    ];
+                    let brightProbes = 0, validProbes = 0;
+                    for (const [px, py] of probes) {
+                        const ipx = Math.round(px), ipy = Math.round(py);
+                        if (ipx >= 0 && ipx < w && ipy >= 0 && ipy < h) {
+                            validProbes++;
+                            if (gray[ipy * w + ipx] > darkThresh + 20) brightProbes++;
+                        }
+                    }
+                    const isoRatio = validProbes > 0 ? (brightProbes / validProbes) : 0;
+                    if (isoRatio < 0.72) continue;
+
+                    // Merkez beyaz delik (▣ hedef kare) testi
+                    const icx = Math.round(cx), icy = Math.round(cy);
+                    let centerWhiteCnt = 0, centerTotal = 0;
+                    const cRad = Math.max(1, Math.round(Math.min(bw, bh) * 0.16));
+                    for (let dy = -cRad; dy <= cRad; dy++) {
+                        for (let dx = -cRad; dx <= cRad; dx++) {
+                            const px = icx + dx, py = icy + dy;
+                            if (px >= 0 && px < w && py >= 0 && py < h) {
+                                centerTotal++;
+                                if (gray[py * w + px] > darkThresh + 14) centerWhiteCnt++;
+                            }
+                        }
+                    }
+                    const isHollowTarget = centerTotal > 0 && (centerWhiteCnt / centerTotal) >= 0.32;
+                    const centerBonus = isHollowTarget ? 2.2 : -0.6;
+
+                    const squareness = 1 - Math.abs(1 - aspect);
+                    const distBonus = (preferX !== undefined && preferY !== undefined)
+                        ? 0.45 * (1 - Math.min(1, Math.hypot(cx - preferX, cy - preferY) / maxDiag))
+                        : 0;
+
+                    const score = squareness + isoRatio + fill * 0.45 + centerBonus + distBonus;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestCandidate = { x: cx, y: cy, score, isHollowTarget };
+                    }
+                }
+            }
+
+            return bestCandidate;
+        }
+
+        function autoDetectOMRCorners(img) {
+            const { gray, w, h, ratio } = buildOMRGrayMap(img, 900);
 
             // QR kod bölgesi biliniyorsa ölçeklenmiş koordinatlara çevir (asla QR koda yapışmasın)
             const qrExcl = omrState.qrBox ? {
@@ -7542,160 +7870,8 @@
                 y1: omrState.qrBox.y1 * ratio
             } : null;
 
-            const isInQrBox = (x, y) => qrExcl && x >= qrExcl.x0 && x <= qrExcl.x1 && y >= qrExcl.y0 && y <= qrExcl.y1;
-
-            // Verilen (x0,y0)-(x1,y1) penceresinde izole siyah kare (blob) ara
-            const findSquareBlobInBox = (x0, y0, x1, y1, preferX, preferY) => {
-                const bx0 = Math.max(2, Math.floor(x0));
-                const by0 = Math.max(2, Math.floor(y0));
-                const bx1 = Math.min(w - 2, Math.ceil(x1));
-                const by1 = Math.min(h - 2, Math.ceil(y1));
-                const rw = bx1 - bx0;
-                const rh = by1 - by0;
-                if (rw < 10 || rh < 10) return null;
-
-                // Bölgedeki kağıt parlaklığını (80. yüzdelik) hesapla (koyu masa kenarı etkilemesin)
-                const lums = [];
-                for (let y = by0; y < by1; y += 2) {
-                    for (let x = bx0; x < bx1; x += 2) {
-                        lums.push(gray[y * w + x]);
-                    }
-                }
-                lums.sort((a, b) => a - b);
-                const paperLum = lums.length > 0 ? lums[Math.floor(lums.length * 0.80)] : 200;
-                const darkThresh = Math.min(135, Math.max(55, paperLum * 0.58));
-
-                // Bağlı bileşen (BFS) ile tüm koyu leke/kareleri bul
-                const visited = new Uint8Array(rw * rh);
-                const minSide = Math.max(5, Math.round(w * 0.011));
-                const maxSide = Math.max(24, Math.round(w * 0.048));
-                const maxDiag = Math.hypot(rw, rh) || 1;
-
-                let bestCandidate = null;
-                let bestScore = -1;
-
-                const queueX = new Int32Array(rw * rh);
-                const queueY = new Int32Array(rw * rh);
-
-                for (let ly = 0; ly < rh; ly++) {
-                    for (let lx = 0; lx < rw; lx++) {
-                        const vIdx = ly * rw + lx;
-                        if (visited[vIdx]) continue;
-                        const gx = bx0 + lx;
-                        const gy = by0 + ly;
-                        if (gray[gy * w + gx] >= darkThresh) continue;
-
-                        // BFS başlat
-                        let head = 0, tail = 0;
-                        queueX[tail] = lx;
-                        queueY[tail] = ly;
-                        tail++;
-                        visited[vIdx] = 1;
-
-                        let minX = gx, maxX = gx, minY = gy, maxY = gy;
-                        let sumX = 0, sumY = 0, count = 0;
-                        let touchesEdge = false;
-
-                        while (head < tail) {
-                            const cx = queueX[head];
-                            const cy = queueY[head];
-                            head++;
-                            const pgx = bx0 + cx;
-                            const pgy = by0 + cy;
-                            count++;
-                            sumX += pgx;
-                            sumY += pgy;
-                            if (pgx < minX) minX = pgx;
-                            if (pgx > maxX) maxX = pgx;
-                            if (pgy < minY) minY = pgy;
-                            if (pgy > maxY) maxY = pgy;
-                            if (cx === 0 || cy === 0 || cx === rw - 1 || cy === rh - 1) touchesEdge = true;
-
-                            const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-                            for (const [dx, dy] of dirs) {
-                                const nx = cx + dx, ny = cy + dy;
-                                if (nx >= 0 && nx < rw && ny >= 0 && ny < rh) {
-                                    const nIdx = ny * rw + nx;
-                                    if (!visited[nIdx] && gray[(by0 + ny) * w + (bx0 + nx)] < darkThresh) {
-                                        visited[nIdx] = 1;
-                                        queueX[tail] = nx;
-                                        queueY[tail] = ny;
-                                        tail++;
-                                    }
-                                }
-                            }
-                        }
-
-                        // Masa kenarına / pencere sınırına dayanan dev gölgeleri ele
-                        if (touchesEdge && count > maxSide * maxSide * 1.4) continue;
-
-                        const bw = maxX - minX + 1;
-                        const bh = maxY - minY + 1;
-                        if (bw < minSide || bh < minSide || bw > maxSide || bh > maxSide) continue;
-
-                        const aspect = bw / bh;
-                        if (aspect < 0.70 || aspect > 1.42) continue;
-
-                        const fill = count / (bw * bh);
-                        // Siyah kare (ortasındaki küçük beyaz noktayla birlikte) %55-%96 doluluk oranına sahiptir
-                        if (fill < 0.52 || fill > 0.97) continue;
-
-                        const cx = (minX + maxX) / 2;
-                        const cy = (minY + maxY) / 2;
-
-                        // QR kodun içindeyse kesinlikle ele!
-                        if (isInQrBox(cx, cy)) continue;
-
-                        // Dış çevre izolasyon testi (kare etrafında beyaz boşluk olmalı -> QR/yazı/tablo çizgilerini eler)
-                        const pad = Math.max(3, Math.round(Math.max(bw, bh) * 0.35));
-                        const probes = [
-                            [minX - pad, cy], [maxX + pad, cy], [cx, minY - pad], [cx, maxY + pad],
-                            [minX - pad, minY - pad], [maxX + pad, minY - pad],
-                            [minX - pad, maxY + pad], [maxX + pad, maxY + pad]
-                        ];
-                        let brightProbes = 0, validProbes = 0;
-                        for (const [px, py] of probes) {
-                            const ipx = Math.round(px), ipy = Math.round(py);
-                            if (ipx >= 0 && ipx < w && ipy >= 0 && ipy < h) {
-                                validProbes++;
-                                if (gray[ipy * w + ipx] > darkThresh + 20) brightProbes++;
-                            }
-                        }
-                        const isoRatio = validProbes > 0 ? (brightProbes / validProbes) : 0;
-                        if (isoRatio < 0.72) continue;
-
-                        // Merkez beyaz delik (▣ hedef kare) testi — dolu şık yuvarlaklarını kesin olarak ayırt eder!
-                        const icx = Math.round(cx), icy = Math.round(cy);
-                        let centerWhiteCnt = 0, centerTotal = 0;
-                        const cRad = Math.max(1, Math.round(Math.min(bw, bh) * 0.14));
-                        for (let dy = -cRad; dy <= cRad; dy++) {
-                            for (let dx = -cRad; dx <= cRad; dx++) {
-                                const px = icx + dx, py = icy + dy;
-                                if (px >= 0 && px < w && py >= 0 && py < h) {
-                                    centerTotal++;
-                                    if (gray[py * w + px] > darkThresh + 14) centerWhiteCnt++;
-                                }
-                            }
-                        }
-                        const isHollowTarget = centerTotal > 0 && (centerWhiteCnt / centerTotal) >= 0.35;
-                        const centerBonus = isHollowTarget ? 2.2 : -0.6;
-
-                        // Karelik + doluluk + izolasyon + hedef kare + beklenen köşeye yakınlık skoru
-                        const squareness = 1 - Math.abs(1 - aspect);
-                        const distBonus = (preferX !== undefined && preferY !== undefined)
-                            ? 0.45 * (1 - Math.min(1, Math.hypot(cx - preferX, cy - preferY) / maxDiag))
-                            : 0;
-
-                        const score = squareness + isoRatio + fill * 0.45 + centerBonus + distBonus;
-                        if (score > bestScore) {
-                            bestScore = score;
-                            bestCandidate = { x: cx, y: cy, score, isHollowTarget };
-                        }
-                    }
-                }
-
-                return bestCandidate;
-            };
+            const findSquareBlobInBox = (x0, y0, x1, y1, preferX, preferY) =>
+                findSquareBlobInGray(gray, w, h, qrExcl, x0, y0, x1, y1, preferX, preferY);
 
             // 4 köşe arama penceresi (1:1 kare, uzaktan ve açılı telefon çekimlerini kapsayan geniş pencereler)
             const regions = [
@@ -7716,7 +7892,21 @@
             };
 
             const validCount = found.filter(Boolean).length;
-            if (validCount >= 3) {
+            // Alt köşeler kadrajdan çıktıysa v7 orta referans karelerinden (ml, mr) kurtar
+            if (validCount === 2 && found[0] && found[1] && !found[2] && !found[3]) {
+                const ml = findSquareBlobInBox(0, h * 0.35, w * 0.44, h * 0.68, found[0].x, h * 0.50);
+                const mr = findSquareBlobInBox(w * 0.56, h * 0.35, w, h * 0.68, found[1].x, h * 0.50);
+                if (ml && mr) {
+                    const topDist = Math.hypot(found[1].x - found[0].x, found[1].y - found[0].y);
+                    const avgMidDist = (Math.hypot(ml.x - found[0].x, ml.y - found[0].y) + Math.hypot(mr.x - found[1].x, mr.y - found[1].y)) / 2;
+                    const ratioMid = topDist > 1 ? (avgMidDist / topDist) : 0;
+                    if (ratioMid >= 0.50 && ratioMid <= 0.90) {
+                        found[3] = { x: 2 * ml.x - found[0].x, y: 2 * ml.y - found[0].y, score: 2.0, isHollowTarget: false };
+                        found[2] = { x: 2 * mr.x - found[1].x, y: 2 * mr.y - found[1].y, score: 2.0, isHollowTarget: false };
+                    }
+                }
+            }
+            if (found.filter(Boolean).length >= 3) {
                 for (let idx = 0; idx < 4; idx++) {
                     const othersOk = [0, 1, 2, 3].every(k => k === idx || found[k]);
                     if (!othersOk) continue;
@@ -8425,6 +8615,70 @@
             return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
         }
 
+        function snapCourseBoxOffset(outData, W, H, bx, by, boxW, boxH) {
+            const maxDx = 8;
+            const maxDy = 7;
+            const xMin = 6, xMax = Math.round(boxW) - 6;
+            const yMin = 6, yMax = Math.round(boxH) - 6;
+            if (xMax <= xMin || yMax <= yMin) return { dx: 0, dy: 0 };
+
+            const lumAt = (x, y) => {
+                if (x < 0 || x >= W || y < 0 || y >= H) return 245;
+                const i = (y * W + x) * 4;
+                return 0.299 * outData[i] + 0.587 * outData[i + 1] + 0.114 * outData[i + 2];
+            };
+
+            // Yatay kayma: sol ve sağ dış siyah çerçeveye kilitle
+            const dxScores = [];
+            let bestDx = 0, bestDxCost = Infinity;
+            for (let dx = -maxDx; dx <= maxDx; dx++) {
+                const lx = Math.round(bx + dx);
+                const rx = Math.round(bx + boxW + dx);
+                let sum = 0, cnt = 0;
+                for (let ry = yMin; ry <= yMax; ry += 4) {
+                    const py = Math.round(by + ry);
+                    sum += lumAt(lx, py) + lumAt(rx, py);
+                    cnt += 2;
+                }
+                const avg = cnt > 0 ? sum / cnt : 255;
+                dxScores.push(avg);
+                const cost = avg + Math.abs(dx) * 0.4;
+                if (cost < bestDxCost) {
+                    bestDxCost = cost;
+                    bestDx = dx;
+                }
+            }
+            const sortedDx = [...dxScores].sort((a, b) => a - b);
+            const medDx = sortedDx[Math.floor(sortedDx.length / 2)] || 255;
+            const finalDx = (medDx - sortedDx[0] >= 18) ? bestDx : 0;
+
+            // Dikey kayma: üst ve alt dış siyah çerçeveye kilitle (komşu kutu sınırına taşmaz)
+            const dyScores = [];
+            let bestDy = 0, bestDyCost = Infinity;
+            for (let dy = -maxDy; dy <= maxDy; dy++) {
+                const ty = Math.round(by + dy);
+                const byLine = Math.round(by + boxH + dy);
+                let sum = 0, cnt = 0;
+                for (let rx = xMin; rx <= xMax; rx += 4) {
+                    const px = Math.round(bx + finalDx + rx);
+                    sum += lumAt(px, ty) + lumAt(px, byLine);
+                    cnt += 2;
+                }
+                const avg = cnt > 0 ? sum / cnt : 255;
+                dyScores.push(avg);
+                const cost = avg + Math.abs(dy) * 0.4;
+                if (cost < bestDyCost) {
+                    bestDyCost = cost;
+                    bestDy = dy;
+                }
+            }
+            const sortedDy = [...dyScores].sort((a, b) => a - b);
+            const medDy = sortedDy[Math.floor(sortedDy.length / 2)] || 255;
+            const finalDy = (medDy - sortedDy[0] >= 18) ? bestDy : 0;
+
+            return { dx: finalDx, dy: finalDy };
+        }
+
         async function runOMRScan(opts = {}) {
             if (!omrState.img || !omrState.corners) return;
             const batchSilent = !!opts.batchSilent;
@@ -8445,17 +8699,6 @@
             const scale = 2;
             const W = 595 * scale;
             const H = 842 * scale;
-            const dstPts = [
-                { x: OMR_FRAME.tl.x * scale, y: OMR_FRAME.tl.y * scale },
-                { x: OMR_FRAME.tr.x * scale, y: OMR_FRAME.tr.y * scale },
-                { x: OMR_FRAME.br.x * scale, y: OMR_FRAME.br.y * scale },
-                { x: OMR_FRAME.bl.x * scale, y: OMR_FRAME.bl.y * scale }
-            ];
-
-            const Hmat = computeHomography(dstPts, omrState.corners);
-            const h0 = Hmat[0], h1 = Hmat[1], h2 = Hmat[2];
-            const h3 = Hmat[3], h4 = Hmat[4], h5 = Hmat[5];
-            const h6 = Hmat[6], h7 = Hmat[7], h8 = Hmat[8];
             const warpCnv = document.getElementById('omr-warped-canvas');
             warpCnv.width = W;
             warpCnv.height = H;
@@ -8463,30 +8706,95 @@
             const outImg = wCtx.createImageData(W, H);
             const outData = outImg.data;
 
-            for (let y = 0; y < H; y++) {
-                let numX = h1 * y + h2;
-                let numY = h4 * y + h5;
-                let denom = h7 * y + h8;
-                let di = y * W * 4;
-                for (let x = 0; x < W; x++, di += 4, numX += h0, numY += h3, denom += h6) {
-                    const invD = 1 / denom;
-                    const sx = (numX * invD + 0.5) | 0;
-                    const sy = (numY * invD + 0.5) | 0;
-                    if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
-                        const si = (sy * sw + sx) * 4;
-                        outData[di] = srcData[si];
-                        outData[di + 1] = srcData[si + 1];
-                        outData[di + 2] = srcData[si + 2];
-                        outData[di + 3] = 255;
-                    } else {
-                        outData[di] = 255; outData[di + 1] = 255; outData[di + 2] = 255; outData[di + 3] = 255;
+            // v7 orta nokta referanslarını opsiyonel olarak tespit et (6 noktalı parçalı düzeltme için)
+            let cachedMidPts = null;
+            const detectMidPtsIfNeeded = () => {
+                if (cachedMidPts !== null) return cachedMidPts;
+                const { gray, w: gw, h: gh, ratio } = buildOMRGrayMap(omrState.img, 900);
+                const qrExcl = omrState.qrBox ? {
+                    x0: omrState.qrBox.x0 * ratio,
+                    y0: omrState.qrBox.y0 * ratio,
+                    x1: omrState.qrBox.x1 * ratio,
+                    y1: omrState.qrBox.y1 * ratio
+                } : null;
+                const predMlX = ((omrState.corners[0].x + omrState.corners[3].x) / 2) * ratio;
+                const predMlY = ((omrState.corners[0].y + omrState.corners[3].y) / 2) * ratio;
+                const predMrX = ((omrState.corners[1].x + omrState.corners[2].x) / 2) * ratio;
+                const predMrY = ((omrState.corners[1].y + omrState.corners[2].y) / 2) * ratio;
+                const tolX = gw * 0.055;
+                const tolY = gh * 0.055;
+                const ml = findSquareBlobInGray(gray, gw, gh, qrExcl, predMlX - tolX, predMlY - tolY, predMlX + tolX, predMlY + tolY, predMlX, predMlY);
+                const mr = findSquareBlobInGray(gray, gw, gh, qrExcl, predMrX - tolX, predMrY - tolY, predMrX + tolX, predMrY + tolY, predMrX, predMrY);
+                if (ml && mr && (ml.isHollowTarget || ml.score >= 2.2) && (mr.isHollowTarget || mr.score >= 2.2)) {
+                    cachedMidPts = {
+                        ml: { x: ml.x / ratio, y: ml.y / ratio },
+                        mr: { x: mr.x / ratio, y: mr.y / ratio }
+                    };
+                } else {
+                    cachedMidPts = false;
+                }
+                return cachedMidPts;
+            };
+
+            const applyHomographySlice = (Hmat, yStart, yEnd) => {
+                const h0 = Hmat[0], h1 = Hmat[1], h2 = Hmat[2];
+                const h3 = Hmat[3], h4 = Hmat[4], h5 = Hmat[5];
+                const h6 = Hmat[6], h7 = Hmat[7], h8 = Hmat[8];
+                for (let y = yStart; y < yEnd; y++) {
+                    let numX = h1 * y + h2;
+                    let numY = h4 * y + h5;
+                    let denom = h7 * y + h8;
+                    let di = y * W * 4;
+                    for (let x = 0; x < W; x++, di += 4, numX += h0, numY += h3, denom += h6) {
+                        const invD = 1 / denom;
+                        const sx = (numX * invD + 0.5) | 0;
+                        const sy = (numY * invD + 0.5) | 0;
+                        if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
+                            const si = (sy * sw + sx) * 4;
+                            outData[di] = srcData[si];
+                            outData[di + 1] = srcData[si + 1];
+                            outData[di + 2] = srcData[si + 2];
+                            outData[di + 3] = 255;
+                        } else {
+                            outData[di] = 255; outData[di + 1] = 255; outData[di + 2] = 255; outData[di + 3] = 255;
+                        }
                     }
                 }
-            }
-            wCtx.putImageData(outImg, 0, 0);
+            };
+
+            const warpImageToCanvas = (useV7Frame) => {
+                const frame = useV7Frame ? OMR_FRAME_V7 : OMR_FRAME;
+                const dstCorners = [
+                    { x: frame.tl.x * scale, y: frame.tl.y * scale },
+                    { x: frame.tr.x * scale, y: frame.tr.y * scale },
+                    { x: frame.br.x * scale, y: frame.br.y * scale },
+                    { x: frame.bl.x * scale, y: frame.bl.y * scale }
+                ];
+                if (useV7Frame) {
+                    const mids = detectMidPtsIfNeeded();
+                    if (mids && mids.ml && mids.mr) {
+                        const mlDst = { x: OMR_FRAME_V7.ml.x * scale, y: OMR_FRAME_V7.ml.y * scale };
+                        const mrDst = { x: OMR_FRAME_V7.mr.x * scale, y: OMR_FRAME_V7.mr.y * scale };
+                        const midY = Math.round(mlDst.y);
+                        const Htop = computeHomography([dstCorners[0], dstCorners[1], mrDst, mlDst], [omrState.corners[0], omrState.corners[1], mids.mr, mids.ml]);
+                        const Hbot = computeHomography([mlDst, mrDst, dstCorners[2], dstCorners[3]], [mids.ml, mids.mr, omrState.corners[2], omrState.corners[3]]);
+                        applyHomographySlice(Htop, 0, midY);
+                        applyHomographySlice(Hbot, midY, H);
+                        wCtx.putImageData(outImg, 0, 0);
+                        return;
+                    }
+                }
+                const Hmat = computeHomography(dstCorners, omrState.corners);
+                applyHomographySlice(Hmat, 0, H);
+                wCtx.putImageData(outImg, 0, 0);
+            };
+
+            const hasPreQR = !!(omrState.qrData && omrState.qrData.d && omrState.qrData.d.length > 0);
+            let warpedAsV7 = hasPreQR ? ((omrState.qrData.v || 1) >= 7) : true;
+            warpImageToCanvas(warpedAsV7);
 
             // Eğer ham fotoğrafta QR okunamadıysa, perspektifi düzeltilmiş A4 üzerindeki alt-orta ve alt-sağ QR bölgelerinden 3 katmanlı motorla tekrar oku
-            if (!omrState.qrData || !omrState.qrData.d || omrState.qrData.d.length === 0) {
+            if (!hasPreQR) {
                 const cy = Math.floor(H * 0.74), ch = H - cy;
                 const cx = Math.floor(W * 0.22), cw = Math.floor(W * 0.56);
                 const rx = Math.floor(W * 0.58), rw = W - rx;
@@ -8528,34 +8836,43 @@
                 return;
             }
 
-            // Şıkları Oku (v4 tek sayfa içi form + v2/v3 A4 düzeni + v1 eski formlarla tam uyumlu)
+            const shouldBeV7 = (omrState.qrData.v || 1) >= 7;
+            if (shouldBeV7 !== warpedAsV7) {
+                warpImageToCanvas(shouldBeV7);
+            }
+
+            // Şıkları Oku (v7 yüksek doğruluk düzeni + v4 tek sayfa içi form + v2/v3 A4 + v1 eski formlarla tam uyumlu)
             const courses = omrState.qrData.d;
             const isInlineV4 = omrState.qrData.v === 4 && omrState.qrData.rect;
+            const isV7 = shouldBeV7;
             const isV2 = (omrState.qrData.v || 1) >= 2;
             const useCompact = omrState.qrData.k === 1;
             const cols = 3;
-            const gapX = 18 * scale;
-            const gapY = (isV2 ? (useCompact ? 8 : 12) : (useCompact ? 12 : 18)) * scale;
-            const optHeaderH = isInlineV4 ? (omrState.qrData.rect.hh * scale) : ((isV2 ? (useCompact ? 20 : 24) : (useCompact ? 22 : 26)) * scale);
-            const optRowH = isInlineV4 ? (omrState.qrData.rect.rh * scale) : ((isV2 ? (useCompact ? 13.5 : 18) : (useCompact ? 15 : 19)) * scale);
-            const formMarginX = 44 * scale;
+            const gapX = (isV7 ? 14 : 18) * scale;
+            const gapY = (isV7 ? (useCompact ? 4.5 : 10) : (isV2 ? (useCompact ? 8 : 12) : (useCompact ? 12 : 18))) * scale;
+            const optHeaderH = isInlineV4 ? (omrState.qrData.rect.hh * scale) : ((isV7 ? (useCompact ? 20 : 26) : (isV2 ? (useCompact ? 20 : 24) : (useCompact ? 22 : 26))) * scale);
+            const optRowH = isInlineV4 ? (omrState.qrData.rect.rh * scale) : ((isV7 ? (useCompact ? 13.8 : 17.8) : (isV2 ? (useCompact ? 13.5 : 18) : (useCompact ? 15 : 19))) * scale);
+            const formMarginX = (isV7 ? 48 : 44) * scale;
             const boxW = isInlineV4 ? (omrState.qrData.rect.w * scale) : Math.floor((W - formMarginX * 2 - gapX * (cols - 1)) / cols);
             const boxH = optHeaderH + optRowH * 10;
-            const numColW = 24 * scale;
+            const numColW = (isV7 ? 21 : 24) * scale;
             const optAreaW = boxW - numColW;
             const optStep = optAreaW / 4;
-            const radius = Math.min(6.5 * scale, optRowH * 0.34);
+            const radius = isV7 ? Math.min(6.4 * scale, optRowH * 0.41) : Math.min(6.5 * scale, optRowH * 0.34);
             const sampleR = Math.max(3, Math.round(radius * 0.72));
             const letters = ['A', 'B', 'C', 'D'];
             const threshRatio = omrState.threshold / 100;
 
             const results = [];
-            let curY = isInlineV4 ? (omrState.qrData.rect.y * scale) : ((isV2 ? 58 : 64) * scale);
+            let curY = isInlineV4 ? (omrState.qrData.rect.y * scale) : ((isV7 ? (useCompact ? 46 : 52) : (isV2 ? 58 : 64)) * scale);
             let colIdx = 0;
 
             for (let idx = 0; idx < courses.length; idx++) {
                 const [courseName, keyStr] = courses[idx];
                 const bx = isInlineV4 ? (omrState.qrData.rect.x * scale) : (formMarginX + colIdx * (boxW + gapX));
+                const microOff = snapCourseBoxOffset(outData, W, H, bx, curY, boxW, boxH);
+                const abx = bx + microOff.dx;
+                const aby = curY + microOff.dy;
                 let correct = 0, wrong = 0, empty = 0;
                 const details = [];
 
@@ -8563,14 +8880,14 @@
                 const rowMeasurements = [];
                 const all40Darkness = [];
                 for (let q = 1; q <= 10; q++) {
-                    const ry = curY + optHeaderH + (q - 1) * optRowH;
+                    const ry = aby + optHeaderH + (q - 1) * optRowH;
                     const cy = Math.round(ry + optRowH / 2);
 
                     const bgSamples = [];
                     const bgY0 = Math.max(0, Math.round(ry + 2));
                     const bgY1 = Math.min(H - 1, Math.round(ry + optRowH - 2));
-                    const bgX0 = Math.max(0, Math.round(bx + numColW + 2));
-                    const bgX1 = Math.min(W - 1, Math.round(bx + boxW - 2));
+                    const bgX0 = Math.max(0, Math.round(abx + numColW + 2));
+                    const bgX1 = Math.min(W - 1, Math.round(abx + boxW - 2));
                     for (let py = bgY0; py <= bgY1; py += 2) {
                         for (let px = bgX0; px <= bgX1; px += 3) {
                             const pIdx = (py * W + px) * 4;
@@ -8583,7 +8900,7 @@
 
                     const relDarkness = [];
                     for (let li = 0; li < 4; li++) {
-                        const cx = Math.round(bx + numColW + optStep * (li + 0.5));
+                        const cx = Math.round(abx + numColW + optStep * (li + 0.5));
                         let sumLum = 0, count = 0;
                         for (let dy = -sampleR; dy <= sampleR; dy++) {
                             for (let dx = -sampleR; dx <= sampleR; dx++) {
@@ -8654,7 +8971,7 @@
                     wCtx.lineWidth = 3;
                     if (status === 'invalid') {
                         for (const mIdx of markedIndices) {
-                            const mcx = bx + numColW + optStep * (mIdx + 0.5);
+                            const mcx = abx + numColW + optStep * (mIdx + 0.5);
                             wCtx.beginPath();
                             wCtx.arc(mcx, cy, radius + 2, 0, Math.PI * 2);
                             wCtx.strokeStyle = '#9333ea';
@@ -8662,7 +8979,7 @@
                         }
                     } else if (marked !== '-') {
                         const mIdx = letters.indexOf(marked);
-                        const mcx = bx + numColW + optStep * (mIdx + 0.5);
+                        const mcx = abx + numColW + optStep * (mIdx + 0.5);
                         wCtx.beginPath();
                         wCtx.arc(mcx, cy, radius + 2, 0, Math.PI * 2);
                         wCtx.strokeStyle = status === 'correct' ? '#16a34a' : '#dc2626';
@@ -8671,7 +8988,7 @@
                     if (status !== 'correct' && trueAns !== '-') {
                         const tIdx = letters.indexOf(trueAns);
                         if (tIdx >= 0) {
-                            const tcx = bx + numColW + optStep * (tIdx + 0.5);
+                            const tcx = abx + numColW + optStep * (tIdx + 0.5);
                             wCtx.beginPath();
                             wCtx.arc(tcx, cy, radius + 2, 0, Math.PI * 2);
                             wCtx.strokeStyle = '#d97706';
