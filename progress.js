@@ -1012,7 +1012,7 @@
         ctx.fillStyle = '#64748b';
         ctx.textAlign = 'left';
         ctx.font = `600 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('Hasbî Eğitim Faaliyetleri • Resmî kurum belgesi değildir', m, H - 18 * scale);
+        ctx.fillText('Selçuklu Dijital • Hasbî Dijital Araçlar • Resmî kurum belgesi değildir', m, H - 18 * scale);
         ctx.textAlign = 'right';
         ctx.fillText('Başarı, düzenli gayretin meyvesidir.', W - m, H - 18 * scale);
 
@@ -1194,7 +1194,7 @@
             ctx.fillStyle = '#64748b';
             ctx.textAlign = 'left';
             ctx.font = `600 ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
-            ctx.fillText('Hasbî Eğitim Faaliyetleri • Resmî kurum belgesi değildir', m, H - 15 * scale);
+            ctx.fillText('Selçuklu Dijital • Hasbî Dijital Araçlar • Resmî kurum belgesi değildir', m, H - 15 * scale);
             ctx.textAlign = 'right';
             ctx.fillText(`Sayfa ${page}`, W - m, H - 15 * scale);
 
