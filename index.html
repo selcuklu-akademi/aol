@@ -264,7 +264,7 @@
                 <div class="bg-gradient-to-br from-indigo-50/90 to-white border border-indigo-200/80 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-2xs">
                     <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-extrabold text-[11px] flex items-center justify-center shrink-0 shadow-2xs">2</span>
                     <div class="min-w-0">
-                        <div class="font-bold text-slate-800">Ders &amp; Talebe Seç</div>
+                        <div class="font-bold text-slate-800">Ders &amp; Öğrenci Seç</div>
                         <div class="text-[11px] text-slate-500 truncate">Tekli veya toplu sınıf listesi</div>
                     </div>
                 </div>
@@ -295,7 +295,7 @@
             <div class="w-full max-w-2xl mx-auto md:max-w-none flex flex-col md:sticky md:top-[64px] md:h-[calc(100vh-5rem)]">
               <div class="flex-1 md:overflow-y-auto space-y-3.5 md:pr-1 overscroll-contain pb-2">
                 
-                <!-- 0. Yurt & Talebe Bilgisi Kartı -->
+                <!-- 0. Yurt & Öğrenci Bilgisi Kartı -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div class="px-3.5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
                         <div class="flex items-center gap-2">
@@ -303,7 +303,7 @@
                                 <polygon points="12,1.8 14.3,6.7 19.6,5.2 17.8,10.2 22.2,13.1 17.1,15.3 17.8,20.7 12.8,18.2 9.1,22.1 7.9,16.8 2.6,16.4 6.1,12.2 3.2,7.7 8.5,7.9"/>
                                 <circle cx="12" cy="12" r="3.4"/>
                             </svg>
-                            <h2 class="font-bold text-xs sm:text-sm">Yurt & Talebe Bilgileri</h2>
+                            <h2 class="font-bold text-xs sm:text-sm">Kurum &amp; Öğrenci Bilgileri</h2>
                         </div>
                         <span class="text-[10px] bg-white/20 text-white px-2 py-0.5 rounded-full font-medium">PDF Başlığı</span>
                     </div>
@@ -311,14 +311,14 @@
                         <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_136px] gap-2">
                             <div class="min-w-0">
                                 <label for="dormitory-input" class="block text-xs font-medium text-slate-600 mb-1">
-                                    Yurt / Kurum Adı:
+                                    Kurum Adı:
                                 </label>
                                 <div class="relative">
                                     <svg class="w-4 h-4 text-blue-600 absolute left-2.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
                                         <polygon points="12,2 14.3,6.7 19.6,5.2 17.8,10.2 22,13.1 17.1,15.3 17.8,20.6 12.8,18.2 9.1,22 7.9,16.8 2.6,16.4 6.1,12.2 3.2,7.7 8.5,7.9"/>
                                         <circle cx="12" cy="12" r="3.2"/>
                                     </svg>
-                                    <input type="text" id="dormitory-input" value="" placeholder="Örn: Kurum veya Yurt Adı"
+                                    <input type="text" id="dormitory-input" value="" placeholder="Örn: Kurum Adı"
                                            class="w-full pl-8 pr-7 py-2 text-xs font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:bg-white uppercase transition">
                                     <button type="button" id="btn-clear-dormitory" title="Kurum adını temizle"
                                             class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-200 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center text-[11px] font-bold leading-none transition">×</button>
@@ -337,16 +337,16 @@
                             </div>
                         </div>
 
-                        <!-- Tekli / Toplu Talebe Modu -->
+                        <!-- Tekli / Toplu Öğrenci Modu -->
                         <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-[11px] font-semibold">
-                            <button type="button" id="btn-student-mode-single" class="flex-1 py-1.5 px-2 rounded-lg bg-white text-blue-700 shadow-2xs transition">Tek Talebe</button>
+                            <button type="button" id="btn-student-mode-single" class="flex-1 py-1.5 px-2 rounded-lg bg-white text-blue-700 shadow-2xs transition">Tek Öğrenci</button>
                             <button type="button" id="btn-student-mode-batch" class="flex-1 py-1.5 px-2 rounded-lg text-slate-600 hover:text-slate-900 transition">Toplu Liste (Sınıf)</button>
                         </div>
 
-                        <!-- Tek Talebe Girişi -->
+                        <!-- Tek Öğrenci Girişi -->
                         <div id="student-single-box">
                             <label for="student-input" class="block text-xs font-medium text-slate-600 mb-1">
-                                Talebe Adı Soyadı <span class="text-slate-400 font-normal">(İsteğe bağlı)</span>:
+                                Öğrenci Adı Soyadı <span class="text-slate-400 font-normal">(İsteğe bağlı)</span>:
                             </label>
                             <div class="relative">
                                 <i data-lucide="user" class="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
@@ -358,13 +358,13 @@
                             </p>
                         </div>
 
-                        <!-- Toplu Talebe Girişi (Excel / CSV / Kopyala-Yapıştır) -->
+                        <!-- Toplu Öğrenci Girişi (Excel / CSV / Kopyala-Yapıştır) -->
                         <div id="student-batch-box" class="hidden space-y-2.5">
                             <div class="flex items-center justify-between">
                                 <label for="student-batch-textarea" class="text-xs font-medium text-slate-600">
-                                    Talebe Listesi <span class="text-slate-400 font-normal">(Her satıra 1 kişi)</span>:
+                                    Öğrenci Listesi <span class="text-slate-400 font-normal">(Her satıra 1 kişi)</span>:
                                 </label>
-                                <span id="batch-student-count" class="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">0 Talebe</span>
+                                <span id="batch-student-count" class="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">0 Öğrenci</span>
                             </div>
                             <textarea id="student-batch-textarea" rows="4" placeholder="Excel'den kopyalayıp buraya yapıştırın...&#10;Ali YILDIZ&#10;Mehmet SELÇUK&#10;Ömer BAŞARAN"
                                       class="w-full p-2.5 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:bg-white transition"></textarea>
@@ -382,11 +382,11 @@
                                 <div class="font-bold text-blue-900">Toplu Kitapçık Düzeni (A5 Katlamalı):</div>
                                 <label class="flex items-start gap-2 cursor-pointer text-slate-700">
                                     <input type="radio" name="batch-export-mode" value="full" checked class="mt-0.5 accent-blue-600">
-                                    <span><strong>Herkese İsimli Kitapçık (Varsayılan):</strong> Her talebeye kendi ismiyle tarihli kapaklı A5 kitapçık + isimli A4 optik form.</span>
+                                    <span><strong>Herkese İsimli Kitapçık (Varsayılan):</strong> Her öğrenciye kendi ismiyle tarihli kapaklı A5 kitapçık + isimli A4 optik form.</span>
                                 </label>
                                 <label class="flex items-start gap-2 cursor-pointer text-slate-700">
                                     <input type="radio" name="batch-export-mode" value="forms-only" class="mt-0.5 accent-blue-600">
-                                    <span><strong>Tek Takım (İsimsiz Kitapçık):</strong> 1 takım isimsiz A5 kitapçık (yazıcıdan çoğaltmalık) + her talebeye ayrı isimli A4 optik form.</span>
+                                    <span><strong>Tek Takım (İsimsiz Kitapçık):</strong> 1 takım isimsiz A5 kitapçık (yazıcıdan çoğaltmalık) + her öğrenciye ayrı isimli A4 optik form.</span>
                                 </label>
                             </div>
                         </div>
@@ -680,18 +680,18 @@
                         </div>
                     </div>
 
-                    <!-- Toplu Liste Modu Öğrenci Önizleme Seçici (Yalnızca 2+ talebe varken görünür) -->
+                    <!-- Toplu Liste Modu Öğrenci Önizleme Seçici (Yalnızca 2+ öğrenci varken görünür) -->
                     <div id="batch-preview-student-bar" class="hidden px-3 py-1.5 bg-blue-50/70 border-b border-blue-200/80 flex items-center justify-between gap-2 shrink-0 text-xs">
                         <div class="flex items-center gap-1.5 text-blue-900 font-semibold min-w-0">
                             <i data-lucide="users" class="w-3.5 h-3.5 text-blue-600 shrink-0"></i>
-                            <span class="truncate">Önizlenen Talebe:</span>
+                            <span class="truncate">Önizlenen Öğrenci:</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" id="btn-prev-batch-student" class="p-1 rounded-lg bg-white border border-blue-200 hover:bg-blue-100 text-blue-700 disabled:opacity-35 transition" title="Önceki Talebe">
+                            <button type="button" id="btn-prev-batch-student" class="p-1 rounded-lg bg-white border border-blue-200 hover:bg-blue-100 text-blue-700 disabled:opacity-35 transition" title="Önceki Öğrenci">
                                 <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
                             </button>
                             <select id="select-preview-batch-student" class="text-xs font-bold text-slate-800 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500 max-w-[210px]"></select>
-                            <button type="button" id="btn-next-batch-student" class="p-1 rounded-lg bg-white border border-blue-200 hover:bg-blue-100 text-blue-700 disabled:opacity-35 transition" title="Sonraki Talebe">
+                            <button type="button" id="btn-next-batch-student" class="p-1 rounded-lg bg-white border border-blue-200 hover:bg-blue-100 text-blue-700 disabled:opacity-35 transition" title="Sonraki Öğrenci">
                                 <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                             </button>
                         </div>
@@ -798,7 +798,7 @@
                             </button>
                             <div id="omr-batch-progress" class="hidden p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-semibold text-center"></div>
                             <p class="text-[11px] text-slate-500 leading-relaxed">
-                                Birden fazla form fotoğrafı bırakırsanız hepsi sırayla okunur; 13+ dersli çok sayfalı formlarda aynı talebenin sayfaları otomatik birleşir. Farklı cihazlarda bölüşüp okutulan sonuçlar <strong>Paketi Paylaş / Birleştir</strong> ile tek listede toplanır.
+                                Birden fazla form fotoğrafı bırakırsanız hepsi sırayla okunur; 13+ dersli çok sayfalı formlarda aynı öğrencinin sayfaları otomatik birleşir. Farklı cihazlarda bölüşüp okutulan sonuçlar <strong>Paketi Paylaş / Birleştir</strong> ile tek listede toplanır.
                             </p>
                         </div>
                     </div>
@@ -904,7 +904,7 @@
                                     <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800" id="omr-failed-count-lbl">Okunamayan Kağıtlar (0)</span>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-[10.5px] text-rose-700/90">Tıklayıp talebeyi görün, 4 köşeyi düzeltip tekrar okutun</span>
+                                    <span class="text-[10.5px] text-rose-700/90">Tıklayıp öğrenciyi görün, 4 köşeyi düzeltip tekrar okutun</span>
                                     <button type="button" onclick="clearFailedOmrPages()" class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-white border border-rose-200 text-rose-700 hover:bg-rose-100 transition">Listeyi Temizle</button>
                                 </div>
                             </div>
@@ -912,9 +912,9 @@
                         </div>
                     </div>
 
-                    <!-- Puan & Net Sonuç Tablosu (Bireysel - Sekmeli Talebe Geçişli) -->
+                    <!-- Puan & Net Sonuç Tablosu (Bireysel - Sekmeli Öğrenci Geçişli) -->
                     <div id="omr-results-card" class="hidden bg-white rounded-2xl border-2 border-emerald-200 shadow-sm overflow-hidden">
-                        <!-- Taranan Talebeler Arası Sekme Çubuğu -->
+                        <!-- Taranan Öğrenciler Arası Sekme Çubuğu -->
                         <div id="omr-student-tabs-bar" class="hidden px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto"></div>
                         <div class="px-4 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2">
@@ -967,7 +967,7 @@
                                 </div>
                                 <div class="min-w-0">
                                     <h3 class="font-extrabold text-sm sm:text-base text-white leading-tight">Sınıf Başarı &amp; Sıralama Listesi</h3>
-                                    <p class="text-[11.5px] text-blue-100/90 mt-0.5 truncate" id="omr-class-subtitle">Okutulan her talebe otomatik buraya eklenir ve puanına göre sıralanır.</p>
+                                    <p class="text-[11.5px] text-blue-100/90 mt-0.5 truncate" id="omr-class-subtitle">Okutulan her öğrenci otomatik buraya eklenir ve puanına göre sıralanır.</p>
                                 </div>
                             </div>
                             <button id="btn-omr-clear-class" class="text-[11px] font-semibold bg-white/10 hover:bg-rose-600 text-white/90 hover:text-white border border-white/20 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shrink-0" title="Sınıf listesini temizle">
@@ -1050,7 +1050,7 @@
                                 <thead id="omr-class-ranking-thead">
                                     <tr class="border-b border-slate-200 text-slate-500">
                                         <th class="py-2 pr-2 text-center font-semibold w-10">Sıra</th>
-                                        <th class="py-2 px-2 font-semibold">Talebe Adı Soyadı</th>
+                                        <th class="py-2 px-2 font-semibold">Öğrenci Adı Soyadı</th>
                                         <th class="py-2 px-2 text-center font-semibold">D / Y / B</th>
                                         <th class="py-2 px-2 text-center font-bold text-emerald-800">Geçilen ★</th>
                                         <th class="py-2 px-2 text-center font-bold text-slate-900">Ortalama</th>
@@ -1442,7 +1442,7 @@
                         <i data-lucide="trending-up" class="w-8 h-8"></i>
                     </div>
 
-                    <h2 class="text-xl font-extrabold text-slate-900 mb-2">Talebe Gelişim &amp; Deneme Kıyaslama Merkezi</h2>
+                    <h2 class="text-xl font-extrabold text-slate-900 mb-2">Öğrenci Gelişim &amp; Deneme Kıyaslama Merkezi</h2>
                     <p class="text-sm text-slate-500 mb-6 max-w-lg mx-auto">
                         Farklı tarihlerde okuttuğunuz deneme sınavlarını <strong>Arşive Kaydet</strong> ile buraya ekleyin veya önceden paylaştığınız <strong>Optik Sonuç Paketlerini (.txt / .json)</strong> sürükleyip bırakın; yükseliş, düşüş ve geçme barajı takibini tek ekranda görün.
                     </p>
@@ -1460,7 +1460,7 @@
                         </div>
                         <div class="flex flex-col items-center gap-1">
                             <i data-lucide="line-chart" class="w-4 h-4 text-blue-600"></i>
-                            <span class="font-semibold text-slate-700">Sınıf &amp; Talebe Grafiği</span>
+                            <span class="font-semibold text-slate-700">Sınıf &amp; Öğrenci Grafiği</span>
                             <span class="text-[11px]">50 puan barajlı trend çizgisi</span>
                         </div>
                         <div class="flex flex-col items-center gap-1">
@@ -1483,7 +1483,7 @@
                             </div>
                             <div>
                                 <h2 class="font-extrabold text-sm sm:text-base text-white">Sınıf Gelişim &amp; Sınav Kıyaslama Panosu</h2>
-                                <p class="text-[11.5px] text-rose-100/90">Sınavları sıralayabilir, tikleyip kıyaslamaya dahil edebilir, herhangi bir talebeye tıklayıp bireysel grafiğini indirebilirsiniz.</p>
+                                <p class="text-[11.5px] text-rose-100/90">Sınavları sıralayabilir, tikleyip kıyaslamaya dahil edebilir, herhangi bir öğrenciye tıklayıp bireysel grafiğini indirebilirsiniz.</p>
                             </div>
                         </div>
                         <button type="button" id="btn-prog-clear-all" class="text-[11px] font-semibold bg-white/10 hover:bg-rose-600 text-white/90 hover:text-white border border-white/20 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shrink-0" title="Tüm arşivi temizle">
@@ -1581,7 +1581,7 @@
                     <canvas id="progress-trend-canvas" class="w-full block"></canvas>
                 </div>
 
-                <!-- Talebe Bazlı Gelişim & Kıyaslama Tablosu -->
+                <!-- Öğrenci Bazlı Gelişim & Kıyaslama Tablosu -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div class="p-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -1592,7 +1592,7 @@
                             <button type="button" data-prog-filter="flat" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition">Sabit / Tek Sınav</button>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <input type="text" id="progress-search-input" placeholder="Talebe ara..." class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-rose-500 w-44">
+                            <input type="text" id="progress-search-input" placeholder="Öğrenci ara..." class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-rose-500 w-44">
                             <select id="progress-sort-select" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:border-rose-500">
                                 <option value="latest">Son Puana Göre</option>
                                 <option value="gain">En Çok Yükselene Göre</option>
@@ -1649,11 +1649,11 @@
                 </section>
                 <section class="space-y-1">
                     <h4 class="font-extrabold text-slate-900">3. Gizlilik, Kişisel Veriler (6698 sayılı KVKK &amp; GDPR)</h4>
-                    <p>Yüklenen PDF’ler, kamera/optik form fotoğrafları, talebe adları, Excel sınıf listeleri ve sınav karneleri <strong>hiçbir sunucuya gönderilmez</strong>; tamamen kullanıcının kendi cihaz belleğinde işlenir. İsteğe bağlı hatırlama/başarı kayıtları yalnızca kullanıcının kendi tarayıcısında (<code>localStorage</code>) tutulur ve tek tıkla silinebilir. Reklam veya profil çerezi kullanılmaz. Anonim ziyaret istatistiği (Google Analytics 4, IP maskelenmiş) yalnızca açık onayınızla (“Kabul Et”) etkinleştirilir; onay vermeden analiz çerezi yerleştirilmez ve tercihinizi dilediğiniz an değiştirebilirsiniz.</p>
+                    <p>Yüklenen PDF’ler, kamera/optik form fotoğrafları, öğrenci adları, Excel sınıf listeleri ve sınav karneleri <strong>hiçbir sunucuya gönderilmez</strong>; tamamen kullanıcının kendi cihaz belleğinde işlenir. İsteğe bağlı hatırlama/başarı kayıtları yalnızca kullanıcının kendi tarayıcısında (<code>localStorage</code>) tutulur ve tek tıkla silinebilir. Reklam veya profil çerezi kullanılmaz. Anonim ziyaret istatistiği (Google Analytics 4, IP maskelenmiş) yalnızca açık onayınızla (“Kabul Et”) etkinleştirilir; onay vermeden analiz çerezi yerleştirilmez ve tercihinizi dilediğiniz an değiştirebilirsiniz.</p>
                 </section>
                 <section class="space-y-1">
                     <h4 class="font-extrabold text-slate-900">4. Hak İhlali ve KVKK Bildirimi (Uyar-Kaldır / Notice &amp; Takedown)</h4>
-                    <p>Herhangi bir kurum, hak sahibi veya ilgili kişi tarafından telif, marka, içerik veya KVKK yönünden bildirimde bulunulması hâlinde, <a href="mailto:mera006@gmail.com" class="text-blue-700 font-semibold underline">mera006@gmail.com</a> e-posta adresine veya <a href="https://github.com/selcuklu-akademi" target="_blank" rel="noopener" class="text-blue-700 font-semibold underline">github.com/selcuklu-akademi</a> üzerinden iletilen talepler en geç 72 saat içinde incelenerek gerekli düzenleme veya kaldırma işlemi derhâl yerine getirilir.</p>
+                    <p>Herhangi bir kurum, hak sahibi veya ilgili kişi tarafından telif, marka, içerik veya KVKK yönünden bildirimde bulunulması hâlinde, <a href="mailto:mera006@gmail.com" class="text-blue-700 font-semibold underline">mera006@gmail.com</a> e-posta adresine iletilen talepler en geç 72 saat içinde incelenerek gerekli düzenleme veya kaldırma işlemi derhâl yerine getirilir.</p>
                 </section>
                 <section class="space-y-1 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
                     <p>Açık kaynak altyapı bileşenleri: PDF.js (Apache-2.0), jsPDF (MIT), pdf-lib (MIT), jsQR (Apache-2.0), xlsx-js-style (Apache-2.0), qrcode-generator (MIT), Lucide Icons (ISC), Tailwind CSS (MIT).</p>
@@ -1898,7 +1898,7 @@
         <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
             <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                    <h3 id="prog-st-modal-name" class="font-extrabold text-sm sm:text-base truncate">Talebe Gelişim Raporu</h3>
+                    <h3 id="prog-st-modal-name" class="font-extrabold text-sm sm:text-base truncate">Öğrenci Gelişim Raporu</h3>
                     <p id="prog-st-modal-meta" class="text-[11px] text-blue-200 truncate mt-0.5"></p>
                 </div>
                 <button type="button" id="prog-st-modal-close" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0">✕</button>
@@ -3150,7 +3150,7 @@
 
             ctx.fillStyle = '#475569';
             ctx.font = `600 ${Math.round(9.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText('Bireysel Eğitim ve Sınava Hazırlık Kitapçığı • Resmî Sınav Belgesi Değildir', pageW / 2, 167 * scale);
+            ctx.fillText('Bireysel Çalışma ve Pratik Kitapçığı • Resmî Sınav Belgesi Değildir', pageW / 2, 167 * scale);
 
             // Yatay ayırıcı çizgi
             ctx.strokeStyle = '#0f172a';
@@ -3205,7 +3205,7 @@
                 bandY + 53 * scale
             );
 
-            // Talebe Adı Soyadı Kutusu (Toner dostu beyaz zemin)
+            // Öğrenci Adı Soyadı Kutusu (Toner dostu beyaz zemin)
             const stBoxY = 304 * scale;
             const stBoxH = 62 * scale;
             ctx.fillStyle = '#ffffff';
@@ -3216,7 +3216,7 @@
 
             ctx.fillStyle = '#64748b';
             ctx.font = `700 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText('TALEBE ADI SOYADI', pageW / 2, stBoxY + 18 * scale);
+            ctx.fillText('ÖĞRENCİ ADI SOYADI', pageW / 2, stBoxY + 18 * scale);
 
             ctx.fillStyle = '#0f172a';
             ctx.font = `800 ${Math.round(15 * scale)}px Inter, sans-serif`;
@@ -3414,7 +3414,7 @@
                 ctx.fillStyle = '#64748b';
                 ctx.textAlign = 'center';
                 ctx.font = `600 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
-                ctx.fillText('Sınav bitiminde cevaplarınızı kontrol etmek için bireysel eğitim amaçlı hazırlanmıştır.', pageW / 2, pageH - 22 * scale);
+                ctx.fillText('Sınav bitiminde cevaplarınızı kontrol etmek için bireysel çalışma amaçlı hazırlanmıştır.', pageW / 2, pageH - 22 * scale);
 
                 return { cnv, ctx, curY: headY + headH + 18 * scale };
             };
@@ -3580,7 +3580,7 @@
             const rightStart = canvasW - marginX - rightW;
 
             // Orta: İnce evrensel telif ve bireysel çalışma şerhi (sol ve sağ metinle çakışmayı sıfırlayan dinamik yerleşim)
-            const centerText = 'Bireysel eğitim amaçlıdır • İçeriğin telifi hak sahibine aittir';
+            const centerText = 'Bireysel çalışma amaçlıdır • İçeriğin telifi hak sahibine aittir';
             const padGap = 12 * scale;
             const availMidW = (rightStart - padGap) - (leftEnd + padGap);
             if (availMidW > 80 * scale) {
@@ -5785,7 +5785,7 @@
 
             ctx.drawImage(cleanBodyCanvas, 0, 0, cleanBodyCanvas.width, cleanBodyCanvas.height, offX, offY, drawW, drawH);
 
-            // Üst banner alanını temizle ve tam A4 genişliğinde ilgili talebe adıyla yeniden çiz (soru sayfalarında marka reklamı basılmaz)
+            // Üst banner alanını temizle ve tam A4 genişliğinde ilgili öğrenci adıyla yeniden çiz (soru sayfalarında marka reklamı basılmaz)
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, a4W, 36 * scale);
             drawDormitoryHeaderBanner(ctx, a4W, scale, overrideStudentName, { showBrand: false });
@@ -5860,7 +5860,7 @@
                 }
 
                 // Sayfa Altına İri QR Kod + Yan Boşluklara Kodlama Rehberi (SIFIR çakışma)
-                // QR payload içine daima saf talebe adı yazılır (Sayfa 1/2 birleştirmenin talebe bazlı eşleşmesi için)
+                // QR payload içine daima saf öğrenci adı yazılır (Sayfa 1/2 birleştirmenin öğrenci bazlı eşleşmesi için)
                 drawOMRQrFooter(current.ctx, pageW, pageH, scale, pageCourses, useCompact, overrideStudentName, {
                     pageNum,
                     totalPages: totalOpticPages
@@ -5966,12 +5966,12 @@
                     cleanedQuestionCanvases.push({ pNum, canvas: cleanCanvas });
                 }
 
-                // 2. TOPLU TALEBE MODU vs TEK TALEBE MODU
+                // 2. TOPLU ÖĞRENCİ MODU vs TEK ÖĞRENCİ MODU
                 const coursesForOptic = selectedCourses.length > 0 ? selectedCourses : [null];
 
                 if (isBatchMode) {
                     if (batchExportMode === 'forms-only') {
-                        // Ekonomik Mod: 1 takım genel soru sayfası + her talebeye özel QR'lı optik form
+                        // Ekonomik Mod: 1 takım genel soru sayfası + her öğrenciye özel QR'lı optik form
                         for (const item of cleanedQuestionCanvases) {
                             const a4Cnv = renderQuestionPageToA4(item.canvas, scale, '');
                             addA4CanvasToDoc(a4Cnv);
@@ -5991,7 +5991,7 @@
                             }
                         }
                     } else {
-                        // Tam Kitapçık Modu: Her talebe için isimli soru sayfaları + kişiye özel QR'lı optik form
+                        // Tam Kitapçık Modu: Her öğrenci için isimli soru sayfaları + kişiye özel QR'lı optik form
                         for (let sIdx = 0; sIdx < state.batchStudents.length; sIdx++) {
                             const stName = state.batchStudents[sIdx];
                             const pct = Math.round(((state.selectedPages.length + sIdx + 1) / totalPrepSteps) * 100);
@@ -6012,7 +6012,7 @@
                         }
                     }
                 } else {
-                    // Tek Talebe Modu: Tüm soru sayfaları temiz çıkar; optik form tek ders olsa bile ayrı temiz A4 sayfasına açılır
+                    // Tek Öğrenci Modu: Tüm soru sayfaları temiz çıkar; optik form tek ders olsa bile ayrı temiz A4 sayfasına açılır
                     for (let i = 0; i < cleanedQuestionCanvases.length; i++) {
                         const { canvas } = cleanedQuestionCanvases[i];
                         const a4Cnv = renderQuestionPageToA4(canvas, scale, state.studentName);
@@ -6080,8 +6080,8 @@
                 if (isBatchMode) {
                     const modeTag = batchExportMode === 'forms-only' ? 'Toplu Optik Formlar' : 'Toplu Sınav Kitapçığı';
                     outName = dormClean
-                        ? `${dormClean} - ${modeTag} (${state.batchStudents.length} Talebe, ${selectedCourses.length} Ders).pdf`
-                        : `AÖL ${modeTag} (${state.batchStudents.length} Talebe, ${selectedCourses.length} Ders).pdf`;
+                        ? `${dormClean} - ${modeTag} (${state.batchStudents.length} Öğrenci, ${selectedCourses.length} Ders).pdf`
+                        : `AÖL ${modeTag} (${state.batchStudents.length} Öğrenci, ${selectedCourses.length} Ders).pdf`;
                 } else {
                     const studentFormatted = formatStudentName(state.studentName);
                     if (studentFormatted) {
@@ -6108,7 +6108,7 @@
 
                 doc.save(outName);
                 showToast(isBatchMode
-                    ? `${state.batchStudents.length} talebe için toplu A4 PDF başarıyla oluşturuldu!`
+                    ? `${state.batchStudents.length} öğrenci için toplu A4 PDF başarıyla oluşturuldu!`
                     : 'Temiz A4 PDF başarıyla oluşturuldu ve indirildi!', 'success');
             } catch (err) {
                 console.error(err);
@@ -6399,7 +6399,7 @@
             renderSelectedCoursesSummary();
             renderBlankFormPreview();
             updateSmartAnswerPreview();
-            showToast('Seçili dersler ve talebe adı temizlendi (yüklü PDF\'ler korundu).', 'info');
+            showToast('Seçili dersler ve öğrenci adı temizlendi (yüklü PDF\'ler korundu).', 'info');
         });
 
         const sliderRed = document.getElementById('slider-red-threshold');
@@ -6586,7 +6586,7 @@
             el.compareHandle.style.left = `${pct}%`;
         });
 
-        // Çıktı Öncesi Zorunlu Kimlik (Kurum VEYA Talebe) + Evrensel Telif Onayı Kontrolü
+        // Çıktı Öncesi Zorunlu Kimlik (Kurum VEYA Öğrenci) + Evrensel Telif Onayı Kontrolü
         function validateBeforeExport(opts = {}) {
             const requireIdentity = opts.requireIdentity !== false;
             if (requireIdentity) {
@@ -6594,7 +6594,7 @@
                 const hasSingleStudent = state.studentMode !== 'batch' && (state.studentName || '').trim().length >= 2;
                 const hasBatchStudents = state.studentMode === 'batch' && state.batchStudents.length > 0;
                 if (!hasDorm && !hasSingleStudent && !hasBatchStudents) {
-                    showToast('Çıktı alabilmek için Kurum/Yurt Adı veya Talebe Adı alanlarından en az birini yazmalısınız.', 'warning');
+                    showToast('Çıktı alabilmek için Kurum Adı veya Öğrenci Adı alanlarından en az birini yazmalısınız.', 'warning');
                     const targetEl = state.studentMode === 'batch'
                         ? document.getElementById('student-batch-textarea')
                         : (el.dormitoryInput || el.studentInput);
@@ -6688,7 +6688,7 @@
                 const dormClean = (state.dormitoryName || 'AOL').trim();
                 const dStr = getFormattedExamDate();
                 const outName = isBatchMode
-                    ? sanitize(`${dStr} - ${dormClean} - Optik Formlar A4 (${studentList.length} Talebe, ${selectedCourses.length} Ders).pdf`)
+                    ? sanitize(`${dStr} - ${dormClean} - Optik Formlar A4 (${studentList.length} Öğrenci, ${selectedCourses.length} Ders).pdf`)
                     : sanitize(`${dStr} - ${formatStudentName(state.studentName) || dormClean} - Optik Form A4 (${selectedCourses.length} Ders).pdf`);
 
                 const pdfBlob = doc.output('blob');
@@ -6702,7 +6702,7 @@
                 if (collectOnly) return fileEntry;
                 el.exportModal.classList.add('hidden');
                 presentExportOutput({
-                    title: `A4 Optik Formlar (${studentList.length} Talebe)`,
+                    title: `A4 Optik Formlar (${studentList.length} Öğrenci)`,
                     files: [fileEntry],
                     toastMessage: `${studentList.length} adet A4 Optik Form başarıyla indirildi!`
                 });
@@ -6914,7 +6914,7 @@
                 const dStr = getFormattedExamDate();
                 const ansTag = includeBookletAnswers ? 'Cevaplı, ' : '';
                 const outName = isBatchMode
-                    ? sanitize(`${dStr} - ${dormClean} - A5 Kitapçık (${ansTag}${batchExportMode === 'full' ? state.batchStudents.length + ' Talebe, ' : ''}${selectedCourses.length} Ders).pdf`)
+                    ? sanitize(`${dStr} - ${dormClean} - A5 Kitapçık (${ansTag}${batchExportMode === 'full' ? state.batchStudents.length + ' Öğrenci, ' : ''}${selectedCourses.length} Ders).pdf`)
                     : sanitize(`${dStr} - ${stFmt || dormClean} - A5 Kitapçık (${ansTag}${selectedCourses.length} Ders).pdf`);
 
                 const pdfBlob = doc.output('blob');
@@ -7836,7 +7836,7 @@
             const suspectNote = suspectCount > 0 ? ` (${suspectCount} kağıtta ⚠ hizalama kontrolü önerilir)` : '';
             if (failCount === 0) {
                 if (mergedPagesCount > 0) {
-                    showToast(`${successCount} sayfa okundu; ${mergedPagesCount} devam sayfası otomatik birleştirildi (${omrState.classRecords.length} talebe)!${suspectNote}`, suspectCount > 0 ? 'warning' : 'success');
+                    showToast(`${successCount} sayfa okundu; ${mergedPagesCount} devam sayfası otomatik birleştirildi (${omrState.classRecords.length} öğrenci)!${suspectNote}`, suspectCount > 0 ? 'warning' : 'success');
                 } else {
                     showToast(`${successCount} form okundu ve Sınıf Sıralama Listesine eklendi!${suspectNote}`, suspectCount > 0 ? 'warning' : 'success');
                 }
@@ -8591,7 +8591,7 @@
                     badge.textContent = 'QR Okundu ✓';
                     badge.className = 'text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full';
                     metaBox.innerHTML = `
-                        <div class="font-bold text-slate-800">${parsed.s || 'Talebe Adı Belirtilmemiş'}</div>
+                        <div class="font-bold text-slate-800">${parsed.s || 'Öğrenci Adı Belirtilmemiş'}</div>
                         <div class="text-slate-600">${parsed.d.length} Ders • Cevap anahtarları QR koddan otomatik yüklendi.</div>
                     `;
                     return true;
@@ -8693,7 +8693,7 @@
                 return true;
             }
 
-            // QR okunamadıysa başka derslerle yanlış puanlama (Talebe #45 / #10 hatası) yapma; doğrudan kullanıcıya bildir
+            // QR okunamadıysa başka derslerle yanlış puanlama (Öğrenci #45 / #10 hatası) yapma; doğrudan kullanıcıya bildir
             badge.textContent = 'QR Okunamadı ✕';
             badge.className = 'text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full';
             metaBox.innerHTML = `
@@ -9305,15 +9305,15 @@
                 }
             }
 
-            // Taranan talebenin ham fotoğrafı, 4 köşe koordinatı, QR verisi ve sonuç canvas'ını sayfa bazlı kaydet
-            // (Çok sayfalı formlarda aynı talebenin 1. ve 2. sayfaları arasında geçiş yapılıp düzeltilebilsin)
+            // Taranan öğrencinin ham fotoğrafı, 4 köşe koordinatı, QR verisi ve sonuç canvas'ını sayfa bazlı kaydet
+            // (Çok sayfalı formlarda aynı öğrencinin 1. ve 2. sayfaları arasında geçiş yapılıp düzeltilebilsin)
             if (omrState.currentRecord && omrState.img) {
                 const snapCnv = document.createElement('canvas');
                 snapCnv.width = warpCnv.width;
                 snapCnv.height = warpCnv.height;
                 snapCnv.getContext('2d').drawImage(warpCnv, 0, 0);
 
-                // Alt film şeridi için hafif 110px önizleme thumbnail üret (60 talebede bile belleği yormaz)
+                // Alt film şeridi için hafif 110px önizleme thumbnail üret (60 öğrencide bile belleği yormaz)
                 const thumbCnv = document.createElement('canvas');
                 thumbCnv.width = 110;
                 thumbCnv.height = Math.round(110 * (warpCnv.height / Math.max(1, warpCnv.width)));
@@ -9395,7 +9395,7 @@
 
         function analyzeStudentPerformance(record) {
             const results = record.results || [];
-            const firstName = (record.studentName || 'Değerli Talebemiz').split(' ')[0];
+            const firstName = (record.studentName || 'Değerli Öğrencimiz').split(' ')[0];
             const strong = results.filter(r => r.score >= 60).sort((a, b) => b.score - a.score);
             const passedMid = results.filter(r => r.score >= 50 && r.score < 60);
             const weak = results.filter(r => r.score < 50).sort((a, b) => a.score - b.score);
@@ -9573,7 +9573,7 @@
         function buildStudentRecord(results) {
             let rawName = (omrState.qrData?.s || '').trim();
             const rawDorm = ((omrState.qrData && omrState.qrData.dorm) ? omrState.qrData.dorm : '').trim();
-            // QR'da talebe adı boş ama üst başlıkta kurum adı yerine doğrudan kişi adı yazılmışsa (ör. "ARİFE SERRA OCAK") onu isim olarak al
+            // QR'da öğrenci adı boş ama üst başlıkta kurum adı yerine doğrudan kişi adı yazılmışsa (ör. "ARİFE SERRA OCAK") onu isim olarak al
             if (!rawName && rawDorm && !/(YURDU|YURT|KURSU|KURS|LİSESİ|LİSE|OKULU|OKUL|AKADEMİ|DERNEĞİ|VAKFI|MERKEZİ|SINAVI|DENEME|AÖL)/i.test(rawDorm)) {
                 rawName = rawDorm;
             }
@@ -9584,12 +9584,12 @@
             let studentName = rawName;
             let forcedId = null;
             if (!isNamed && editingRec) {
-                // Seçili mevcut isimsiz kayıt (ör. Talebe #40) yeniden okutuluyorsa yeni numara üretme, doğrudan o kaydı güncelle
+                // Seçili mevcut isimsiz kayıt (ör. Öğrenci #40) yeniden okutuluyorsa yeni numara üretme, doğrudan o kaydı güncelle
                 studentName = editingRec.studentName;
                 forcedId = editingRec.id;
                 isNamed = !!editingRec.isNamed;
             } else if (!isNamed) {
-                studentName = `Talebe #${omrState.classRecords.length + 1}`;
+                studentName = `Öğrenci #${omrState.classRecords.length + 1}`;
             }
             const now = new Date();
             const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -9730,7 +9730,7 @@
 
             if (rest.length === 0) return out;
 
-            // 2. Kalan talebeler için öğrenci sayısına ve kredi dağılımına göre dinamik dengeli kulvarlar (1–5 kulvar)
+            // 2. Kalan öğrenciler için öğrenci sayısına ve kredi dağılımına göre dinamik dengeli kulvarlar (1–5 kulvar)
             const byCredit = new Map();
             for (const r of rest) {
                 const tc = Number(r.totalCredits) || 0;
@@ -9989,7 +9989,7 @@
                 badge.className = 'text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full';
                 metaBox.innerHTML = `
                     <div class="font-bold text-rose-800">${item.label}</div>
-                    <div class="text-rose-700 text-[11px] mt-0.5">${item.reason}. Önizlemeden talebenin adını görebilir, 4 köşeyi siyah karelere oturtup <b>Formu Oku ve Puanla</b> ile tekrar deneyebilirsiniz.</div>
+                    <div class="text-rose-700 text-[11px] mt-0.5">${item.reason}. Önizlemeden öğrencinin adını görebilir, 4 köşeyi siyah karelere oturtup <b>Formu Oku ve Puanla</b> ile tekrar deneyebilirsiniz.</div>
                 `;
             }
 
@@ -10145,7 +10145,7 @@
             }
             bar.classList.remove('hidden');
             const activeId = omrState.currentRecord?.id;
-            bar.innerHTML = `<span class="text-[10px] font-bold text-slate-500 shrink-0 mr-1">Talebeler:</span>` +
+            bar.innerHTML = `<span class="text-[10px] font-bold text-slate-500 shrink-0 mr-1">Öğrenciler:</span>` +
                 recs.map((rec, idx) => {
                     const isActive = rec.id === activeId;
                     const pageCount = (rec.pageSignatures && rec.pageSignatures.length > 1) ? rec.pageSignatures.length : 1;
@@ -10245,7 +10245,7 @@
             displayStudentRecordInCard(rec);
             renderStudentTabsBar();
 
-            // Üstteki Optik Form, 4 Köşe Hizalama, QR Bilgisi ve Hassasiyet ayarını da bu talebeye geçir
+            // Üstteki Optik Form, 4 Köşe Hizalama, QR Bilgisi ve Hassasiyet ayarını da bu öğrenciye geçir
             const bucket = omrState.studentMedia[id];
             if (bucket && Array.isArray(bucket.pages) && bucket.pages.length > 0) {
                 const idx = (bucket.activePageIdx >= 0 && bucket.activePageIdx < bucket.pages.length)
@@ -10298,7 +10298,7 @@
                 const hasMultipleTiers = tiers.length >= 2;
                 if (!hasMultipleTiers) {
                     const tierLbl = tiers.length === 1 ? ` • ${tiers[0].label}` : '';
-                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tüm Sınıf (${allRecs.length} Talebe${tierLbl})</span>`;
+                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tüm Sınıf (${allRecs.length} Öğrenci${tierLbl})</span>`;
                 } else {
                     const allActive = omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
                     const tierHtml = tiers.map(t => {
@@ -10363,14 +10363,14 @@
                 const cAvg = activeRecs.length > 0
                     ? (activeRecs.reduce((s, r) => s + (r.results.find(x => x.courseName === selectedCourse)?.score || 0), 0) / activeRecs.length).toFixed(1).replace('.', ',')
                     : '0,0';
-                subtitle.textContent = `${selectedCourse} Dersi Sıralaması • ${activeRecs.length} Talebe • Ders Ortalaması: ${cAvg} Puan`;
+                subtitle.textContent = `${selectedCourse} Dersi Sıralaması • ${activeRecs.length} Öğrenci • Ders Ortalaması: ${cAvg} Puan`;
             } else if (viewMode === 'tier' && activeTier) {
                 const ruleTxt = activeTier.isStars ? 'Ortalama Puan → Kazanılan Kredi' : 'Kazanılan Kredi → Ortalama Puan';
-                subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Sıralama: ${ruleTxt}`;
+                subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Öğrenci • Ort. Kredi: ${classCreditAvg} • Sıralama: ${ruleTxt}`;
             } else if (viewMode === 'group') {
-                subtitle.textContent = `${activeRecs.length} Talebe (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Ortalama Puan`;
+                subtitle.textContent = `${activeRecs.length} Öğrenci (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Ortalama Puan`;
             } else {
-                subtitle.textContent = `${allRecs.length} Talebe • Ort. Kredi: ${classCreditAvg} • Genel Ort: ${classAvg} Puan • Sıralama: Kazanılan Kredi → Ortalama Puan`;
+                subtitle.textContent = `${allRecs.length} Öğrenci • Ort. Kredi: ${classCreditAvg} • Genel Ort: ${classAvg} Puan • Sıralama: Kazanılan Kredi → Ortalama Puan`;
             }
 
             // Üstteki indirme butonları ve ders filtresi kısayolunu aktif seçime göre canlı güncelle
@@ -10382,7 +10382,7 @@
             if (viewMode === 'course') {
                 const shortC = selectedCourse.length > 15 ? selectedCourse.slice(0, 14) + '…' : selectedCourse;
                 if (rankPdfTitle) rankPdfTitle.textContent = `${shortC} PDF`;
-                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} talebe • Ders sıralaması`;
+                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} öğrenci • Ders sıralaması`;
                 if (excelSub) excelSub.textContent = `${shortC} + Tüm sınıf`;
                 if (quickPdfBtn && quickPdfLbl) {
                     quickPdfLbl.textContent = `${shortC} PDF`;
@@ -10390,17 +10390,17 @@
                 }
             } else if (viewMode === 'tier' && activeTier) {
                 if (rankPdfTitle) rankPdfTitle.textContent = `${activeTier.label} PDF`;
-                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} talebe • Kulvar sıralaması`;
+                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} öğrenci • Kulvar sıralaması`;
                 if (excelSub) excelSub.textContent = 'Detaylı puan tablosu';
                 quickPdfBtn?.classList.add('hidden');
             } else if (viewMode === 'group' && groups.length > 1) {
                 if (rankPdfTitle) rankPdfTitle.textContent = 'Grup PDF İndir';
-                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} talebe • Grup tablosu`;
+                if (rankPdfSub) rankPdfSub.textContent = `${activeRecs.length} öğrenci • Grup tablosu`;
                 if (excelSub) excelSub.textContent = 'Detaylı puan tablosu';
                 quickPdfBtn?.classList.add('hidden');
             } else {
                 if (rankPdfTitle) rankPdfTitle.textContent = 'Sıralama PDF';
-                if (rankPdfSub) rankPdfSub.textContent = `Tüm sınıf (${allRecs.length} talebe)`;
+                if (rankPdfSub) rankPdfSub.textContent = `Tüm sınıf (${allRecs.length} öğrenci)`;
                 if (excelSub) excelSub.textContent = 'Detaylı puan tablosu';
                 quickPdfBtn?.classList.add('hidden');
             }
@@ -10448,7 +10448,7 @@
                         </button>`;
                     }).join('') + `</div>`;
             } else if ((viewMode === 'summary' || viewMode === 'tier') && statEntries.length > 8) {
-                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> okundu. Talebeler <strong>Kazanılan Kredi → Ortalama Puan</strong> sırasına dizildi; tek bir dersin sıralamasını görmek için sağ üstteki <strong>Derse Göre</strong> menüsünü kullanabilirsiniz.</span>`;
+                subjBox.innerHTML = `<span class="text-slate-600 font-medium">Toplam <strong>${statEntries.length} farklı ders</strong> okundu. Öğrenciler <strong>Kazanılan Kredi → Ortalama Puan</strong> sırasına dizildi; tek bir dersin sıralamasını görmek için sağ üstteki <strong>Derse Göre</strong> menüsünü kullanabilirsiniz.</span>`;
             } else {
                 subjBox.innerHTML = `<span class="font-bold text-slate-600 self-center">Ders Ortalamaları:</span>` +
                     statEntries.map(([name, st]) => {
@@ -10463,7 +10463,7 @@
                 thead.innerHTML = `
                     <tr class="border-b border-slate-200 text-slate-500">
                         <th class="py-2 pr-2 text-center font-semibold w-10">Sıra</th>
-                        <th class="py-2 px-2 font-semibold">Talebe Adı Soyadı</th>
+                        <th class="py-2 px-2 font-semibold">Öğrenci Adı Soyadı</th>
                         <th class="py-2 px-2 text-center font-semibold">${selectedCourse} (D/Y/B)</th>
                         <th class="py-2 px-2 text-center font-bold text-slate-900">Ders Puanı</th>
                         <th class="py-2 px-2 text-center font-semibold">Durum</th>
@@ -10481,7 +10481,7 @@
                             <td class="py-2 px-2 font-bold text-slate-800">
                                 <div class="inline-flex items-center gap-1">
                                     <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
-                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Talebe adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
                                 </div>
                             </td>
                             <td class="py-2 px-2 text-center text-slate-600 font-medium">${cr.correct} / ${cr.wrong} / ${cr.empty}</td>
@@ -10500,7 +10500,7 @@
                 thead.innerHTML = `
                     <tr class="border-b border-slate-200 text-slate-500">
                         <th class="py-2 pr-2 text-center font-semibold w-10">Sıra</th>
-                        <th class="py-2 px-2 font-semibold">Talebe Adı Soyadı</th>
+                        <th class="py-2 px-2 font-semibold">Öğrenci Adı Soyadı</th>
                         <th class="py-2 px-2 font-semibold">Girdiği Ders Paketi</th>
                         <th class="py-2 px-2 text-center font-semibold">D / Y / B</th>
                         <th class="py-2 px-2 text-center font-semibold">Geçilen</th>
@@ -10529,7 +10529,7 @@
                             <td class="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1">
                                     <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
-                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Talebe adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
                                 </div>
                             </td>
                             <td class="py-2 px-2 text-[11px] text-slate-600">${packLabel}</td>
@@ -10551,7 +10551,7 @@
                 thead.innerHTML = `
                     <tr class="border-b border-slate-200 text-slate-500">
                         <th class="py-2 pr-2 text-center font-semibold w-10">Sıra</th>
-                        <th class="py-2 px-2 font-semibold whitespace-nowrap">Talebe Adı Soyadı</th>
+                        <th class="py-2 px-2 font-semibold whitespace-nowrap">Öğrenci Adı Soyadı</th>
                         ${groupCourses.map(cn => `<th class="py-2 px-1.5 text-center font-semibold text-slate-700 text-[11px] leading-tight">${cn}</th>`).join('')}
                         <th class="py-2 px-2 text-center font-semibold text-slate-600 whitespace-nowrap">D / Y / B</th>
                         <th class="py-2 px-2 text-center font-extrabold text-indigo-800 whitespace-nowrap">Kredi ★</th>
@@ -10579,7 +10579,7 @@
                             <td class="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1">
                                     <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
-                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Talebe adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
                                 </div>
                             </td>
                             ${courseCells}
@@ -10603,7 +10603,7 @@
         window.renameClassRecordById = function(id) {
             const rec = (omrState.classRecords || []).find(r => r.id === id);
             if (!rec) return;
-            const entered = prompt('Talebe Adı Soyadı:', rec.studentName);
+            const entered = prompt('Öğrenci Adı Soyadı:', rec.studentName);
             if (entered === null) return;
             const clean = entered.trim();
             if (!clean) return;
@@ -10614,7 +10614,7 @@
             if (omrState.currentRecord && omrState.currentRecord.id === rec.id) {
                 displayStudentRecordInCard(rec);
             }
-            showToast(`Talebe adı "${clean}" olarak güncellendi.`, 'success');
+            showToast(`Öğrenci adı "${clean}" olarak güncellendi.`, 'success');
         };
 
         window.removeClassRecordById = function(id) {
@@ -10712,7 +10712,7 @@
             ctx.font = `600 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
             ctx.fillText(`Tarih: ${record.dateStr}`, W - m - 14 * scale, 53 * scale);
 
-            // 2. Talebe Bilgi Şeridi
+            // 2. Öğrenci Bilgi Şeridi
             let curY = 94 * scale;
             ctx.fillStyle = '#f8fafc';
             ctx.fillRect(m, curY, contentW, 42 * scale);
@@ -10723,7 +10723,7 @@
             ctx.fillStyle = '#64748b';
             ctx.textAlign = 'left';
             ctx.font = `600 ${Math.round(8 * scale)}px Inter, sans-serif`;
-            ctx.fillText('TALEBE ADI SOYADI', m + 12 * scale, curY + 13 * scale);
+            ctx.fillText('ÖĞRENCİ ADI SOYADI', m + 12 * scale, curY + 13 * scale);
 
             ctx.fillStyle = '#0f172a';
             ctx.font = `800 ${Math.round(13 * scale)}px Inter, sans-serif`;
@@ -11083,12 +11083,12 @@
                 });
             });
             const dormClean = (state.dormitoryName || 'Sinif').trim().replace(/[\\/:*?"<>|]/g, '');
-            const outName = `${dormClean} - Tüm Talebe Karneleri (${omrState.classRecords.length} Kişi).pdf`;
+            const outName = `${dormClean} - Tüm Öğrenci Karneleri (${omrState.classRecords.length} Kişi).pdf`;
             const pdfBlob = doc.output('blob');
             presentExportOutput({
-                title: `Tüm Talebe Karneleri (${omrState.classRecords.length} Kişi)`,
+                title: `Tüm Öğrenci Karneleri (${omrState.classRecords.length} Kişi)`,
                 files: [{ name: outName, blob: pdfBlob, mime: 'application/pdf' }],
-                toastMessage: `${omrState.classRecords.length} talebenin karnesi tek PDF olarak indirildi!`
+                toastMessage: `${omrState.classRecords.length} öğrencinin karnesi tek PDF olarak indirildi!`
             });
         }
 
@@ -11174,7 +11174,7 @@
                     ctx.fillStyle = '#475569';
                     ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
                     const metaCourses = courseNames.join(', ');
-                    const metaText = `Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  ${courseNames.length} Ders (${totalQPerStudent} Soru): ${metaCourses.length > (isLandscape ? 115 : 68) ? metaCourses.slice(0, isLandscape ? 114 : 67) + '…' : metaCourses}`;
+                    const metaText = `Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Öğrenci  |  ${courseNames.length} Ders (${totalQPerStudent} Soru): ${metaCourses.length > (isLandscape ? 115 : 68) ? metaCourses.slice(0, isLandscape ? 114 : 67) + '…' : metaCourses}`;
                     ctx.fillText(metaText, m, 62 * scale);
 
                     let curY = 78 * scale;
@@ -11243,7 +11243,7 @@
                     ctx.textAlign = 'center';
                     ctx.fillText('Sıra', colSira, curY + thH / 2);
                     ctx.textAlign = 'left';
-                    ctx.fillText('Talebe Adı Soyadı', colName, curY + thH / 2);
+                    ctx.fillText('Öğrenci Adı Soyadı', colName, curY + thH / 2);
 
                     // Ders başlıklarını 2 satıra bölerek çakışmayı %100 önle
                     const hdrFontSize = courseNames.length >= 10 ? 6.2 : (courseNames.length >= 6 ? 6.8 : 7.4);
@@ -11377,7 +11377,7 @@
                 }
             };
 
-            // 1. BİRLEŞİK GENEL SINIF / KULVAR SIRALAMASI (Dikey A4 • 60 talebe ~2 sayfada, ilk PNG'de ilk ~22 talebe!)
+            // 1. BİRLEŞİK GENEL SINIF / KULVAR SIRALAMASI (Dikey A4 • 60 öğrenci ~2 sayfada, ilk PNG'de ilk ~22 öğrenci!)
             const drawOverallSummaryPages = (allRecs, opts = {}) => {
                 const recs = sortClassRecordsFair(allRecs);
                 const ptW = 595, ptH = 842;
@@ -11435,7 +11435,7 @@
 
                     ctx.fillStyle = '#475569';
                     ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
-                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  ${uniqueCoursesCount} Farklı Ders  |  Sıralama: Kazanılan Kredi → Toplam Doğru`, m, 62 * scale);
+                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Öğrenci  |  ${uniqueCoursesCount} Farklı Ders  |  Sıralama: Kazanılan Kredi → Toplam Doğru`, m, 62 * scale);
 
                     let curY = 78 * scale;
 
@@ -11534,7 +11534,7 @@
                     ctx.textAlign = 'center';
                     ctx.fillText('Sıra', colSira, curY + thH / 2);
                     ctx.textAlign = 'left';
-                    ctx.fillText('Talebe Adı Soyadı', colName, curY + thH / 2);
+                    ctx.fillText('Öğrenci Adı Soyadı', colName, curY + thH / 2);
                     ctx.textAlign = 'center';
                     ctx.fillText('Ders', colDers, curY + thH / 2);
                     ctx.fillText('D / Y / B', colDYB, curY + thH / 2);
@@ -11604,7 +11604,7 @@
                         ctx.fillStyle = '#0f2942';
                         ctx.textAlign = 'left';
                         ctx.font = `bold ${Math.round(7.8 * scale)}px Inter, sans-serif`;
-                        ctx.fillText(`SINIF GENEL ORTALAMASI (${recs.length} Talebe)`, colName, midY);
+                        ctx.fillText(`SINIF GENEL ORTALAMASI (${recs.length} Öğrenci)`, colName, midY);
                         ctx.textAlign = 'center';
                         ctx.fillText(avgPassPctStr, colGec, midY);
                         ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
@@ -11683,7 +11683,7 @@
 
                     ctx.fillStyle = '#475569';
                     ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
-                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Ders Ortalaması: ${avgNum.toFixed(1).replace('.', ',')}  |  Geçen: ${passCnt}/${recs.length}`, m, 62 * scale);
+                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Öğrenci  |  Ders Ortalaması: ${avgNum.toFixed(1).replace('.', ',')}  |  Geçen: ${passCnt}/${recs.length}`, m, 62 * scale);
 
                     let curY = 82 * scale;
                     const thH = 24 * scale;
@@ -11702,7 +11702,7 @@
                     ctx.textAlign = 'center';
                     ctx.fillText('Sıra', colSira, curY + thH / 2);
                     ctx.textAlign = 'left';
-                    ctx.fillText('Talebe Adı Soyadı', colName, curY + thH / 2);
+                    ctx.fillText('Öğrenci Adı Soyadı', colName, curY + thH / 2);
                     ctx.textAlign = 'center';
                     ctx.fillText('D / Y / B', colDYB, curY + thH / 2);
                     ctx.fillText('Puan', colPuan, curY + thH / 2);
@@ -11775,17 +11775,17 @@
                 drawSingleCoursePages(activeCourse);
                 flatRecs = omrState.classRecords.filter(r => (r.results || []).some(c => c.courseName === activeCourse));
                 fileSuffix = ` - ${activeCourse}`;
-                toastMsg = `${activeCourse} dersi sıralaması (${flatRecs.length} talebe) PDF olarak indirildi!`;
+                toastMsg = `${activeCourse} dersi sıralaması (${flatRecs.length} öğrenci) PDF olarak indirildi!`;
             } else if (activeTier) {
                 exportMode = 'tier';
                 drawOverallSummaryPages(activeTier.records, { customTitle: activeTier.fullTitle });
                 flatRecs = activeTier.records;
                 fileSuffix = ` - ${activeTier.label}`;
-                toastMsg = `${activeTier.label} kulvarı sıralaması (${flatRecs.length} talebe) PDF olarak indirildi!`;
+                toastMsg = `${activeTier.label} kulvarı sıralaması (${flatRecs.length} öğrenci) PDF olarak indirildi!`;
             } else if (omrState.activeGroupKey === 'all' && groups.length > 1) {
                 exportMode = 'overall';
                 drawOverallSummaryPages(omrState.classRecords, { tierChampions: tiers });
-                toastMsg = `Tüm sınıf (${flatRecs.length} talebe) tek birleşik sıralama PDF'i olarak indirildi!`;
+                toastMsg = `Tüm sınıf (${flatRecs.length} öğrenci) tek birleşik sıralama PDF'i olarak indirildi!`;
             } else {
                 exportMode = 'group';
                 selectedGroups.forEach((g, idx) => drawGroupPages(g, idx, selectedGroups.length));
@@ -11800,10 +11800,10 @@
             const pdfBlob = doc.output('blob');
             presentExportOutput({
                 title: exportMode === 'course'
-                    ? `${activeCourse} Sıralaması (${flatRecs.length} Talebe)`
+                    ? `${activeCourse} Sıralaması (${flatRecs.length} Öğrenci)`
                     : (exportMode === 'tier' && activeTier
-                        ? `${activeTier.label} Sıralaması (${flatRecs.length} Talebe)`
-                        : `Sınıf Başarı Sıralaması (${flatRecs.length} Talebe)`),
+                        ? `${activeTier.label} Sıralaması (${flatRecs.length} Öğrenci)`
+                        : `Sınıf Başarı Sıralaması (${flatRecs.length} Öğrenci)`),
                 files: [{ name: outName, blob: pdfBlob, mime: 'application/pdf' }],
                 previewCanvas: firstRankingCanvas,
                 whatsappText: buildClassRankingWhatsAppSummary(flatRecs, dormTitle),
@@ -11905,7 +11905,7 @@
             setCell(ws1, 0, 0, dormTitle ? `${dormTitle}  •  AÇIK LİSE DENEME SINAVI` : 'AÇIK LİSE DENEME SINAVI', stBanner);
             for (let c = 1; c < totalCols1; c++) setCell(ws1, 0, c, '', stBanner);
 
-            setCell(ws1, 1, 0, `Sınıf Başarı Sıralaması ve Analiz Raporu  |  Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Talebe  |  Sıralama: Kazanılan Kredi → Toplam Doğru`, stSubBanner);
+            setCell(ws1, 1, 0, `Sınıf Başarı Sıralaması ve Analiz Raporu  |  Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Öğrenci  |  Sıralama: Kazanılan Kredi → Toplam Doğru`, stSubBanner);
             for (let c = 1; c < totalCols1; c++) setCell(ws1, 1, c, '', stSubBanner);
 
             // Satır 3-4: 4 Özet KPI Kutusu
@@ -11937,12 +11937,12 @@
 
             // Satır 6: Tablo Başlıkları
             const headerRow1 = 6;
-            const headers1 = ['Sıra', 'Talebe Adı Soyadı', ...courseNames, 'Doğru', 'Yanlış', 'Boş', 'Geçilen', 'Kazanılan Kredi', 'Ortalama', 'Tarih'];
+            const headers1 = ['Sıra', 'Öğrenci Adı Soyadı', ...courseNames, 'Doğru', 'Yanlış', 'Boş', 'Geçilen', 'Kazanılan Kredi', 'Ortalama', 'Tarih'];
             headers1.forEach((h, idx) => {
                 setCell(ws1, headerRow1, idx, h, idx === 1 ? stThLeft : stTh);
             });
 
-            // Satır 7+: Talebe Satırları
+            // Satır 7+: Öğrenci Satırları
             const dataStart1 = headerRow1 + 1;
             recs.forEach((rec, i) => {
                 const r = dataStart1 + i;
@@ -11953,7 +11953,7 @@
                 const rankFg = i === 0 ? 'B45309' : (i === 1 ? '334155' : (i === 2 ? 'C2410C' : '475569'));
                 setCell(ws1, r, 0, i + 1, makeCellStyle(rankBg, rankFg, true, 'center'));
 
-                // Talebe Adı Soyadı
+                // Öğrenci Adı Soyadı
                 setCell(ws1, r, 1, rec.studentName, makeCellStyle(zebraBg, '0F172A', true, 'left'));
 
                 // Ders Puanları (50+ Yeşil, <50 Kırmızı)
@@ -12074,7 +12074,7 @@
             // SEKME 2: DERS BAZLI ANALİZ (SINIF PERFORMANS ÖZETİ)
             // ================================================================
             const ws2 = {};
-            const headers2 = ['Ders Adı', 'Katılımcı', 'Geçen (≥50)', 'Kalan (<50)', 'Başarı Oranı (%)', 'Sınıf Ortalaması', 'En Yüksek', 'En Düşük', 'En Yüksek Alan Talebe'];
+            const headers2 = ['Ders Adı', 'Katılımcı', 'Geçen (≥50)', 'Kalan (<50)', 'Başarı Oranı (%)', 'Sınıf Ortalaması', 'En Yüksek', 'En Düşük', 'En Yüksek Alan Öğrenci'];
             const totalCols2 = headers2.length;
 
             setCell(ws2, 0, 0, `${dormTitle ? dormTitle + '  •  ' : ''}DERS BAZLI SINIF PERFORMANS ANALİZİ`, stBanner);
@@ -12147,10 +12147,10 @@
             // SEKME 3: DERS BAZLI DETAYLAR (SORU DÖKÜMÜ DAHİL)
             // ================================================================
             const ws3 = {};
-            const headers3 = ['Sıra', 'Talebe Adı Soyadı', 'Ders Adı', 'Doğru', 'Yanlış', 'Boş', 'Puan', 'Durum', 'Soru Bazlı Cevaplar (1-10)'];
+            const headers3 = ['Sıra', 'Öğrenci Adı Soyadı', 'Ders Adı', 'Doğru', 'Yanlış', 'Boş', 'Puan', 'Durum', 'Soru Bazlı Cevaplar (1-10)'];
             const totalCols3 = headers3.length;
 
-            setCell(ws3, 0, 0, `${dormTitle ? dormTitle + '  •  ' : ''}TALEBE VE DERS BAZLI DETAYLI SONUÇ DÖKÜMÜ`, stBanner);
+            setCell(ws3, 0, 0, `${dormTitle ? dormTitle + '  •  ' : ''}ÖĞRENCİ VE DERS BAZLI DETAYLI SONUÇ DÖKÜMÜ`, stBanner);
             for (let c = 1; c < totalCols3; c++) setCell(ws3, 0, c, '', stBanner);
             setCell(ws3, 1, 0, `Parantez içindeki harfler doğru şıkkı, "ÇİFT" ise birden fazla işaretleme nedeniyle geçersiz soruyu gösterir.`, stSubBanner);
             for (let c = 1; c < totalCols3; c++) setCell(ws3, 1, c, '', stSubBanner);
@@ -12223,11 +12223,11 @@
                     for (let c = 1; c < cCols; c++) setCell(wsC, 0, c, '', stBanner);
                     const cAvgNum = Number((cRecs.reduce((s, r) => s + (r.results.find(x => x.courseName === activeCourse)?.score || 0), 0) / cRecs.length).toFixed(1));
                     const cPassCnt = cRecs.filter(r => (r.results.find(x => x.courseName === activeCourse)?.score || 0) >= 50).length;
-                    setCell(wsC, 1, 0, `Ders Bazlı Sıralama  |  Tarih: ${dateStr}  |  Katılımcı: ${cRecs.length} Talebe  |  Ders Ort: ${cAvgNum}  |  Geçen: ${cPassCnt}/${cRecs.length}`, stSubBanner);
+                    setCell(wsC, 1, 0, `Ders Bazlı Sıralama  |  Tarih: ${dateStr}  |  Katılımcı: ${cRecs.length} Öğrenci  |  Ders Ort: ${cAvgNum}  |  Geçen: ${cPassCnt}/${cRecs.length}`, stSubBanner);
                     for (let c = 1; c < cCols; c++) setCell(wsC, 1, c, '', stSubBanner);
 
                     const hRowC = 3;
-                    ['Sıra', 'Talebe Adı Soyadı', 'Doğru', 'Yanlış', 'Boş', 'Ders Puanı', 'Durum'].forEach((h, idx) => {
+                    ['Sıra', 'Öğrenci Adı Soyadı', 'Doğru', 'Yanlış', 'Boş', 'Ders Puanı', 'Durum'].forEach((h, idx) => {
                         setCell(wsC, hRowC, idx, h, idx === 1 ? stThLeft : stTh);
                     });
                     cRecs.forEach((rec, i) => {
@@ -12273,8 +12273,8 @@
             const xlsxBlob = new Blob([xlsxArr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
             presentExportOutput({
                 title: activeCourse
-                    ? `${activeCourse} & Sınıf Excel Raporu (${recs.length} Talebe)`
-                    : `Excel Sınıf Başarı Raporu (${recs.length} Talebe)`,
+                    ? `${activeCourse} & Sınıf Excel Raporu (${recs.length} Öğrenci)`
+                    : `Excel Sınıf Başarı Raporu (${recs.length} Öğrenci)`,
                 files: [{ name: xlsxName, blob: xlsxBlob, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }],
                 toastMessage: activeCourse
                     ? `${activeCourse} ders sıralaması (1. sekme) ve tüm sınıf Excel raporu indirildi!`
@@ -12381,7 +12381,7 @@
         function exportOMRResultPackage() {
             const recs = omrState.classRecords || [];
             if (recs.length === 0) {
-                showToast('Paylaşılacak okutulmuş talebe bulunamadı.', 'warning');
+                showToast('Paylaşılacak okutulmuş öğrenci bulunamadı.', 'warning');
                 return;
             }
             const dormTitle = (recs.find(r => r.dormitoryName)?.dormitoryName || state.dormitoryName || '').trim().toLocaleUpperCase('tr-TR');
@@ -12414,12 +12414,12 @@
             const packBlob = new Blob([JSON.stringify(payload)], { type: 'text/plain;charset=utf-8' });
             const safeDorm = dormTitle ? `${dormTitle.replace(/[\\/:*?"<>|]/g, '').trim()} - ` : '';
             const safeDate = dateStr.replace(/[\\/:*?"<>|]/g, '.');
-            const fileName = `${safeDate} - ${safeDorm}Optik Sonuç Paketi (${recs.length} Talebe).txt`;
+            const fileName = `${safeDate} - ${safeDorm}Optik Sonuç Paketi (${recs.length} Öğrenci).txt`;
 
             presentExportOutput({
-                title: `Optik Sonuç Paketi (${recs.length} Talebe)`,
+                title: `Optik Sonuç Paketi (${recs.length} Öğrenci)`,
                 files: [{ name: fileName, blob: packBlob, mime: 'text/plain' }],
-                toastMessage: `${recs.length} talebelik sonuç paketi hazırlandı! WhatsApp'tan diğer cihaza gönderip "Başka Cihazdan Sonuç Birleştir" diyebilirsiniz.`
+                toastMessage: `${recs.length} öğrencilik sonuç paketi hazırlandı! WhatsApp'tan diğer cihaza gönderip "Başka Cihazdan Sonuç Birleştir" diyebilirsiniz.`
             });
             trackEvent('optik_paket_paylasildi', { talebe_sayisi: recs.length });
         }
@@ -12473,16 +12473,16 @@
                         const rawName = String(rawRec.studentName || '').trim();
                         const isNamed = rawRec.isNamed !== undefined
                             ? !!rawRec.isNamed
-                            : (rawName.length > 0 && !/^Talebe\s*#\d+$/i.test(rawName));
+                            : (rawName.length > 0 && !/^Öğrenci\s*#\d+$/i.test(rawName));
 
-                        let finalName = rawName || `Talebe #${omrState.classRecords.length + anonSeq}`;
+                        let finalName = rawName || `Öğrenci #${omrState.classRecords.length + anonSeq}`;
                         let recId;
                         if (isNamed) {
                             recId = finalName.toLocaleLowerCase('tr-TR').replace(/\s+/g, '_');
                         } else {
-                            // İsimsiz kayıtlar başka cihazdaki "Talebe #1" ile çakışmasın
+                            // İsimsiz kayıtlar başka cihazdaki "Öğrenci #1" ile çakışmasın
                             const nextNum = omrState.classRecords.length + 1;
-                            finalName = `Talebe #${nextNum}`;
+                            finalName = `Öğrenci #${nextNum}`;
                             recId = `anon_imp_${Date.now()}_${anonSeq++}_${Math.random().toString(36).slice(2, 6)}`;
                         }
 
@@ -12530,13 +12530,13 @@
             }
 
             const parts = [];
-            if (createdCount > 0) parts.push(`+${createdCount} yeni talebe eklendi`);
-            if (mergedPagesCount > 0) parts.push(`${mergedPagesCount} çok sayfalı talebe birleştirildi`);
+            if (createdCount > 0) parts.push(`+${createdCount} yeni öğrenci eklendi`);
+            if (mergedPagesCount > 0) parts.push(`${mergedPagesCount} çok sayfalı öğrenci birleştirildi`);
             if (updatedDupCount > 0) parts.push(`${updatedDupCount} mükerrer kayıt güncellendi`);
             const detailStr = parts.length > 0 ? parts.join(', ') : 'kayıtlar güncellendi';
             const warnStr = invalidFiles > 0 ? ` (${invalidFiles} geçersiz dosya atlandı)` : '';
 
-            showToast(`${validFiles} paket birleştirildi: ${detailStr} → Toplam ${omrState.classRecords.length} talebe!${warnStr}`, 'success');
+            showToast(`${validFiles} paket birleştirildi: ${detailStr} → Toplam ${omrState.classRecords.length} öğrenci!${warnStr}`, 'success');
             document.getElementById('omr-class-ranking-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             trackEvent('optik_paket_birlestirildi', {
                 paket_sayisi: validFiles,
@@ -12718,7 +12718,7 @@
             const activeRec = omrState.currentRecord;
             const activeResults = activeRec?.results || omrState.lastResults;
             if (!activeResults || activeResults.length === 0) return;
-            const studentName = activeRec?.studentName || omrState.qrData?.s || 'Talebe';
+            const studentName = activeRec?.studentName || omrState.qrData?.s || 'Öğrenci';
             const ec = activeRec?.earnedCredits || 0;
             const tc = activeRec?.totalCredits || 0;
             const lines = [
@@ -12739,7 +12739,7 @@
 
 
         // =========================================================================
-        // TOPLU TALEBE MODU (Kopyala-Yapıştır & Excel/CSV/TXT) + OMR SÜRÜKLE-BIRAK
+        // TOPLU ÖĞRENCİ MODU (Kopyala-Yapıştır & Excel/CSV/TXT) + OMR SÜRÜKLE-BIRAK
         // =========================================================================
 
         const btnStudentSingle = document.getElementById('btn-student-mode-single');
@@ -12759,7 +12759,7 @@
                     .replace(/\s+/g, ' ')
                     .trim();
                 if (cleaned.length < 2) continue;
-                if (/^(ad\s*soyad|adı\s*soyadı|isim\s*soyisim|talebe\s*adı|öğrenci\s*adı|sıra|no)$/i.test(cleaned)) continue;
+                if (/^(ad\s*soyad|adı\s*soyadı|isim\s*soyisim|öğrenci\s*adı|öğrenci\s*adı|sıra|no)$/i.test(cleaned)) continue;
                 const formatted = formatStudentName(cleaned);
                 const key = formatted.toLocaleLowerCase('tr-TR');
                 if (!seen.has(key)) {
@@ -12770,11 +12770,11 @@
             state.batchStudents = names;
             if (state.previewBatchIndex >= names.length) state.previewBatchIndex = 0;
             resetDownloadTracker();
-            batchStudentCount.textContent = `${names.length} Talebe`;
+            batchStudentCount.textContent = `${names.length} Öğrenci`;
             const packBtnText = document.getElementById('export-pack-btn-text');
             if (packBtnText) {
                 if (state.studentMode === 'batch' && names.length > 0) {
-                    packBtnText.textContent = `Sınav Paketini İndir (${names.length} Talebe • 3 PDF)`;
+                    packBtnText.textContent = `Sınav Paketini İndir (${names.length} Öğrenci • 3 PDF)`;
                 } else {
                     packBtnText.textContent = 'Sınav Paketini İndir (3 Ayrı PDF)';
                 }
@@ -12820,7 +12820,7 @@
                     extractedNames = text.split(/\r?\n/).map(line => {
                         const cols = line.split(/[;,\t]/).map(c => c.replace(/^"|"$/g, '').trim()).filter(Boolean);
                         // Rakam/sıra no olmayan ilk metin sütununu ad soyad olarak al
-                        return cols.find(c => /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(c) && !/^(ad|adı|soyad|isim|talebe|öğrenci|sıra)/i.test(c)) || '';
+                        return cols.find(c => /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(c) && !/^(ad|adı|soyad|isim|öğrenci|öğrenci|sıra)/i.test(c)) || '';
                     }).filter(Boolean);
                 } else if (typeof XLSX !== 'undefined') {
                     const buf = await file.arrayBuffer();
@@ -12831,7 +12831,7 @@
                         if (!Array.isArray(row)) continue;
                         const textCells = row
                             .map(c => String(c ?? '').trim())
-                            .filter(c => /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(c) && !/^(ad|adı|soyad|isim|talebe|öğrenci|sıra|no)$/i.test(c));
+                            .filter(c => /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(c) && !/^(ad|adı|soyad|isim|öğrenci|öğrenci|sıra|no)$/i.test(c));
                         if (textCells.length >= 2 && textCells[0].split(' ').length === 1 && textCells[1].split(' ').length === 1) {
                             extractedNames.push(`${textCells[0]} ${textCells[1]}`);
                         } else if (textCells.length >= 1) {
@@ -12842,9 +12842,9 @@
                 if (extractedNames.length > 0) {
                     studentBatchTextarea.value = extractedNames.join('\n');
                     parseBatchStudents();
-                    showToast(`${extractedNames.length} talebe dosyadan başarıyla aktarıldı!`, 'success');
+                    showToast(`${extractedNames.length} öğrenci dosyadan başarıyla aktarıldı!`, 'success');
                 } else {
-                    showToast('Dosyada geçerli talebe ismi bulunamadı.', 'warning');
+                    showToast('Dosyada geçerli öğrenci ismi bulunamadı.', 'warning');
                 }
             } catch (err) {
                 console.error(err);

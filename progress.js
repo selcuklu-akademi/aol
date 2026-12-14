@@ -3,7 +3,7 @@
 
     // =========================================================================
     // AÇIK LİSE SINAV ATÖLYESİ | GELİŞİM & KIYASLAMA MOTORU (progress.js)
-    // Birden fazla deneme sınavını yerel olarak arşivler, sınıf ve talebe bazlı
+    // Birden fazla deneme sınavını yerel olarak arşivler, sınıf ve öğrenci bazlı
     // yükseliş/düşüş grafiklerini, PDF ve Excel gelişim raporlarını üretir.
     // =========================================================================
 
@@ -100,7 +100,7 @@
                     score: Number(x.score) || 0
                 }));
             if (results.length === 0) continue;
-            const studentName = String(r.studentName || `Talebe #${seq++}`).trim();
+            const studentName = String(r.studentName || `Öğrenci #${seq++}`).trim();
             const totalCorrect = results.reduce((s, x) => s + x.correct, 0);
             const totalWrong = results.reduce((s, x) => s + x.wrong, 0);
             const totalEmpty = results.reduce((s, x) => s + x.empty, 0);
@@ -149,7 +149,7 @@
         const bridge = getBridge();
         const recs = bridge?.getOmrClassRecords ? bridge.getOmrClassRecords() : [];
         if (!recs || recs.length === 0) {
-            showToast('Arşive kaydetmek için önce Optik Okuyucu\'da en az 1 talebe okutun.', 'warning');
+            showToast('Arşive kaydetmek için önce Optik Okuyucu\'da en az 1 öğrenci okutun.', 'warning');
             return;
         }
         const dateStr = recs[0]?.dateStr || new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -171,7 +171,7 @@
         });
         saveArchive();
         renderAll();
-        showToast(`"${cleanTitle}" (${cleanRecords.length} talebe) Gelişim & Kıyaslama arşivine kaydedildi!`, 'success');
+        showToast(`"${cleanTitle}" (${cleanRecords.length} öğrenci) Gelişim & Kıyaslama arşivine kaydedildi!`, 'success');
         bridge?.trackEvent?.('gelisim_sinav_kaydedildi', { talebe_sayisi: cleanRecords.length, toplam_sinav: pState.exams.length });
     }
 
@@ -229,7 +229,7 @@
                 const cleanFileTitle = file.name
                     .replace(/\.(txt|json)$/i, '')
                     .replace(/Optik\s*Sonuç\s*Paketi/i, '')
-                    .replace(/\(\d+\s*Talebe\)/i, '')
+                    .replace(/\(\d+\s*Öğrenci\)/i, '')
                     .replace(/^[\s\-–—]+|[\s\-–—]+$/g, '')
                     .trim();
                 const title = cleanFileTitle && cleanFileTitle.length >= 3
@@ -531,7 +531,7 @@
     }
 
     // =========================================================================
-    // 4. ARAYÜZ ÇİZİMİ (ZAMAN ÇİZELGESİ, KPI, GRAFİK, 60 TALEBELİK TABLO)
+    // 4. ARAYÜZ ÇİZİMİ (ZAMAN ÇİZELGESİ, KPI, GRAFİK, 60 ÖĞRENCİLİK TABLO)
     // =========================================================================
 
     function renderAll() {
@@ -546,7 +546,7 @@
         if (pEls.liveCaptureBar) {
             pEls.liveCaptureBar.classList.toggle('hidden', liveCount === 0);
             if (pEls.liveCaptureLabel) {
-                pEls.liveCaptureLabel.textContent = `Optik Okuyucu'da şu an ${liveCount} talebelik aktif sınav var — tek tıkla kıyaslama arşivine ekleyebilirsiniz.`;
+                pEls.liveCaptureLabel.textContent = `Optik Okuyucu'da şu an ${liveCount} öğrencilik aktif sınav var — tek tıkla kıyaslama arşivine ekleyebilirsiniz.`;
             }
         }
 
@@ -583,7 +583,7 @@
                     <input type="checkbox" data-prog-toggle="${ex.id}" ${active ? 'checked' : ''} class="w-4 h-4 accent-rose-600 rounded cursor-pointer shrink-0" title="Kıyaslamaya dahil et / çıkar">
                     <div class="min-w-0">
                         <div class="text-xs font-extrabold text-slate-900 truncate max-w-[180px]" title="${esc(ex.title)}">${esc(ex.title)}</div>
-                        <div class="text-[10.5px] text-slate-500">${ex.records.length} talebe • Ort: <strong class="text-slate-700">${avg}</strong></div>
+                        <div class="text-[10.5px] text-slate-500">${ex.records.length} öğrenci • Ort: <strong class="text-slate-700">${avg}</strong></div>
                     </div>
                     <div class="flex items-center gap-0.5 ml-1 shrink-0">
                         ${idx > 0 ? `<button type="button" data-prog-move="${ex.id}" data-dir="-1" title="Sola al" class="w-6 h-6 rounded-md hover:bg-slate-100 text-slate-500 text-xs font-bold">‹</button>` : ''}
@@ -620,7 +620,7 @@
         if (pEls.kpiUpSub) {
             const pct = model.comparableCount > 0 ? Math.round((model.upCount / model.comparableCount) * 100) : 0;
             pEls.kpiUpSub.textContent = model.comparableCount > 0
-                ? `%${pct} talebe puanını yükseltti`
+                ? `%${pct} öğrenci puanını yükseltti`
                 : 'En az 2 sınav gerekli';
         }
 
@@ -634,11 +634,11 @@
         }
 
         if (pEls.kpiCrossVal) {
-            pEls.kpiCrossVal.textContent = `${model.crossedCount} Talebe`;
+            pEls.kpiCrossVal.textContent = `${model.crossedCount} Öğrenci`;
         }
         if (pEls.kpiCrossSub) {
             pEls.kpiCrossSub.textContent = model.downCount > 0
-                ? `${model.downCount} talebede düşüş tespit edildi`
+                ? `${model.downCount} öğrencide düşüş tespit edildi`
                 : '50 geçme barajını yeni aşanlar';
         }
 
@@ -684,7 +684,7 @@
         pEls.thead.innerHTML = `
             <tr class="border-b border-slate-200 text-slate-500 bg-slate-50/80">
                 <th class="py-2.5 px-2 text-center font-bold w-10">#</th>
-                <th class="py-2.5 px-2.5 font-bold text-left">Talebe Adı Soyadı</th>
+                <th class="py-2.5 px-2.5 font-bold text-left">Öğrenci Adı Soyadı</th>
                 ${examCols.map((ex, i) => `<th class="py-2.5 px-2 text-center font-bold whitespace-nowrap" title="${esc(ex.title)}">${esc(ex.title.length > 14 ? ex.title.slice(0, 13) + '…' : ex.title)}</th>`).join('')}
                 <th class="py-2.5 px-2 text-center font-bold">Puan Farkı</th>
                 <th class="py-2.5 px-2 text-center font-bold">Sıra Farkı</th>
@@ -693,7 +693,7 @@
 
         const rows = getFilteredSortedStudents(model);
         if (rows.length === 0) {
-            pEls.tbody.innerHTML = `<tr><td colspan="${examCols.length + 5}" class="py-8 text-center text-xs text-slate-400">Bu filtreye uyan talebe bulunamadı.</td></tr>`;
+            pEls.tbody.innerHTML = `<tr><td colspan="${examCols.length + 5}" class="py-8 text-center text-xs text-slate-400">Bu filtreye uyan öğrenci bulunamadı.</td></tr>`;
             return;
         }
 
@@ -871,7 +871,7 @@
         ctx.font = `600 ${Math.round(8.8 * scale)}px "Segoe UI", Arial, sans-serif`;
         ctx.fillText(st.dormitoryName ? `${st.dormitoryName}  •  Açık Lise Deneme Gelişim Takibi` : 'Açık Lise Deneme Gelişim Takibi', m + 62 * scale, 63 * scale);
 
-        // Talebe Bilgi Kutusu
+        // Öğrenci Bilgi Kutusu
         let curY = 96 * scale;
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(m, curY, contentW, 40 * scale);
@@ -881,7 +881,7 @@
 
         ctx.fillStyle = '#64748b';
         ctx.font = `700 ${Math.round(7.8 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('TALEBE ADI SOYADI', m + 12 * scale, curY + 12 * scale);
+        ctx.fillText('ÖĞRENCİ ADI SOYADI', m + 12 * scale, curY + 12 * scale);
         ctx.fillStyle = '#0f172a';
         ctx.font = `800 ${Math.round(13 * scale)}px "Segoe UI", Arial, sans-serif`;
         ctx.fillText(st.studentName, m + 12 * scale, curY + 28 * scale);
@@ -1123,7 +1123,7 @@
             ctx.textAlign = 'center';
             ctx.fillText('Sıra', m + colRankW / 2, curY + thH / 2);
             ctx.textAlign = 'left';
-            ctx.fillText('Talebe Adı Soyadı', m + colRankW + 4 * scale, curY + thH / 2);
+            ctx.fillText('Öğrenci Adı Soyadı', m + colRankW + 4 * scale, curY + thH / 2);
             ctx.textAlign = 'center';
             examCols.forEach((ex, i) => {
                 const cx = m + colRankW + colNameW + exStep * (i + 0.5);
@@ -1211,7 +1211,7 @@
         const bridge = getBridge();
         if (bridge?.presentExportOutput) {
             bridge.presentExportOutput({
-                title: `Sınıf Gelişim Raporu (${rows.length} Talebe)`,
+                title: `Sınıf Gelişim Raporu (${rows.length} Öğrenci)`,
                 files: [{ name: outName, blob, mime: 'application/pdf' }],
                 previewCanvas: firstCanvas,
                 toastMessage: 'Sınıf Gelişim Raporu PDF olarak indirildi!'
@@ -1232,7 +1232,7 @@
         const dormTitle = (model.examStats.find(e => e.dormitoryName)?.dormitoryName || '').trim();
 
         const wb = XLSX.utils.book_new();
-        const header = ['Sıra', 'Talebe Adı Soyadı', ...model.examStats.map(e => e.title), 'Son Puan Farkı', 'Sıra Farkı', 'Durum'];
+        const header = ['Sıra', 'Öğrenci Adı Soyadı', ...model.examStats.map(e => e.title), 'Son Puan Farkı', 'Sıra Farkı', 'Durum'];
         const aoa = [header];
         rows.forEach((st, i) => {
             aoa.push([
@@ -1263,7 +1263,7 @@
         const bridge = getBridge();
         if (bridge?.presentExportOutput) {
             bridge.presentExportOutput({
-                title: `Sınıf Gelişim Excel Raporu (${rows.length} Talebe)`,
+                title: `Sınıf Gelişim Excel Raporu (${rows.length} Öğrenci)`,
                 files: [{ name: outName, blob, mime: blob.type }],
                 toastMessage: 'Sınıf Gelişim Excel Raporu indirildi!'
             });
@@ -1422,7 +1422,7 @@
             });
         });
 
-        // Bireysel talebe modalı
+        // Bireysel öğrenci modalı
         pEls.tbody?.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-prog-student]');
             if (btn) openStudentModal(btn.getAttribute('data-prog-student'));
