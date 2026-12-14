@@ -3645,6 +3645,11 @@
             try {
                 const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFRawStream } = PDFLib;
                 const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+                // Şifreli / izin korumalı MEB PDF'leri pdf-lib ile yeniden kaydedilirse /Encrypt yapısı bozulur
+                // ve pdf.js "No password given" hatası verir; bu dosyalara dokunmadan orijinal byte'ları koru.
+                if (pdfDoc.isEncrypted || pdfDoc.context?.trailerInfo?.Encrypt) {
+                    return { bytes: new Uint8Array(arrayBuffer), removedCount: 0 };
+                }
                 const context = pdfDoc.context;
                 let removedCount = 0;
 
@@ -3737,93 +3742,118 @@
             try {
                 let newlyAddedCourses = 0;
                 let newlyAddedAnswerPages = 0;
+                const failedFiles = [];
 
                 for (let fIdx = 0; fIdx < files.length; fIdx++) {
                     const file = files[fIdx];
-                    const docIndex = state.pdfDocs.length;
-                    const arrayBuffer = await file.arrayBuffer();
-                    if (!appendMode) {
-                        const msg = `Dosya ${fIdx + 1}/${files.length} (${file.name}) • Sayfa kontrastı ve baskı netliği optimize ediliyor...`;
-                        el.analyzingStatus.textContent = msg;
-                        const qSt = document.getElementById('quiz-loading-status');
-                        if (qSt) qSt.textContent = msg;
-                    }
-                    const { bytes: cleanPdfBytes, removedCount: wmRemoved } = await stripWatermarkLayerFromPdfBytes(arrayBuffer);
-                    const rawBytes = cleanPdfBytes instanceof Uint8Array ? cleanPdfBytes.slice() : new Uint8Array(cleanPdfBytes);
-                    const pdfDoc = await pdfjsLib.getDocument({ data: rawBytes.slice() }).promise;
-                    const numPages = pdfDoc.numPages;
-                    const globalStartPage = state.totalPages + 1;
-                    const shortLabel = formatPdfShortLabel(file.name, docIndex);
-
-                    const docEntry = {
-                        docIndex,
-                        fileName: file.name.replace(/\.pdf$/i, ''),
-                        shortLabel,
-                        examTermLabel: '',
-                        watermarkStripped: wmRemoved > 0,
-                        pdfDoc,
-                        rawBytes,
-                        numPages,
-                        globalStartPage,
-                        globalEndPage: globalStartPage + numPages - 1
-                    };
-                    state.pdfDocs.push(docEntry);
-
-                    for (let lp = 1; lp <= numPages; lp++) {
-                        const globalP = globalStartPage + lp - 1;
-                        const overallPct = Math.round((((fIdx + lp / numPages) / files.length)) * 100);
-                        const scanMsg = `Dosya ${fIdx + 1}/${files.length} (${file.name}) • Sayfa ${lp}/${numPages} taranıyor...`;
+                    try {
+                        const docIndex = state.pdfDocs.length;
+                        const arrayBuffer = await file.arrayBuffer();
                         if (!appendMode) {
-                            el.analyzingProgress.style.width = `${overallPct}%`;
-                            el.analyzingStatus.textContent = scanMsg;
+                            const msg = `Dosya ${fIdx + 1}/${files.length} (${file.name}) • Sayfa kontrastı ve baskı netliği optimize ediliyor...`;
+                            el.analyzingStatus.textContent = msg;
+                            const qSt = document.getElementById('quiz-loading-status');
+                            if (qSt) qSt.textContent = msg;
                         }
-                        const qBar = document.getElementById('quiz-loading-bar');
-                        const qSt = document.getElementById('quiz-loading-status');
-                        if (qBar) qBar.style.width = `${overallPct}%`;
-                        if (qSt) qSt.textContent = scanMsg;
+                        let { bytes: cleanPdfBytes, removedCount: wmRemoved } = await stripWatermarkLayerFromPdfBytes(arrayBuffer);
+                        let rawBytes = cleanPdfBytes instanceof Uint8Array ? cleanPdfBytes.slice() : new Uint8Array(cleanPdfBytes);
+                        let pdfDoc;
+                        try {
+                            pdfDoc = await pdfjsLib.getDocument({ data: rawBytes.slice() }).promise;
+                        } catch (openErr) {
+                            if (wmRemoved > 0) {
+                                // Katman temizliği sonrası açılmadıysa orijinal PDF byte'ları ile tekrar dene
+                                console.warn(`Temizlenmiş PDF açılamadı, orijinal dosyaya dönülüyor (${file.name}):`, openErr);
+                                wmRemoved = 0;
+                                rawBytes = new Uint8Array(arrayBuffer.slice(0));
+                                pdfDoc = await pdfjsLib.getDocument({ data: rawBytes.slice() }).promise;
+                            } else {
+                                throw openErr;
+                            }
+                        }
+                        const numPages = pdfDoc.numPages;
+                        const globalStartPage = state.totalPages + 1;
+                        const shortLabel = formatPdfShortLabel(file.name, docIndex);
 
-                        const pageMapEntry = {
+                        const docEntry = {
                             docIndex,
-                            localPageNum: lp,
-                            pdfDoc,
-                            fileName: docEntry.fileName,
+                            fileName: file.name.replace(/\.pdf$/i, ''),
                             shortLabel,
                             examTermLabel: '',
-                            watermarkStripped: wmRemoved > 0
+                            watermarkStripped: wmRemoved > 0,
+                            pdfDoc,
+                            rawBytes,
+                            numPages,
+                            globalStartPage,
+                            globalEndPage: globalStartPage + numPages - 1
                         };
-                        state.pageMap.push(pageMapEntry);
+                        state.pdfDocs.push(docEntry);
 
-                        const page = await pdfDoc.getPage(lp);
-                        const viewport = page.getViewport({ scale: 1.0 });
-                        const textContent = await page.getTextContent();
+                        for (let lp = 1; lp <= numPages; lp++) {
+                            const globalP = globalStartPage + lp - 1;
+                            const overallPct = Math.round((((fIdx + lp / numPages) / files.length)) * 100);
+                            const scanMsg = `Dosya ${fIdx + 1}/${files.length} (${file.name}) • Sayfa ${lp}/${numPages} taranıyor...`;
+                            if (!appendMode) {
+                                el.analyzingProgress.style.width = `${overallPct}%`;
+                                el.analyzingStatus.textContent = scanMsg;
+                            }
+                            const qBar = document.getElementById('quiz-loading-bar');
+                            const qSt = document.getElementById('quiz-loading-status');
+                            if (qBar) qBar.style.width = `${overallPct}%`;
+                            if (qSt) qSt.textContent = scanMsg;
 
-                        const items = textContent.items.map(it => ({
-                            str: (it.str || '').trim(),
-                            x: it.transform[4],
-                            width: it.width || 0,
-                            topY: viewport.height - it.transform[5]
-                        })).filter(it => it.str.length > 0);
+                            const pageMapEntry = {
+                                docIndex,
+                                localPageNum: lp,
+                                pdfDoc,
+                                fileName: docEntry.fileName,
+                                shortLabel,
+                                examTermLabel: '',
+                                watermarkStripped: wmRemoved > 0
+                            };
+                            state.pageMap.push(pageMapEntry);
 
-                        const rawText = items.map(it => it.str).join(' ');
-                        if (lp === 1) {
-                            docEntry.examTermLabel = extractExamTermFromCover(rawText);
+                            const page = await pdfDoc.getPage(lp);
+                            const viewport = page.getViewport({ scale: 1.0 });
+                            const textContent = await page.getTextContent();
+
+                            const items = textContent.items.map(it => ({
+                                str: (it.str || '').trim(),
+                                x: it.transform[4],
+                                width: it.width || 0,
+                                topY: viewport.height - it.transform[5]
+                            })).filter(it => it.str.length > 0);
+
+                            const rawText = items.map(it => it.str).join(' ');
+                            if (lp === 1) {
+                                docEntry.examTermLabel = extractExamTermFromCover(rawText);
+                            }
+                            pageMapEntry.examTermLabel = docEntry.examTermLabel;
+                            state.pageTexts.push({
+                                pageNum: globalP,
+                                localPageNum: lp,
+                                docIndex,
+                                width: viewport.width,
+                                height: viewport.height,
+                                items,
+                                rawText
+                            });
                         }
-                        pageMapEntry.examTermLabel = docEntry.examTermLabel;
-                        state.pageTexts.push({
-                            pageNum: globalP,
-                            localPageNum: lp,
-                            docIndex,
-                            width: viewport.width,
-                            height: viewport.height,
-                            items,
-                            rawText
-                        });
-                    }
 
-                    state.totalPages += numPages;
-                    const res = analyzeSingleBooklet(docEntry);
-                    newlyAddedCourses += res.courseCount;
-                    newlyAddedAnswerPages += res.answerPageCount;
+                        state.totalPages += numPages;
+                        const res = analyzeSingleBooklet(docEntry);
+                        newlyAddedCourses += res.courseCount;
+                        newlyAddedAnswerPages += res.answerPageCount;
+                    } catch (fileErr) {
+                        console.error(`PDF yükleme hatası (${file.name}):`, fileErr);
+                        const reason = /password/i.test(fileErr?.message || '') ? 'şifre korumalı' : (fileErr?.message || 'okunamadı');
+                        failedFiles.push({ name: file.name, reason });
+                    }
+                }
+
+                if (state.pdfDocs.length === 0 && failedFiles.length > 0) {
+                    const detail = failedFiles.map(f => `${f.name} (${f.reason})`).join(', ');
+                    throw new Error(detail);
                 }
 
                 if (!appendMode) {
@@ -3851,7 +3881,10 @@
                     }
                 });
 
-                if (state.courses.length > 0) {
+                if (failedFiles.length > 0) {
+                    const skippedNames = failedFiles.map(f => `${f.name} (${f.reason})`).join(', ');
+                    showToast(`${state.pdfDocs.length} PDF yüklendi, ${failedFiles.length} dosya atlandı: ${skippedNames}`, 'warning');
+                } else if (state.courses.length > 0) {
                     showToast(`${state.pdfDocs.length} PDF yüklendi • Toplam ${state.courses.length} ders ve ${state.answerPages.length} cevap anahtarı sayfası bulundu.`, 'success');
                 } else {
                     showToast('Ders kodu otomatik tespit edilemedi, manuel sayfa seçebilirsiniz.', 'warning');
