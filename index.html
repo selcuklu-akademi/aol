@@ -872,18 +872,28 @@
                             </div>
                         </div>
 
-                        <div id="omr-preview-stage" class="p-3 sm:p-4 bg-slate-100/90 flex justify-center items-center min-h-[240px] overflow-auto">
-                            <div id="omr-placeholder" class="text-center text-slate-400 py-10">
-                                <i data-lucide="scan-line" class="w-11 h-11 mx-auto mb-2 opacity-40"></i>
-                                <p class="text-sm font-medium">Başlamak için sol taraftan dolu optik form fotoğrafı yükleyin</p>
+                        <div id="omr-preview-stage" class="relative group/omr-stage bg-slate-100/90">
+                            <button type="button" id="btn-omr-stage-prev" onclick="stepOmrThumb(-1)" title="Önceki Kağıt (←)"
+                                    class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-slate-700 border border-slate-200 shadow-md flex items-center justify-center opacity-80 sm:opacity-0 sm:group-hover/omr-stage:opacity-100 focus:opacity-100 transition disabled:opacity-25 disabled:cursor-not-allowed">
+                                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                            </button>
+                            <button type="button" id="btn-omr-stage-next" onclick="stepOmrThumb(1)" title="Sonraki Kağıt (→)"
+                                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-slate-700 border border-slate-200 shadow-md flex items-center justify-center opacity-80 sm:opacity-0 sm:group-hover/omr-stage:opacity-100 focus:opacity-100 transition disabled:opacity-25 disabled:cursor-not-allowed">
+                                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                            </button>
+                            <div id="omr-preview-scroll" class="p-3 sm:p-4 flex justify-center items-center min-h-[240px] overflow-auto">
+                                <div id="omr-placeholder" class="text-center text-slate-400 py-10">
+                                    <i data-lucide="scan-line" class="w-11 h-11 mx-auto mb-2 opacity-40"></i>
+                                    <p class="text-sm font-medium">Başlamak için sol taraftan dolu optik form fotoğrafı yükleyin</p>
+                                </div>
+                                <canvas id="omr-align-canvas" class="hidden max-w-full max-h-[430px] w-auto h-auto rounded-lg shadow-md border border-slate-300 cursor-crosshair touch-none"></canvas>
+                                <canvas id="omr-warped-canvas" class="hidden max-w-full max-h-[410px] w-auto h-auto rounded-lg shadow-md border border-slate-300"></canvas>
                             </div>
-                            <canvas id="omr-align-canvas" class="hidden max-w-full max-h-[430px] w-auto h-auto rounded-lg shadow-md border border-slate-300 cursor-crosshair touch-none"></canvas>
-                            <canvas id="omr-warped-canvas" class="hidden max-w-full max-h-[410px] w-auto h-auto rounded-lg shadow-md border border-slate-300"></canvas>
                         </div>
 
                         <!-- Taranan Formlar Alt Thumbnail Film Şeridi (Sınav Hazırla ile aynı ferah tasarım ve animasyon) -->
                         <div id="omr-thumbnail-filmstrip-wrap" class="hidden bg-white border-t border-slate-200 px-3 py-2">
-                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1 px-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-0.5 px-1">
                                 <div class="flex items-center gap-2">
                                     <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500" id="omr-thumb-count-lbl">Okutulan Formlar</span>
                                     <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[10px] font-bold">
@@ -891,9 +901,24 @@
                                         <button type="button" id="btn-omr-thumb-sort-score" onclick="setOmrThumbSort('score')" class="px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 transition">Puana Göre</button>
                                     </div>
                                 </div>
-                                <span class="text-[10px] text-slate-400">Tıklayın veya klavyeden <kbd class="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 font-bold text-slate-600">←</kbd> <kbd class="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 font-bold text-slate-600">→</kbd> ile gezin</span>
+                                <span class="text-[10px] text-slate-400 inline-flex items-center gap-1">
+                                    <span>Tıklayın, kaydırın veya</span>
+                                    <button type="button" id="btn-omr-hint-prev" onclick="stepOmrThumb(-1)" title="Önceki Kağıt (←)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 border border-slate-200 font-bold text-slate-600 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">←</button>
+                                    <button type="button" id="btn-omr-hint-next" onclick="stepOmrThumb(1)" title="Sonraki Kağıt (→)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 border border-slate-200 font-bold text-slate-600 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">→</button>
+                                    <span>ile gezin</span>
+                                </span>
                             </div>
-                            <div id="omr-thumbnail-strip" class="flex flex-nowrap items-end gap-2 overflow-x-auto thin-x-scroll pt-3 pb-1.5 px-1"></div>
+                            <div class="relative flex items-center gap-1">
+                                <button type="button" id="btn-omr-strip-left" onclick="scrollOmrThumbStrip(-1)" title="Şeridi sola kaydır"
+                                        class="shrink-0 w-7 h-16 mt-5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-500 hover:text-blue-700 border border-slate-200 hover:border-blue-300 flex items-center justify-center transition shadow-2xs cursor-pointer">
+                                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                                </button>
+                                <div id="omr-thumbnail-strip" class="flex-1 flex flex-nowrap items-end gap-2 overflow-x-auto thin-x-scroll pt-7 pb-2 px-2"></div>
+                                <button type="button" id="btn-omr-strip-right" onclick="scrollOmrThumbStrip(1)" title="Şeridi sağa kaydır"
+                                        class="shrink-0 w-7 h-16 mt-5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-500 hover:text-blue-700 border border-slate-200 hover:border-blue-300 flex items-center justify-center transition shadow-2xs cursor-pointer">
+                                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Okunamayan / Hatalı Kağıtlar Şeridi (QR okunamayan veya atlanan formları görünür kılar) -->
@@ -6551,17 +6576,8 @@
             if (omrSec && !omrSec.classList.contains('hidden')) {
                 if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && Array.isArray(omrState.lastThumbOrder) && omrState.lastThumbOrder.length > 0) {
                     e.preventDefault();
-                    const curId = omrState.currentRecord?.id;
-                    const curBucket = curId ? omrState.studentMedia[curId] : null;
-                    const curPage = curBucket ? curBucket.activePageIdx : 0;
-                    let idx = omrState.lastThumbOrder.findIndex(it => it.recId === curId && it.pageIdx === curPage);
-                    if (idx < 0) idx = 0;
-                    const nextIdx = e.key === 'ArrowLeft'
-                        ? Math.max(0, idx - 1)
-                        : Math.min(omrState.lastThumbOrder.length - 1, idx + 1);
-                    const target = omrState.lastThumbOrder[nextIdx];
-                    if (target && (nextIdx !== idx || !curId)) {
-                        selectStudentThumbPage(target.recId, target.pageIdx);
+                    if (typeof window.stepOmrThumb === 'function') {
+                        window.stepOmrThumb(e.key === 'ArrowLeft' ? -1 : 1);
                     }
                 }
                 return;
@@ -10093,6 +10109,7 @@
                 wrap.classList.add('hidden');
                 strip.innerHTML = '';
                 omrState.lastThumbOrder = [];
+                updateOmrNavButtons();
                 return;
             }
 
@@ -10109,14 +10126,14 @@
                     : `Okutulan Formlar (${items.length} Kağıt)`;
             }
 
-            strip.innerHTML = items.map(it => {
+            strip.innerHTML = items.map((it, idx) => {
                 const shortName = it.name.length > 11 ? it.name.slice(0, 10) + '…' : it.name;
                 const pageTag = it.totalPages > 1 ? `·S${it.pageIdx + 1}` : '';
-                const scoreCls = it.avgScore >= 50 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white';
-                const leftBadge = it.verified
-                    ? `<span title="Hizalama kontrol edildi ✓" class="absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center shadow-2xs">✓</span>`
+                const seqBadge = `<span class="absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8px] font-extrabold bg-slate-800/75 text-white shadow-2xs">#${idx + 1}</span>`;
+                const statusBadge = it.verified
+                    ? `<span title="Hizalama kontrol edildi ✓" class="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center shadow-2xs">✓</span>`
                     : (it.suspicious
-                        ? `<span title="Köşe hizalamasını kontrol edin" class="absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8px] font-extrabold bg-amber-500 text-white shadow-2xs">⚠</span>`
+                        ? `<span title="Köşe hizalamasını kontrol edin" class="absolute top-0.5 right-0.5 px-1 py-0.2 rounded text-[8px] font-extrabold bg-amber-500 text-white shadow-2xs">⚠</span>`
                         : '');
                 const cardStateCls = it.isActive
                     ? 'opacity-100 border-blue-600 ring-2 ring-blue-500/30 shadow-sm z-10'
@@ -10126,12 +10143,12 @@
                             ? 'opacity-85 border-amber-400 hover:border-amber-500'
                             : 'opacity-65 border-slate-200 hover:border-blue-400'));
                 return `
-                    <button type="button" data-omr-thumb="${it.recId}__${it.pageIdx}" onclick="selectStudentThumbPage('${it.recId}', ${it.pageIdx})" title="${it.name} (Ort: ${it.avgScore})${it.verified ? ' — Kontrol Edildi ✓' : (it.suspicious ? ' — ⚠ Hizalama kontrolü önerilir' : '')}"
+                    <button type="button" data-omr-thumb="${it.recId}__${it.pageIdx}" onclick="selectStudentThumbPage('${it.recId}', ${it.pageIdx})" title="#${idx + 1} • ${it.name}${it.verified ? ' — Kontrol Edildi ✓' : (it.suspicious ? ' — ⚠ Hizalama kontrolü önerilir' : '')}"
                             class="thumb-card shrink-0 relative w-[64px] flex flex-col items-center rounded-lg border bg-white p-0.5 cursor-pointer select-none ${cardStateCls}">
                         <div class="relative w-full aspect-[595/842] rounded bg-slate-50 overflow-hidden border border-slate-100">
                             <img src="${it.thumbUrl}" alt="${it.name}" class="w-full h-full object-cover">
-                            ${leftBadge}
-                            <span class="absolute top-0.5 right-0.5 px-1 py-0.2 rounded text-[8.5px] font-extrabold ${scoreCls} shadow-2xs">${it.avgScore}</span>
+                            ${seqBadge}
+                            ${statusBadge}
                         </div>
                         <span class="mt-0.5 text-[9px] font-bold leading-tight truncate max-w-full px-0.5 ${it.isActive ? 'text-blue-700' : 'text-slate-600'}">${shortName}${pageTag}</span>
                     </button>`;
@@ -10144,7 +10161,99 @@
                     strip.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
                 } catch (_) {}
             }
+            updateOmrNavButtons();
         }
+
+        function updateOmrNavButtons() {
+            const order = Array.isArray(omrState.lastThumbOrder) ? omrState.lastThumbOrder : [];
+            const hasMulti = order.length > 1;
+            const bPrev = document.getElementById('btn-omr-stage-prev');
+            const bNext = document.getElementById('btn-omr-stage-next');
+            const hPrev = document.getElementById('btn-omr-hint-prev');
+            const hNext = document.getElementById('btn-omr-hint-next');
+
+            if (bPrev) bPrev.classList.toggle('hidden', !hasMulti);
+            if (bNext) bNext.classList.toggle('hidden', !hasMulti);
+
+            const curId = omrState.currentRecord?.id;
+            const curBucket = curId ? omrState.studentMedia[curId] : null;
+            const curPage = curBucket ? curBucket.activePageIdx : 0;
+            const idx = order.findIndex(it => it.recId === curId && it.pageIdx === curPage);
+
+            const atStart = !hasMulti || idx <= 0;
+            const atEnd = !hasMulti || (idx >= 0 && idx >= order.length - 1);
+            if (bPrev) bPrev.disabled = atStart;
+            if (bNext) bNext.disabled = atEnd;
+            if (hPrev) hPrev.disabled = atStart;
+            if (hNext) hNext.disabled = atEnd;
+        }
+
+        window.stepOmrThumb = function(delta) {
+            const order = Array.isArray(omrState.lastThumbOrder) ? omrState.lastThumbOrder : [];
+            if (order.length === 0) return;
+            const curId = omrState.currentRecord?.id;
+            const curBucket = curId ? omrState.studentMedia[curId] : null;
+            const curPage = curBucket ? curBucket.activePageIdx : 0;
+            let idx = order.findIndex(it => it.recId === curId && it.pageIdx === curPage);
+            if (idx < 0) idx = 0;
+            const nextIdx = Math.max(0, Math.min(order.length - 1, idx + delta));
+            const target = order[nextIdx];
+            if (target && (nextIdx !== idx || !curId)) {
+                selectStudentThumbPage(target.recId, target.pageIdx);
+            }
+        };
+
+        window.scrollOmrThumbStrip = function(dir) {
+            const strip = document.getElementById('omr-thumbnail-strip');
+            if (!strip) return;
+            const step = Math.max(220, Math.round(strip.clientWidth * 0.65));
+            strip.scrollBy({ left: dir * step, behavior: 'smooth' });
+        };
+
+        // Optik film şeridinde fare tekerleği ile yatay kaydırma + büyük önizlemede dokunmatik kaydırma
+        (function initOmrPreviewGestures() {
+            const strip = document.getElementById('omr-thumbnail-strip');
+            if (strip) {
+                strip.addEventListener('wheel', (e) => {
+                    if (strip.scrollWidth <= strip.clientWidth) return;
+                    if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && e.deltaY !== 0) {
+                        e.preventDefault();
+                        strip.scrollLeft += e.deltaY;
+                    }
+                }, { passive: false });
+            }
+
+            const stage = document.getElementById('omr-preview-stage');
+            if (stage) {
+                let touchStartX = 0, touchStartY = 0, touchStartTime = 0, swipeArmed = false;
+                stage.addEventListener('touchstart', (e) => {
+                    if (e.touches.length !== 1) { swipeArmed = false; return; }
+                    const alignCnv = document.getElementById('omr-align-canvas');
+                    const warpedCnv = document.getElementById('omr-warped-canvas');
+                    // Hizalama ekranında 4 köşe sürüklemeyi asla bozma; yalnızca Okuma Sonucu görünümünde kaydırmayı etkinleştir
+                    const isResultVisible = warpedCnv && !warpedCnv.classList.contains('hidden') && (!alignCnv || alignCnv.classList.contains('hidden'));
+                    if (!isResultVisible || !Array.isArray(omrState.lastThumbOrder) || omrState.lastThumbOrder.length < 2) {
+                        swipeArmed = false;
+                        return;
+                    }
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    touchStartTime = Date.now();
+                    swipeArmed = true;
+                }, { passive: true });
+
+                stage.addEventListener('touchend', (e) => {
+                    if (!swipeArmed || !e.changedTouches || e.changedTouches.length === 0) return;
+                    swipeArmed = false;
+                    const dx = e.changedTouches[0].clientX - touchStartX;
+                    const dy = e.changedTouches[0].clientY - touchStartY;
+                    const dt = Date.now() - touchStartTime;
+                    if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 700) {
+                        window.stepOmrThumb(dx < 0 ? 1 : -1);
+                    }
+                }, { passive: true });
+            }
+        })();
 
         window.selectStudentThumbPage = function(id, pageIdx) {
             const rec = omrState.classRecords.find(r => r.id === id);
