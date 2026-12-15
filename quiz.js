@@ -581,16 +581,17 @@
      * Extracts & crops all questions (1..10) of a single AÖL course on demand.
      * Uses cached result if already cropped.
      */
-    async function cropCourseQuestions(course, termLabel) {
+    async function cropCourseQuestions(course, termLabel, opts = {}) {
         if (!course) return [];
-        if (qState.cropCache.has(course.uniqueId)) {
-            return qState.cropCache.get(course.uniqueId);
+        const scale = (opts && Number(opts.scale) > 0) ? Number(opts.scale) : 2.4;
+        const cacheKey = `${course.uniqueId}@${scale.toFixed(2)}`;
+        if (qState.cropCache.has(cacheKey)) {
+            return qState.cropCache.get(cacheKey);
         }
 
         const bridge = getBridge();
         if (!bridge) return [];
         const hostState = bridge.state;
-        const scale = 2.4;
 
         const getCol = (x, W) => {
             if (x < W * 0.342) return 0;
@@ -958,6 +959,7 @@
                 correctAnswer,
                 imageDataUrl,
                 passageDataUrl,
+                cropScale: scale,
                 stemText,
                 rawText
             });
@@ -988,6 +990,7 @@
                             correctAnswer: QUIZ_OPTIONS.includes(rawAns) ? rawAns : null,
                             imageDataUrl: imgUrl,
                             passageDataUrl: null,
+                            cropScale: scale,
                             stemText: '',
                             rawText: ''
                         });
@@ -997,7 +1000,7 @@
             }
         }
 
-        qState.cropCache.set(course.uniqueId, questions);
+        qState.cropCache.set(cacheKey, questions);
         return questions;
     }
 
@@ -1553,7 +1556,7 @@
             if (qEls.hubKarmaBtn) {
                 qEls.hubKarmaBtn.classList.toggle('hidden', !hasMultiTermSelected);
                 if (qEls.hubKarmaBtnLabel) {
-                    qEls.hubKarmaBtnLabel.textContent = `🎲 Karma Deneme (${selectedSubjects.length} Ders • Tüm Dönemler)`;
+                    qEls.hubKarmaBtnLabel.textContent = `📚 Karma Deneme (${selectedSubjects.length} Ders • Tüm Dönemler)`;
                 }
             }
         }
@@ -1928,7 +1931,7 @@
 
         launchQuizSession({
             examKey: `karma_multi::${selected.map(s => s.code).join('_')}::${Date.now()}`,
-            title: `🎲 Karma AÖL Deneme (${selected.length} Ders)`,
+            title: `📚 Karma AÖL Deneme (${selected.length} Ders)`,
             subtitle: `${combinedQuestions.length} Rastgele Soru (${totalPoolSize} soruluk havuzdan) • 50+ Puan Geçer`,
             statKey: 'multi_karma_deneme',
             isMultiCourse: selected.length > 1,

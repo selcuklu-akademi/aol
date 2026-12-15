@@ -416,7 +416,7 @@
                         <div id="karma-mode-banner" class="hidden rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50/90 to-blue-50/70 p-2 space-y-2">
                             <div class="grid grid-cols-2 bg-white/80 p-0.5 rounded-lg border border-indigo-200/80 text-[11px] font-bold">
                                 <button type="button" id="btn-mode-original-term" onclick="setBuilderKarmaMode(false)" class="py-1 px-2 rounded-md bg-blue-600 text-white shadow-2xs transition">📄 Orijinal Dönem</button>
-                                <button type="button" id="btn-mode-karma-exam" onclick="setBuilderKarmaMode(true)" class="py-1 px-2 rounded-md text-indigo-700 hover:bg-indigo-50 transition">🎲 Karma Deneme</button>
+                                <button type="button" id="btn-mode-karma-exam" onclick="setBuilderKarmaMode(true)" class="py-1 px-2 rounded-md text-indigo-700 hover:bg-indigo-50 transition">📚 Karma Deneme</button>
                             </div>
                             <div id="karma-controls-box" class="hidden space-y-1.5 px-0.5 text-[10.5px]">
                                 <p class="text-indigo-900/90 leading-snug">Yüklü tüm dönemlerden (2, 3, 4+ dönem) her ders için <b>rastgele 10 soru</b> çeker; MEB 3 sütunlu kitapçık + uyumlu QR'lı optik form üretir.</p>
@@ -425,7 +425,7 @@
                                     <span>Mümkünse yalnızca güncel müfredat sorularını kullan</span>
                                 </label>
                                 <div class="flex items-center gap-1.5 pt-0.5">
-                                    <button type="button" id="btn-karma-shuffle" onclick="buildKarmaExamPackage({ forceReshuffle: true })" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs transition">🎲 Yeni Karma Üret / Karıştır</button>
+                                    <button type="button" id="btn-karma-shuffle" onclick="buildKarmaExamPackage({ forceReshuffle: true })" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs transition">🔄 Yeni Karma Üret / Karıştır</button>
                                     <button type="button" id="btn-karma-reset-mem" onclick="resetKarmaUsedMemory()" title="Önceki karmalarda çıkan soru hafızasını sıfırla" class="py-1.5 px-2 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 font-semibold text-[10.5px] transition">Sıfırla</button>
                                 </div>
                                 <div id="karma-status-text" class="text-[10px] font-bold text-indigo-800 bg-white/80 border border-indigo-100 rounded-lg px-2 py-1">Dersleri seçip "Yeni Karma Üret"e veya doğrudan İndir'e basın.</div>
@@ -619,6 +619,10 @@
                         <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-500">
                             <input type="checkbox" id="chk-answer-filled-optic" class="w-3.5 h-3.5 accent-slate-800 rounded">
                             <span>Cevap PDF'ine çözümlü optik ekle</span>
+                        </label>
+                        <label id="wrap-clean-reflow-mode" class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-500" title="Varsayılan olarak dersler boşluksuz 3 sütunlu temiz dizgiyle yerleşir. İşaretlerseniz orijinal MEB ham sayfaları korunur.">
+                            <input type="checkbox" id="chk-keep-original-meb-layout" class="w-3.5 h-3.5 accent-blue-600 rounded">
+                            <span>Orijinal MEB ham sayfa düzenini koru</span>
                         </label>
                     </div>
                 </div>
@@ -1241,7 +1245,7 @@
                                     <span id="quiz-hub-multi-label">Toplu Deneme Başlat</span>
                                 </button>
                                 <button type="button" id="quiz-btn-hub-karma" class="hidden bg-amber-300 hover:bg-amber-200 text-slate-900 font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-xs sm:text-sm">
-                                    <span id="quiz-hub-karma-label">🎲 Karma Deneme (Tüm Dönemler)</span>
+                                    <span id="quiz-hub-karma-label">📚 Karma Deneme (Tüm Dönemler)</span>
                                 </button>
                             </div>
                         </div>
@@ -2089,11 +2093,20 @@
             karmaMode: false,
             karmaSelectedKeys: new Set(),
             karmaGeneratedCourses: [],
-            karmaUsedQIds: new Set(),
+            karmaUsedQIds: (() => {
+                try {
+                    const raw = localStorage.getItem('aol_karma_used_qids_v1');
+                    const arr = raw ? JSON.parse(raw) : [];
+                    return new Set(Array.isArray(arr) ? arr : []);
+                } catch (_) { return new Set(); }
+            })(),
             karmaOnlyCurrentCurriculum: true,
             karmaBatchNumber: 0,
             karmaSelectionDirty: false,
-            karmaPreviewPages: []
+            karmaPreviewPages: [],
+            normalCleanLayout: true,
+            normalCleanPreviewPages: [],
+            normalCleanPreviewGen: 0
         };
 
         // =========================================================================
@@ -2423,6 +2436,7 @@
             advancedSummaryPill: document.getElementById('advanced-summary-pill'),
             bookletSheetInfo: document.getElementById('booklet-sheet-info'),
             chkBookletIncludeAnswers: document.getElementById('chk-booklet-include-answers'),
+            chkKeepOriginalMebLayout: document.getElementById('chk-keep-original-meb-layout'),
             selectedPagesBar: document.getElementById('selected-pages-bar'),
             thumbnailFilmstripWrap: document.getElementById('thumbnail-filmstrip-wrap'),
             bookletPreviewPane: document.getElementById('booklet-preview-pane'),
@@ -4388,16 +4402,20 @@
                 if (selected.length === 0) {
                     el.selectedSummaryTitle.textContent = 'Henüz ders seçilmedi';
                 } else {
-                    const karmaPrefix = state.karmaMode ? '🎲 Karma • ' : '';
+                    const karmaPrefix = state.karmaMode ? '📚 Karma • ' : '';
                     el.selectedSummaryTitle.textContent = studentFormatted
                         ? `${karmaPrefix}${studentFormatted} • ${selected.length} Ders seçili`
                         : `${karmaPrefix}${selected.length} Ders seçili`;
                 }
             }
             if (el.selectedSummaryPagesInfo) {
-                el.selectedSummaryPagesInfo.textContent = state.karmaMode
-                    ? `${selected.length * 10} karma soru`
-                    : `${state.selectedPages.length} sayfa`;
+                if (state.karmaMode) {
+                    el.selectedSummaryPagesInfo.textContent = `${selected.length * 10} karma soru`;
+                } else if (state.normalCleanLayout && state.normalCleanPreviewPages.length > 0) {
+                    el.selectedSummaryPagesInfo.textContent = `${state.normalCleanPreviewPages.length} temiz sayfa`;
+                } else {
+                    el.selectedSummaryPagesInfo.textContent = `${state.selectedPages.length} sayfa`;
+                }
             }
             const quickQuizBtn = document.getElementById('btn-quick-online-quiz');
             if (quickQuizBtn) {
@@ -4603,7 +4621,9 @@
             const bOrig = document.getElementById('btn-mode-original-term');
             const bKarma = document.getElementById('btn-mode-karma-exam');
             const sessBar = document.getElementById('session-filter-bar');
+            const wrapCleanReflow = document.getElementById('wrap-clean-reflow-mode');
             if (ctrl) ctrl.classList.toggle('hidden', !state.karmaMode);
+            if (wrapCleanReflow) wrapCleanReflow.classList.toggle('hidden', state.karmaMode);
             if (sessBar && state.karmaMode) sessBar.classList.add('hidden');
             else if (sessBar && !state.karmaMode && state.pdfDocs.length > 1) sessBar.classList.remove('hidden');
             if (bOrig && bKarma) {
@@ -4644,15 +4664,28 @@
                     renderSelectedPagesBar();
                 }
             } else {
+                if (state.normalCleanLayout && state.selectedPages.length > 0 && state.normalCleanPreviewPages.length === 0) {
+                    scheduleNormalCleanPreviewBuild();
+                }
                 const slides = getPreviewSlides();
                 if (slides.length > 0) selectPreviewSlide(slides[0].id);
                 else renderSelectedPagesBar();
             }
         };
 
+        const KARMA_USED_STORAGE_KEY = 'aol_karma_used_qids_v1';
+        function saveKarmaUsedMemory() {
+            try {
+                const arr = Array.from(state.karmaUsedQIds);
+                const capped = arr.length > 5000 ? arr.slice(arr.length - 5000) : arr;
+                localStorage.setItem(KARMA_USED_STORAGE_KEY, JSON.stringify(capped));
+            } catch (_) {}
+        }
+
         window.resetKarmaUsedMemory = function() {
             state.karmaUsedQIds.clear();
             state.karmaBatchNumber = 0;
+            try { localStorage.removeItem(KARMA_USED_STORAGE_KEY); } catch (_) {}
             showToast('Önceki karma soru hafızası sıfırlandı. Tüm havuz yeniden kullanılabilir.', 'info');
         };
 
@@ -4731,7 +4764,7 @@
                             statusEl.textContent = `Sorular kırpılıyor: ${grp.name} (${gi + 1}/${chosenGroups.length}) • ${item.termLabel}...`;
                         }
                         await new Promise(r => setTimeout(r, 0));
-                        const qs = await window.AOLQuiz.cropCourseQuestions(item.course, item.termLabel);
+                        const qs = await window.AOLQuiz.cropCourseQuestions(item.course, item.termLabel, { scale: state.exportScale || 3.0 });
                         for (const q of (qs || [])) {
                             pool.push({
                                 ...q,
@@ -4757,6 +4790,7 @@
                     const used = shuffleArr(pool.filter(q => state.karmaUsedQIds.has(q.poolId)));
                     const picked = [...unused, ...used].slice(0, Math.min(10, pool.length));
                     for (const pq of picked) state.karmaUsedQIds.add(pq.poolId);
+                    saveKarmaUsedMemory();
 
                     const baseCourse = eligible[0].course;
                     const newAnswers = picked.map((pq, idx) => ({
@@ -4854,21 +4888,23 @@
             });
         }
 
-        // MEB Orijinal 3 Sütunlu A4 Karma Sayfa Üretici (1 ders ≈ 1 sayfa; sığmazsa otomatik sonraki sayfaya akar)
+        // MEB Orijinal 3 Sütunlu A4 Temiz Sayfa Üretici (1 ders ≈ 1 sayfa; birebir MEB yazı boyutu ve 3.0x baskı netliği)
         async function renderKarmaCourseCanvases(karmaCourse, scale, studentNameOverride, opts = {}) {
             const isLastCourse = !!(opts && opts.isLastCourse);
+            const preserveOriginalNumbers = !!(opts && opts.preserveOriginalNumbers);
+            const showCourseCodeInHeader = !!(opts && opts.showCourseCodeInHeader);
             const courseUpper = String(karmaCourse.name || '').toLocaleUpperCase('tr-TR');
             const isForeignLang = /(İNGİLİZCE|INGILIZCE|ALMANCA|FRANSIZCA|YABANCI\s*DİL)/i.test(courseUpper);
             const pageW = Math.round(595 * scale);
             const pageH = Math.round(842 * scale);
-            const marginX = Math.round(24 * scale);
+            const marginX = Math.round(20 * scale);
             const topY = Math.round(48 * scale);
             const bottomY = Math.round(pageH - 34 * scale);
-            const colGap = Math.round(13 * scale);
+            const colGap = Math.round(11 * scale);
             const usableW = pageW - marginX * 2;
             const colW = Math.floor((usableW - colGap * 2) / 3);
             const colXs = [marginX, marginX + colW + colGap, marginX + (colW + colGap) * 2];
-            const qGapY = Math.round(8 * scale);
+            const qGapY = Math.round(7 * scale);
 
             const canvases = [];
             const createNewPage = (isFirstPageOfCourse) => {
@@ -4910,8 +4946,11 @@
                     ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
-                    const titleTxt = String(karmaCourse.name || '').toLocaleUpperCase('tr-TR');
-                    const clipped = titleTxt.length > 28 ? titleTxt.slice(0, 27) + '…' : titleTxt;
+                    const rawTitle = String(karmaCourse.name || '').toLocaleUpperCase('tr-TR');
+                    const titleTxt = (showCourseCodeInHeader && karmaCourse.code)
+                        ? `(${karmaCourse.code}) ${rawTitle}`
+                        : rawTitle;
+                    const clipped = titleTxt.length > 30 ? titleTxt.slice(0, 29) + '…' : titleTxt;
                     ctx.fillText(clipped, colXs[0] + colW / 2, topY + hdrH / 2);
                     ctx.restore();
                     startCol0Y = topY + hdrH + Math.round(6 * scale);
@@ -4953,16 +4992,18 @@
                 if (!srcUrl) continue;
                 const im = await loadImageFromDataUrl(srcUrl);
                 const passIm = (qObj.passageDataUrl) ? await loadImageFromDataUrl(qObj.passageDataUrl) : null;
-                // Sütun genişliğine orantılı sığdır (sola yeni numara için 15pt boşluk bırak)
-                const numPadW = Math.round(15 * scale);
-                const imgTargetW = colW - numPadW;
-                const fitScale = Math.min(1, imgTargetW / Math.max(1, im.width));
+                // Orijinal MEB yazı boyutunu birebir koru (cropScale -> çıktı scale oranını eşle)
+                const numPadW = Math.round(4 * scale);
+                const imgTargetW = colW - numPadW * 2;
+                const cropScale = Number(qObj.cropScale) || 2.4;
+                const desiredScale = scale / cropScale;
+                const fitScale = Math.min(desiredScale, imgTargetW / Math.max(1, im.width));
                 let drawW = Math.round(im.width * fitScale);
                 let drawH = Math.round(im.height * fitScale);
 
                 let passW = 0, passH = 0;
                 if (passIm) {
-                    const pFit = Math.min(1, imgTargetW / Math.max(1, passIm.width));
+                    const pFit = Math.min(desiredScale, imgTargetW / Math.max(1, passIm.width));
                     passW = Math.round(passIm.width * pFit);
                     passH = Math.round(passIm.height * pFit);
                 }
@@ -5002,16 +5043,18 @@
                 // Kırpılmış soruyu çiz
                 ctx.drawImage(im, qx + numPadW, qy, drawW, drawH);
 
-                // Orijinal soru numarasını (sol üst köşedeki küçük alan) nazikçe maskele ve yeni 1..10 numarasını bas
-                ctx.save();
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(qx + numPadW, qy, Math.round(14 * scale), Math.round(13 * scale));
-                ctx.fillStyle = '#0f172a';
-                ctx.font = `800 ${Math.round(8.8 * scale)}px Inter, sans-serif`;
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'top';
-                ctx.fillText(`${qi + 1}.`, qx + numPadW + Math.round(11 * scale), qy + Math.round(1.5 * scale));
-                ctx.restore();
+                // Karma modda yeni 1..10 numarasını bas; Normal (Orijinal Dönem) temiz dizgide MEB'in orijinal soru numarasını koru
+                if (!preserveOriginalNumbers) {
+                    ctx.save();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(qx + numPadW, qy, Math.round(14 * scale), Math.round(13 * scale));
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `800 ${Math.round(8.8 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText(`${qi + 1}.`, qx + numPadW + Math.round(11 * scale), qy + Math.round(1.5 * scale));
+                    ctx.restore();
+                }
 
                 pg.curY = qy + drawH + qGapY;
             }
@@ -5204,6 +5247,80 @@
             scheduleWorkspaceMetaSave();
         }
 
+        let normalCleanPreviewTimer = null;
+        function scheduleNormalCleanPreviewBuild() {
+            if (normalCleanPreviewTimer) clearTimeout(normalCleanPreviewTimer);
+            if (state.karmaMode || !state.normalCleanLayout) return;
+            normalCleanPreviewTimer = setTimeout(() => {
+                normalCleanPreviewTimer = null;
+                buildNormalCleanPreviewPages();
+            }, 90);
+        }
+
+        async function buildNormalCleanPreviewPages() {
+            if (state.karmaMode || !state.normalCleanLayout) return;
+            const myGen = ++state.normalCleanPreviewGen;
+            const selectedCourses = getActiveSelectedCourses();
+            if (selectedCourses.length === 0 || !window.AOLQuiz || typeof window.AOLQuiz.cropCourseQuestions !== 'function') {
+                state.normalCleanPreviewPages = [];
+                renderSelectedPagesBar();
+                return;
+            }
+            const previewStudent = getActivePreviewStudentName(true);
+            const built = [];
+            for (let ci = 0; ci < selectedCourses.length; ci++) {
+                if (myGen !== state.normalCleanPreviewGen || state.karmaMode || !state.normalCleanLayout) return;
+                const c = selectedCourses[ci];
+                const firstPageMeta = state.pageMap[(c.pages[0] || 1) - 1] || {};
+                const termLabel = firstPageMeta.examTermLabel || '';
+                let qs = [];
+                try {
+                    qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale: 2.0 });
+                } catch (_) { qs = []; }
+                if (myGen !== state.normalCleanPreviewGen || state.karmaMode || !state.normalCleanLayout) return;
+                if (qs && qs.length > 0) {
+                    const canvases = await renderKarmaCourseCanvases(
+                        { ...c, pickedQuestions: qs },
+                        1.5,
+                        previewStudent,
+                        { isLastCourse: false, preserveOriginalNumbers: true, showCourseCodeInHeader: true }
+                    );
+                    if (myGen !== state.normalCleanPreviewGen || state.karmaMode || !state.normalCleanLayout) return;
+                    for (const cnv of canvases) {
+                        built.push({ courseId: c.uniqueId, courseName: c.name, termLabel, canvas: cnv, thumbUrl: '' });
+                    }
+                }
+            }
+            if (myGen !== state.normalCleanPreviewGen || state.karmaMode || !state.normalCleanLayout) return;
+            const totalPages = built.length;
+            built.forEach((bp, idx) => {
+                drawCoursePageFooter(bp.canvas.getContext('2d'), 0, bp.canvas.width, bp.canvas.height, 1.5, {
+                    pageIdx: idx + 1,
+                    totalPages,
+                    leftText: bp.termLabel || ''
+                });
+                const tCnv = document.createElement('canvas');
+                tCnv.width = 130;
+                tCnv.height = 184;
+                tCnv.getContext('2d').drawImage(bp.canvas, 0, 0, tCnv.width, tCnv.height);
+                bp.thumbUrl = tCnv.toDataURL('image/jpeg', 0.68);
+            });
+            state.normalCleanPreviewPages = built;
+            renderSelectedCoursesSummary();
+            if (state.rightPanelTab === 'booklet') {
+                const slides = getPreviewSlides();
+                if (slides.length > 0) {
+                    const stillExists = slides.some(s => s.id === state.activeSlideId);
+                    const nextId = stillExists ? state.activeSlideId : (built.length > 0 ? 'clean:0' : slides[0].id);
+                    await selectPreviewSlide(nextId);
+                } else {
+                    renderSelectedPagesBar();
+                }
+            } else {
+                updateBookletSheetInfo();
+            }
+        }
+
         function syncSelectedPagesFromCourses() {
             const pageSet = new Set();
             for (const c of state.courses) {
@@ -5212,6 +5329,12 @@
                 }
             }
             state.selectedPages = Array.from(pageSet).sort((a, b) => a - b);
+            if (!state.karmaMode && state.normalCleanLayout) {
+                state.normalCleanPreviewPages = [];
+                if (state.selectedPages.length > 0) {
+                    scheduleNormalCleanPreviewBuild();
+                }
+            }
             const slides = getPreviewSlides();
             if (slides.length > 0) {
                 const stillExists = slides.some(s => s.id === state.activeSlideId);
@@ -5290,6 +5413,31 @@
                     tooltip: 'A5 Kitapçık Ön Kapağı'
                 }
             ];
+            if (state.normalCleanLayout && state.normalCleanPreviewPages.length > 0) {
+                const totalC = state.normalCleanPreviewPages.length;
+                state.normalCleanPreviewPages.forEach((bp, idx) => {
+                    slides.push({
+                        id: `clean:${idx}`,
+                        kind: 'clean',
+                        cleanIdx: idx,
+                        questionIndex: idx + 1,
+                        questionTotal: totalC,
+                        label: `Sayfa ${idx + 1} / ${totalC}`,
+                        shortLabel: String(idx + 1),
+                        tooltip: `Temiz Dizgi Sayfa ${idx + 1} / ${totalC} • ${bp.courseName}`
+                    });
+                });
+                if (el.chkBookletIncludeAnswers?.checked && selectedCourses.length > 0) {
+                    slides.push({
+                        id: 'answers',
+                        kind: 'answers',
+                        label: 'Cevap Anahtarı',
+                        shortLabel: 'Cevap',
+                        tooltip: 'A5 Kitapçık Arka Kapak Cevap Anahtarı'
+                    });
+                }
+                return slides;
+            }
             const totalQ = state.selectedPages.length;
             state.selectedPages.forEach((pNum, idx) => {
                 const matchingCourses = selectedCourses.filter(c => c.pages.includes(pNum));
@@ -5390,7 +5538,11 @@
 
         function updateBookletSheetInfo() {
             if (!el.bookletSheetInfo) return;
-            const qPages = state.karmaMode ? state.karmaPreviewPages.length : state.selectedPages.length;
+            const qPages = state.karmaMode
+                ? state.karmaPreviewPages.length
+                : ((state.normalCleanLayout && state.normalCleanPreviewPages.length > 0)
+                    ? state.normalCleanPreviewPages.length
+                    : state.selectedPages.length);
             if (qPages === 0) {
                 el.bookletSheetInfo.textContent = 'A5 • A4';
                 el.bookletSheetInfo.className = 'text-[10px] text-blue-700 font-semibold shrink-0';
@@ -5415,7 +5567,14 @@
 
         function renderSelectedPagesBar() {
             if (el.selectedSummaryPagesInfo) {
-                el.selectedSummaryPagesInfo.textContent = `${state.selectedPages.length} sayfa`;
+                if (state.karmaMode) {
+                    const sc = getActiveSelectedCourses();
+                    el.selectedSummaryPagesInfo.textContent = `${sc.length * 10} karma soru`;
+                } else if (state.normalCleanLayout && state.normalCleanPreviewPages.length > 0) {
+                    el.selectedSummaryPagesInfo.textContent = `${state.normalCleanPreviewPages.length} temiz sayfa`;
+                } else {
+                    el.selectedSummaryPagesInfo.textContent = `${state.selectedPages.length} sayfa`;
+                }
             }
             updateBookletSheetInfo();
             const slides = getPreviewSlides();
@@ -5476,6 +5635,16 @@
                     if (kp && kp.thumbUrl) {
                         const img = document.createElement('img');
                         img.src = kp.thumbUrl;
+                        img.className = 'w-full h-full object-cover';
+                        imgBox.appendChild(img);
+                    } else {
+                        imgBox.innerHTML = `<span class="text-[10px] font-bold text-slate-300">${s.shortLabel}</span>`;
+                    }
+                } else if (s.kind === 'clean') {
+                    const bp = state.normalCleanPreviewPages[s.cleanIdx];
+                    if (bp && bp.thumbUrl) {
+                        const img = document.createElement('img');
+                        img.src = bp.thumbUrl;
                         img.className = 'w-full h-full object-cover';
                         imgBox.appendChild(img);
                     } else {
@@ -5548,9 +5717,36 @@
                 renderAnswerKeyPreview();
             } else if (slide.kind === 'karma') {
                 renderKarmaSlidePreview(slide.karmaIdx);
+            } else if (slide.kind === 'clean') {
+                renderNormalCleanSlidePreview(slide.cleanIdx);
             } else {
                 await loadPreviewPage(slide.pageNum);
             }
+        }
+
+        function renderNormalCleanSlidePreview(cleanIdx) {
+            const bp = state.normalCleanPreviewPages[cleanIdx];
+            if (!bp || !bp.canvas) return;
+            // Üst başlığı güncel öğrenci/yurt adıyla tazele
+            const previewStudent = getActivePreviewStudentName(true);
+            const cnv = document.createElement('canvas');
+            cnv.width = bp.canvas.width;
+            cnv.height = bp.canvas.height;
+            const cCtx = cnv.getContext('2d');
+            cCtx.drawImage(bp.canvas, 0, 0);
+            cCtx.fillStyle = '#ffffff';
+            cCtx.fillRect(0, 0, cnv.width, Math.round(44 * 1.5));
+            drawDormitoryHeaderBanner(cCtx, cnv.width, 1.5, previewStudent, { showBrand: false });
+            applySafePrintFrameToCanvas(cnv, el.canvasClean, 'a5');
+            el.previewPlaceholder.classList.add('hidden');
+            el.canvasWrapper.classList.remove('hidden');
+            el.compareOverlay.classList.add('hidden');
+            el.compareLine.classList.add('hidden');
+            el.compareHandle.classList.add('hidden');
+            if (el.watermarkModeGroup) el.watermarkModeGroup.classList.add('hidden');
+            el.previewPageLabel.textContent = `Temiz Dizgi ${cleanIdx + 1}/${state.normalCleanPreviewPages.length} • ${bp.courseName}`;
+            renderSelectedPagesBar();
+            applyZoom();
         }
 
         function renderKarmaSlidePreview(karmaIdx) {
@@ -5563,7 +5759,7 @@
             el.compareLine.classList.add('hidden');
             el.compareHandle.classList.add('hidden');
             if (el.watermarkModeGroup) el.watermarkModeGroup.classList.add('hidden');
-            el.previewPageLabel.textContent = `🎲 Karma Sayfa ${karmaIdx + 1}/${state.karmaPreviewPages.length} • ${kp.courseName}`;
+            el.previewPageLabel.textContent = `📚 Karma Sayfa ${karmaIdx + 1}/${state.karmaPreviewPages.length} • ${kp.courseName}`;
             renderSelectedPagesBar();
             applyZoom();
         }
@@ -6322,12 +6518,37 @@
                 renderAnswerKeyPreview();
             } else if (activeSlide.kind === 'karma') {
                 renderKarmaSlidePreview(activeSlide.karmaIdx);
+            } else if (activeSlide.kind === 'clean') {
+                renderNormalCleanSlidePreview(activeSlide.cleanIdx);
             } else if (activeSlide.pageNum) {
                 loadPreviewPage(activeSlide.pageNum);
             } else if (state.currentPreviewPage) {
                 loadPreviewPage(state.currentPreviewPage);
             }
         }
+
+        el.chkKeepOriginalMebLayout?.addEventListener('change', (e) => {
+            state.normalCleanLayout = !e.target.checked;
+            resetDownloadTracker();
+            if (!state.karmaMode) {
+                if (state.normalCleanLayout) {
+                    state.normalCleanPreviewPages = [];
+                    if (state.selectedPages.length > 0) {
+                        scheduleNormalCleanPreviewBuild();
+                    }
+                    renderSelectedPagesBar();
+                } else {
+                    state.normalCleanPreviewGen++;
+                    state.normalCleanPreviewPages = [];
+                    const slides = getPreviewSlides();
+                    if (slides.length > 0) {
+                        selectPreviewSlide(slides[0].id);
+                    } else {
+                        renderSelectedPagesBar();
+                    }
+                }
+            }
+        });
 
         el.dormitoryInput.addEventListener('input', (e) => {
             state.dormitoryName = e.target.value;
@@ -7000,6 +7221,60 @@
                             totalPages: totalKarmaPages,
                             leftText: karmaPdfFooterLeft
                         });
+                    });
+                } else if (state.normalCleanLayout && window.AOLQuiz && typeof window.AOLQuiz.cropCourseQuestions === 'function') {
+                    // Normal (Orijinal Dönem) Modu — Varsayılan Boşluksuz 3 Sütunlu Temiz Dizgi (3.0x Birebir MEB Boyutu)
+                    for (let ci = 0; ci < selectedCourses.length; ci++) {
+                        const c = selectedCourses[ci];
+                        const pct = Math.round(((ci + 1) / Math.max(1, selectedCourses.length)) * 100);
+                        bar.style.width = `${pct}%`;
+                        stepText.textContent = `Temiz 3 sütunlu sayfa hazırlanıyor: ${c.name} (${ci + 1}/${selectedCourses.length})...`;
+                        pctText.textContent = `${pct}%`;
+
+                        const firstPageMeta = state.pageMap[(c.pages[0] || 1) - 1] || {};
+                        const termLabel = firstPageMeta.examTermLabel || '';
+                        let qs = [];
+                        try {
+                            qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale });
+                        } catch (_) { qs = []; }
+
+                        if (qs && qs.length > 0) {
+                            const cCanvases = await renderKarmaCourseCanvases(
+                                { ...c, pickedQuestions: qs },
+                                scale,
+                                '',
+                                { isLastCourse: false, preserveOriginalNumbers: true, showCourseCodeInHeader: true }
+                            );
+                            for (const cCnv of cCanvases) {
+                                cleanedQuestionCanvases.push({ pNum: ci + 1, canvas: cCnv, isKarmaPage: true, termLabel });
+                            }
+                        } else {
+                            // Nadir metinsiz/tarama PDF güvenlik yedeği: orijinal sayfaları temizle
+                            for (const pNum of (c.pages || [])) {
+                                const page = await getPdfPage(pNum);
+                                const viewport = page.getViewport({ scale });
+                                const rawCanvas = document.createElement('canvas');
+                                rawCanvas.width = viewport.width;
+                                rawCanvas.height = viewport.height;
+                                await page.render({ canvasContext: rawCanvas.getContext('2d'), viewport }).promise;
+                                const cleanCanvas = document.createElement('canvas');
+                                processPageCanvas(rawCanvas, cleanCanvas, pNum, scale, state.redThreshold, state.contrast, {
+                                    drawBlankFormOnPage: false,
+                                    skipHeaderBanner: true
+                                });
+                                cleanedQuestionCanvases.push({ pNum, canvas: cleanCanvas });
+                            }
+                        }
+                    }
+                    const totalCleanPages = cleanedQuestionCanvases.length;
+                    cleanedQuestionCanvases.forEach((item, idx) => {
+                        if (item.isKarmaPage) {
+                            drawCoursePageFooter(item.canvas.getContext('2d'), 0, item.canvas.width, item.canvas.height, scale, {
+                                pageIdx: idx + 1,
+                                totalPages: totalCleanPages,
+                                leftText: item.termLabel || ''
+                            });
+                        }
                     });
                 } else {
                     for (let i = 0; i < state.selectedPages.length; i++) {
@@ -13906,7 +14181,7 @@
         }
 
     </script>
-    <script src="./quiz.js?v=7"></script>
+    <script src="./quiz.js?v=8"></script>
     <script src="./progress.js?v=1"></script>
 </body>
 </html>
