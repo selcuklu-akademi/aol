@@ -3607,7 +3607,9 @@
             ctx.fillText(rightText, rightEdge - 8 * scale, sealCy);
 
             const baseLabel = dormText || 'AÇIK LİSE UYUMLU DENEME';
-            let leftLabel = studentFormatted ? `${baseLabel} (${studentFormatted})` : baseLabel;
+            let leftLabel = studentFormatted
+                ? `${baseLabel} (${studentFormatted})`
+                : (options.showBlankNameLine ? `${baseLabel} (Ad Soyad: ......................)` : baseLabel);
 
             const leftX = sealCx + arcR + 7 * scale;
             const maxLeftW = (rightEdge - 10 * scale - rightWidth) - leftX - 6 * scale;
@@ -5663,7 +5665,7 @@
                 const ctx = cnv.getContext('2d');
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, pageW, pageH);
-                drawDormitoryHeaderBanner(ctx, pageW, scale, overrideName);
+                drawDormitoryHeaderBanner(ctx, pageW, scale, overrideName, { showBlankNameLine: true });
                 return { cnv, ctx };
             };
 
@@ -6051,7 +6053,7 @@
                     const ctx = cnv.getContext('2d');
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, pageW, pageH);
-                    drawDormitoryHeaderBanner(ctx, pageW, scale, overrideStudentName);
+                    drawDormitoryHeaderBanner(ctx, pageW, scale, overrideStudentName, { showBlankNameLine: true });
                     return { cnv, ctx };
                 };
 
@@ -6745,6 +6747,30 @@
                 consentChk.focus();
                 return false;
             }
+            if (requireIdentity && opts.warnEmptyStudent !== false) {
+                const hasSingleStudent = state.studentMode !== 'batch' && (state.studentName || '').trim().length >= 2;
+                const hasBatchStudents = state.studentMode === 'batch' && state.batchStudents.length > 0;
+                if (!hasSingleStudent && !hasBatchStudents) {
+                    const proceedWithoutName = window.confirm(
+                        'Öğrenci Adı Soyadı alanı boş bırakılmış!\n\n' +
+                        'İsim yazmadan devam ederseniz optik form isimsiz çıkacak ve üst başlığa kalemle doldurulacak "Ad Soyad: .........." alanı eklenecektir.\n\n' +
+                        '• İsim girmek için "İptal"e basın.\n' +
+                        '• İsimsiz indirmek için "Tamam"a basın.'
+                    );
+                    if (!proceedWithoutName) {
+                        const targetInp = state.studentMode === 'batch'
+                            ? document.getElementById('student-batch-textarea')
+                            : el.studentInput;
+                        if (targetInp) {
+                            targetInp.classList.add('ring-2', 'ring-amber-500', 'border-amber-500');
+                            setTimeout(() => targetInp.classList.remove('ring-2', 'ring-amber-500', 'border-amber-500'), 2400);
+                            targetInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            targetInp.focus();
+                        }
+                        return false;
+                    }
+                }
+            }
             return true;
         }
 
@@ -6794,7 +6820,7 @@
                     const ctx = cnv.getContext('2d');
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, pageW, pageH);
-                    drawDormitoryHeaderBanner(ctx, pageW, scale, overrideStudentName);
+                    drawDormitoryHeaderBanner(ctx, pageW, scale, overrideStudentName, { showBlankNameLine: true });
                     return { cnv, ctx };
                 };
 
@@ -7072,7 +7098,7 @@
 
         async function exportAnswersOnlyPDF(opts = {}) {
             const collectOnly = !!(opts && opts.collectOnly);
-            if (!collectOnly && !validateBeforeExport()) return null;
+            if (!collectOnly && !validateBeforeExport({ warnEmptyStudent: false })) return null;
             if (state.karmaMode) {
                 await buildKarmaExamPackage();
             }
@@ -11019,13 +11045,17 @@
                     const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`));
                     const cr = rec.results.find(r => r.courseName === selectedCourse);
                     const passed = cr.score >= 50;
+                    const isUnnamed = !rec.isNamed || /^Öğrenci\s*#\d+$/i.test(rec.studentName || '');
+                    const nameActionHtml = isUnnamed
+                        ? `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Bu kağıt isimsiz okundu — tıklayıp öğrenci adını yazın" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition">✎ İsimsiz • Ad Girin</button>`
+                        : `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>`;
                     return `
-                        <tr class="hover:bg-slate-50/80 transition">
+                        <tr class="${isUnnamed ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50/80'} transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
                             <td class="py-2 px-2 font-bold text-slate-800">
-                                <div class="inline-flex items-center gap-1">
+                                <div class="inline-flex items-center gap-1.5 flex-wrap">
                                     <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
-                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                    ${nameActionHtml}
                                 </div>
                             </td>
                             <td class="py-2 px-2 text-center text-slate-600 font-medium">${cr.correct} / ${cr.wrong} / ${cr.empty}</td>
@@ -11067,13 +11097,17 @@
                     const hasBlankCourse = (rec.solvedCount || 0) > 0 && rec.solvedCount < rec.totalCourses;
                     const avgTitle = hasBlankCourse ? ` title="Çözülen ${rec.solvedCount} ders ortalaması: ${rec.solvedAvgScore}"` : '';
                     const avgSub = hasBlankCourse ? `<div class="text-[9px] font-medium text-slate-400 leading-none mt-0.5">Çöz:${rec.solvedAvgScore}</div>` : '';
+                    const isUnnamed = !rec.isNamed || /^Öğrenci\s*#\d+$/i.test(rec.studentName || '');
+                    const nameActionHtml = isUnnamed
+                        ? `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Bu kağıt isimsiz okundu — tıklayıp öğrenci adını yazın" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition">✎ İsimsiz • Ad Girin</button>`
+                        : `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>`;
                     return `
-                        <tr class="hover:bg-slate-50/80 transition">
+                        <tr class="${isUnnamed ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50/80'} transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
                             <td class="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1">
+                                <div class="inline-flex items-center gap-1.5">
                                     <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
-                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                    ${nameActionHtml}
                                 </div>
                             </td>
                             <td class="py-2 px-2 text-[11px] text-slate-600">${packLabel}</td>
@@ -11117,13 +11151,18 @@
                         return `<td class="py-2 px-1.5 text-center ${cCls}">${found.score}</td>`;
                     }).join('');
 
+                    const isUnnamed = !rec.isNamed || /^Öğrenci\s*#\d+$/i.test(rec.studentName || '');
+                    const nameActionHtml = isUnnamed
+                        ? `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Bu kağıt isimsiz okundu — tıklayıp öğrenci adını yazın" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition">✎ İsimsiz • Ad Girin</button>`
+                        : `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>`;
+
                     return `
-                        <tr class="hover:bg-slate-50/80 transition">
+                        <tr class="${isUnnamed ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50/80'} transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
                             <td class="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1">
+                                <div class="inline-flex items-center gap-1.5">
                                     <button type="button" onclick="selectStudentTabById('${rec.id}')" class="hover:text-blue-600 hover:underline text-left">${rec.studentName}</button>
-                                    <button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>
+                                    ${nameActionHtml}
                                 </div>
                             </td>
                             ${courseCells}
@@ -11147,7 +11186,8 @@
         window.renameClassRecordById = function(id) {
             const rec = (omrState.classRecords || []).find(r => r.id === id);
             if (!rec) return;
-            const entered = prompt('Öğrenci Adı Soyadı:', rec.studentName);
+            const isUnnamed = !rec.isNamed || /^Öğrenci\s*#\d+$/i.test(rec.studentName || '');
+            const entered = prompt('Öğrenci Adı Soyadı:', isUnnamed ? '' : rec.studentName);
             if (entered === null) return;
             const clean = entered.trim();
             if (!clean) return;
