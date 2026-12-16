@@ -5667,7 +5667,12 @@
                         imgBox.innerHTML = `<span class="text-[10px] font-bold text-slate-300">${s.shortLabel}</span>`;
                     }
                 } else {
-                    const cacheKey = `${s.pageNum}_${state.smartMaskEnabled ? 1 : 0}`;
+                    const selectedIdsOnPage = selectedCourses
+                        .filter(c => c.pages.includes(s.pageNum))
+                        .map(c => c.uniqueId)
+                        .sort()
+                        .join(',');
+                    const cacheKey = `${s.pageNum}_${state.smartMaskEnabled ? 1 : 0}_${state.redThreshold}_${state.contrast}_${selectedIdsOnPage}`;
                     const cachedUrl = pageThumbnailCache.get(cacheKey);
                     if (cachedUrl) {
                         const img = document.createElement('img');
@@ -5694,7 +5699,7 @@
                 bar.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
             }
 
-            // Minik sayfa önizlemelerini arka planda hafif çözünürlükle doldur
+            // Minik sayfa önizlemelerini arka planda hafif çözünürlükle doldur (maskeleme + filigran temizliği dahil)
             if (pageJobs.length > 0) {
                 (async () => {
                     for (const job of pageJobs) {
@@ -5702,13 +5707,18 @@
                         try {
                             const page = await getPdfPage(job.pageNum);
                             if (gen !== thumbRenderGeneration) return;
-                            const vp = page.getViewport({ scale: 0.22 });
-                            const cnv = document.createElement('canvas');
-                            cnv.width = vp.width;
-                            cnv.height = vp.height;
-                            await page.render({ canvasContext: cnv.getContext('2d'), viewport: vp }).promise;
+                            const thumbScale = 0.24;
+                            const vp = page.getViewport({ scale: thumbScale });
+                            const rawCnv = document.createElement('canvas');
+                            rawCnv.width = vp.width;
+                            rawCnv.height = vp.height;
+                            await page.render({ canvasContext: rawCnv.getContext('2d'), viewport: vp }).promise;
                             if (gen !== thumbRenderGeneration) return;
-                            const url = cnv.toDataURL('image/jpeg', 0.65);
+                            const procCnv = document.createElement('canvas');
+                            processPageCanvas(rawCnv, procCnv, job.pageNum, thumbScale, state.redThreshold, state.contrast);
+                            const framedCnv = document.createElement('canvas');
+                            applySafePrintFrameToCanvas(procCnv, framedCnv, 'a5');
+                            const url = framedCnv.toDataURL('image/jpeg', 0.72);
                             pageThumbnailCache.set(job.cacheKey, url);
                             job.imgBox.innerHTML = '';
                             const img = document.createElement('img');
