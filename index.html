@@ -11473,13 +11473,16 @@
                     }
                     stage1.sort((a, b) => b.score - a.score);
 
-                    // Aşama 2: En iyi ders ailesi (ve en yakın ilk 2 aile) içindeki adaylarda rakam karesine yakınlaş!
-                    const topFamilies = new Set(stage1.slice(0, 6).map(x => x.family));
+                    // Aşama 2: SADECE 1. aşamada kazanan ders ailesi (stage1[0].family) içinde rakam karesine yakınlaş!
+                    // Böylece farklı bir ders ailesi asla kazanan dersin önüne geçemez; sadece o dersin rakamları (örn. 3 vs 4 vs 6) yarışır.
+                    const winFamily = stage1[0] ? stage1[0].family : '';
+                    const winBaseScore = stage1[0] ? stage1[0].score : 0;
                     const ranked = stage1.map(item => {
-                        if (topFamilies.has(item.family) && item.tplObj && item.tplObj.digitBox) {
+                        if (item.family === winFamily && item.tplObj && item.tplObj.digitBox) {
                             const digScore = computeDigitZoomNCC(obs.sharp, item.tplObj.sharp, item.tplObj.digitBox, item.dx, item.dy, TW, TH);
-                            const combined = item.score * 0.42 + digScore * 0.58;
-                            return { ...item, score: combined, wholeScore: item.score, digScore };
+                            // Aile skoru korunur; rakam skoru yalnızca aynı aile içindeki rakamları doğru sıraya dizer
+                            const refined = winBaseScore + (digScore * 0.15) + ((item.score - winBaseScore) * 0.25);
+                            return { ...item, score: refined, wholeScore: item.score, digScore };
                         }
                         return { ...item, wholeScore: item.score, digScore: item.score };
                     });
