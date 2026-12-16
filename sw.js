@@ -1,4 +1,4 @@
-const CACHE_NAME = 'selcuklu-akademi-aol-v38';
+const CACHE_NAME = 'selcuklu-akademi-aol-v39';
 const APP_SHELL = [
   './',
   './index.html',
