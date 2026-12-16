@@ -12676,11 +12676,39 @@
                 curY += rowH;
             });
 
-            // 5. Güçlü & Geliştirilmesi Gereken Yönler (Yan Yana 2 Kutu)
+            // 5. Güçlü & Geliştirilmesi Gereken Yönler (Yan Yana 2 Kutu — Metin satır sayısına göre dinamik yükseklik)
             curY += (isExtraManyCourses ? 9 : (isManyCourses ? 12 : 18)) * scale;
             const colGap = 12 * scale;
             const halfW = (contentW - colGap) / 2;
-            const boxH = (isExtraManyCourses ? 62 : (isManyCourses ? 72 : 86)) * scale;
+            const measureWrappedLines = (mCtx, txt, maxW) => {
+                const words = String(txt || '').trim().split(/\s+/).filter(Boolean);
+                if (words.length === 0) return 1;
+                let lines = 1, line = '';
+                for (let i = 0; i < words.length; i++) {
+                    const test = line ? `${line} ${words[i]}` : words[i];
+                    if (mCtx.measureText(test).width > maxW && line) {
+                        lines++;
+                        line = words[i];
+                    } else {
+                        line = test;
+                    }
+                }
+                return lines;
+            };
+
+            const boxBodyFont = `500 ${Math.round((isExtraManyCourses ? 7.6 : 8.2) * scale)}px Inter, sans-serif`;
+            const boxTextTopOff = (isExtraManyCourses ? 22 : 25) * scale;
+            const strongLineH = (isExtraManyCourses ? 10.6 : 12.0) * scale;
+            const weakLineH = (isExtraManyCourses ? 10.4 : 11.8) * scale;
+            const weakCombined = analysis.habitTip ? `${analysis.weakText} ${analysis.habitTip}` : analysis.weakText;
+
+            ctx.font = boxBodyFont;
+            const strongLines = measureWrappedLines(ctx, analysis.strongText, halfW - 20 * scale);
+            const weakLines = measureWrappedLines(ctx, weakCombined, halfW - 20 * scale);
+            const minBoxH = (isExtraManyCourses ? 60 : (isManyCourses ? 68 : 78)) * scale;
+            const neededStrongH = boxTextTopOff + strongLines * strongLineH + 9 * scale;
+            const neededWeakH = boxTextTopOff + weakLines * weakLineH + 9 * scale;
+            const boxH = Math.max(minBoxH, neededStrongH, neededWeakH);
 
             // Sol Kutu: Güçlü Yönler
             ctx.fillStyle = '#ecfdf5';
@@ -12693,10 +12721,10 @@
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
             ctx.font = `bold ${Math.round((isExtraManyCourses ? 8.4 : 9) * scale)}px Inter, sans-serif`;
-            ctx.fillText('GÜÇLÜ YÖNLERİN', m + 10 * scale, curY + (isExtraManyCourses ? 8 : 10) * scale);
+            ctx.fillText('GÜÇLÜ YÖNLERİN', m + 10 * scale, curY + (isExtraManyCourses ? 8 : 9) * scale);
             ctx.fillStyle = '#064e3b';
-            ctx.font = `500 ${Math.round((isExtraManyCourses ? 7.6 : 8.2) * scale)}px Inter, sans-serif`;
-            drawWrappedCanvasText(ctx, analysis.strongText, m + 10 * scale, curY + (isExtraManyCourses ? 22 : 26) * scale, halfW - 20 * scale, (isExtraManyCourses ? 10.8 : 12.5) * scale);
+            ctx.font = boxBodyFont;
+            drawWrappedCanvasText(ctx, analysis.strongText, m + 10 * scale, curY + boxTextTopOff, halfW - 20 * scale, strongLineH);
 
             // Sağ Kutu: Gelişim Alanları
             const rx = m + halfW + colGap;
@@ -12707,15 +12735,20 @@
 
             ctx.fillStyle = '#9a3412';
             ctx.font = `bold ${Math.round((isExtraManyCourses ? 8.4 : 9) * scale)}px Inter, sans-serif`;
-            ctx.fillText('ÖNCELİKLİ ÇALIŞMA ALANLARIN', rx + 10 * scale, curY + (isExtraManyCourses ? 8 : 10) * scale);
+            ctx.fillText('ÖNCELİKLİ ÇALIŞMA ALANLARIN', rx + 10 * scale, curY + (isExtraManyCourses ? 8 : 9) * scale);
             ctx.fillStyle = '#7c2d12';
-            ctx.font = `500 ${Math.round((isExtraManyCourses ? 7.6 : 8.2) * scale)}px Inter, sans-serif`;
-            const weakCombined = analysis.habitTip ? `${analysis.weakText} ${analysis.habitTip}` : analysis.weakText;
-            drawWrappedCanvasText(ctx, weakCombined, rx + 10 * scale, curY + (isExtraManyCourses ? 22 : 26) * scale, halfW - 20 * scale, (isExtraManyCourses ? 10.5 : 12) * scale);
+            ctx.font = boxBodyFont;
+            drawWrappedCanvasText(ctx, weakCombined, rx + 10 * scale, curY + boxTextTopOff, halfW - 20 * scale, weakLineH);
 
-            // 6. Motive Edici Değerlendirme Kutusu
+            // 6. Motive Edici Değerlendirme Kutusu (Dinamik yükseklik)
             curY += boxH + (isExtraManyCourses ? 8 : (isManyCourses ? 10 : 14)) * scale;
-            const motH = (isExtraManyCourses ? 44 : (isManyCourses ? 50 : 62)) * scale;
+            const motBodyFont = `600 ${Math.round((isExtraManyCourses ? 8.0 : 8.6) * scale)}px Inter, sans-serif`;
+            const motTextTopOff = (isExtraManyCourses ? 21 : 25) * scale;
+            const motLineH = (isExtraManyCourses ? 11.2 : 12.6) * scale;
+            ctx.font = motBodyFont;
+            const motLines = measureWrappedLines(ctx, analysis.motivation, contentW - 24 * scale);
+            const minMotH = (isExtraManyCourses ? 44 : (isManyCourses ? 48 : 58)) * scale;
+            const motH = Math.max(minMotH, motTextTopOff + motLines * motLineH + 9 * scale);
             ctx.fillStyle = '#eff6ff';
             ctx.fillRect(m, curY, contentW, motH);
             ctx.strokeStyle = '#93c5fd';
@@ -12723,10 +12756,10 @@
 
             ctx.fillStyle = '#1e40af';
             ctx.font = `bold ${Math.round((isExtraManyCourses ? 8.4 : 9) * scale)}px Inter, sans-serif`;
-            ctx.fillText('DEĞERLENDİRME VE TAVSİYE', m + 12 * scale, curY + (isExtraManyCourses ? 8 : 10) * scale);
+            ctx.fillText('DEĞERLENDİRME VE TAVSİYE', m + 12 * scale, curY + (isExtraManyCourses ? 8 : 9) * scale);
             ctx.fillStyle = '#1e3a8a';
-            ctx.font = `600 ${Math.round((isExtraManyCourses ? 8.0 : 8.6) * scale)}px Inter, sans-serif`;
-            drawWrappedCanvasText(ctx, analysis.motivation, m + 12 * scale, curY + (isExtraManyCourses ? 21 : 26) * scale, contentW - 24 * scale, (isExtraManyCourses ? 11.2 : 13) * scale);
+            ctx.font = motBodyFont;
+            drawWrappedCanvasText(ctx, analysis.motivation, m + 12 * scale, curY + motTextTopOff, contentW - 24 * scale, motLineH);
 
             // 7. Soru Bazlı Cevap Detayı (16 derse kadar tek A4'e sığar; taşan dersler otomatik 2. sayfaya devam eder)
             const drawKarneFooter = (fCtx) => {
