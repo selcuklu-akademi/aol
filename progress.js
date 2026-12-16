@@ -55,6 +55,65 @@
             .trim();
     }
 
+    function splitExamTitleAndDate(ex) {
+        const rawTitle = String(ex?.title || '').trim();
+        const fallbackDate = String(ex?.dateStr || '').trim();
+        // Parantez içinde tarih varsa ayır: "2. Deneme (08.12.2026)" -> name: "2. Deneme", date: "08.12.2026"
+        const m = rawTitle.match(/^(.*?)\s*\((\d{1,2}[./-]\d{1,2}[./-]\d{2,4})\)\s*$/);
+        if (m) {
+            return {
+                name: (m[1] || rawTitle).trim(),
+                date: m[2].trim()
+            };
+        }
+        // Başlığın kendisinde tarih geçiyorsa ayır
+        const m2 = rawTitle.match(/(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/);
+        if (m2) {
+            const cleaned = rawTitle.replace(m2[0], '').replace(/[()•\-–—]+$/g, '').replace(/^[\s•\-–—]+/, '').trim();
+            return {
+                name: cleaned || rawTitle,
+                date: m2[1].trim()
+            };
+        }
+        return {
+            name: rawTitle || 'Deneme',
+            date: fallbackDate
+        };
+    }
+
+    function computeExamTiersMap(sortedRecords) {
+        const tierMap = new Map();
+        const bridge = getBridge();
+        if (bridge && typeof bridge.getCreditTiers === 'function') {
+            const tiers = bridge.getCreditTiers(sortedRecords);
+            for (const t of tiers) {
+                const list = t.records || [];
+                list.forEach((rec, idx) => {
+                    tierMap.set(rec.key, {
+                        isStars: !!t.isStars,
+                        tierLabel: t.label || '',
+                        tierFullTitle: t.fullTitle || t.label || '',
+                        rank: idx + 1,
+                        total: list.length
+                    });
+                });
+            }
+            return tierMap;
+        }
+        // Köprü yoksa yedek Yıldızlar kontrolü
+        sortedRecords.forEach((rec, idx) => {
+            const isStars = (rec.totalCourses || 0) > 0 && (rec.passedCount || 0) === (rec.totalCourses || 0);
+            tierMap.set(rec.key, {
+                isStars,
+                tierLabel: isStars ? 'Yıldızlar (%100)' : 'Genel Kulvar',
+                tierFullTitle: isStars ? '⭐ Yıldızlar Kulvarı (%100)' : 'Genel Kulvar',
+                rank: idx + 1,
+                total: sortedRecords.length
+            });
+        });
+        return tierMap;
+    }
+
     function loadArchive() {
         try {
             const raw = localStorage.getItem(ARCHIVE_KEY);
@@ -307,6 +366,7 @@
             const sorted = sortExamRecordsFair(ex.records || []);
             const rankByKey = new Map();
             sorted.forEach((rec, rIdx) => rankByKey.set(rec.key, rIdx + 1));
+            const tierByKey = computeExamTiersMap(sorted);
 
             const avg = sorted.length > 0
                 ? sorted.reduce((s, r) => s + r.avgScore, 0) / sorted.length
@@ -315,9 +375,12 @@
                 ? (sorted.filter(r => r.avgScore >= 50).length / sorted.length) * 100
                 : 0;
 
+            const parts = splitExamTitleAndDate(ex);
             examStats.push({
                 id: ex.id,
                 title: ex.title,
+                shortName: parts.name,
+                fullDate: parts.date,
                 dateStr: ex.dateStr,
                 dormitoryName: ex.dormitoryName,
                 count: sorted.length,
@@ -333,6 +396,7 @@
                         dormitoryName: rec.dormitoryName || ex.dormitoryName || '',
                         scoresByExam: new Array(activeExams.length).fill(null),
                         ranksByExam: new Array(activeExams.length).fill(null),
+                        tiersByExam: new Array(activeExams.length).fill(null),
                         recordsByExam: new Array(activeExams.length).fill(null)
                     });
                 }
@@ -341,6 +405,7 @@
                 if (rec.dormitoryName) st.dormitoryName = rec.dormitoryName;
                 st.scoresByExam[exIdx] = rec.avgScore;
                 st.ranksByExam[exIdx] = rankByKey.get(rec.key) || null;
+                st.tiersByExam[exIdx] = tierByKey.get(rec.key) || null;
                 st.recordsByExam[exIdx] = rec;
             }
         });
@@ -357,13 +422,17 @@
             const lastScore = lastIdx !== undefined ? st.scoresByExam[lastIdx] : 0;
             const prevScore = prevIdx !== null ? st.scoresByExam[prevIdx] : null;
 
+            const lastRec = lastIdx !== undefined ? st.recordsByExam[lastIdx] : null;
+            const prevRec = prevIdx !== null ? st.recordsByExam[prevIdx] : null;
+            const lastTier = lastIdx !== undefined ? st.tiersByExam[lastIdx] : null;
+            const prevTier = prevIdx !== null ? st.tiersByExam[prevIdx] : null;
+
             // Fark: en az 2 sınava girdiyse son sınav - bir önceki sınav (genel başlangıç-son farkı da saklanır)
             const diffLast = prevScore !== null ? (lastScore - prevScore) : null;
             const diffOverall = attendedIdx.length >= 2 ? (lastScore - firstScore) : null;
 
             const lastRank = lastIdx !== undefined ? st.ranksByExam[lastIdx] : null;
             const prevRank = prevIdx !== null ? st.ranksByExam[prevIdx] : null;
-            // Pozitif rankDiff = sırası yükseldi (örn. 12. → 5. = +7 sıra yükseldi)
             const rankDiff = (prevRank !== null && lastRank !== null) ? (prevRank - lastRank) : null;
 
             const crossedPass = (prevScore !== null && prevScore < 50 && lastScore >= 50);
@@ -371,9 +440,14 @@
             students.push({
                 ...st,
                 attendedCount: attendedIdx.length,
+                attendedIdx,
                 firstScore,
                 prevScore,
                 lastScore,
+                lastRec,
+                prevRec,
+                lastTier,
+                prevTier,
                 diffLast,
                 diffOverall,
                 prevRank,
@@ -428,9 +502,10 @@
         const padL = 38;
         const padR = 24;
         const padT = 26;
-        const padB = 34;
+        const padB = 42;
         const plotW = Math.max(40, W - padL - padR);
         const plotH = Math.max(40, H - padT - padB);
+        const xInset = values && values.length >= 2 ? Math.min(46, plotW * 0.12) : 0;
 
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, W, H);
@@ -472,9 +547,13 @@
         const pts = values.map((v, i) => {
             const x = values.length === 1
                 ? padL + plotW / 2
-                : padL + (i / (values.length - 1)) * plotW;
+                : padL + xInset + (i / (values.length - 1)) * Math.max(20, plotW - xInset * 2);
             const y = v === null ? null : (padT + plotH - (Math.max(0, Math.min(100, v)) / 100) * plotH);
-            return { x, y, v, label: labels[i] || `${i + 1}. Sınav` };
+            const rawLbl = labels[i];
+            const labelObj = (rawLbl && typeof rawLbl === 'object')
+                ? rawLbl
+                : splitExamTitleAndDate({ title: rawLbl || `${i + 1}. Sınav`, dateStr: '' });
+            return { x, y, v, name: labelObj.name, date: labelObj.date };
         });
 
         const validPts = pts.filter(p => p.y !== null);
@@ -503,14 +582,20 @@
             ctx.stroke();
         }
 
-        // Noktalar + Değer Etiketleri + X ekseni isimleri
+        // Noktalar + Değer Etiketleri + 2 Satırlı X Ekseni (Deneme Adı + Tam Tarih)
         pts.forEach((p) => {
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
-            ctx.fillStyle = '#475569';
-            ctx.font = '600 10px "Segoe UI", Arial, sans-serif';
-            const shortLbl = p.label.length > 18 ? p.label.slice(0, 17) + '…' : p.label;
-            ctx.fillText(shortLbl, p.x, padT + plotH + 10);
+            ctx.fillStyle = '#334155';
+            ctx.font = '700 9.5px "Segoe UI", Arial, sans-serif';
+            const line1 = p.name.length > 18 ? p.name.slice(0, 17) + '…' : p.name;
+            ctx.fillText(line1, p.x, padT + plotH + 8);
+
+            if (p.date) {
+                ctx.fillStyle = '#64748b';
+                ctx.font = '600 8.5px "Segoe UI", Arial, sans-serif';
+                ctx.fillText(p.date, p.x, padT + plotH + 21);
+            }
 
             if (p.y === null) return;
 
@@ -560,9 +645,9 @@
         requestAnimationFrame(() => {
             drawTrendChartOnCanvas(
                 pEls.trendCanvas,
-                model.examStats.map(e => e.title),
+                model.examStats.map(e => ({ name: e.shortName, date: e.fullDate })),
                 model.examStats.map(e => Number(e.avg.toFixed(1))),
-                { height: 205, accent: '#2563eb' }
+                { height: 215, accent: '#2563eb' }
             );
         });
 
@@ -683,12 +768,16 @@
         const examCols = model.examStats;
         pEls.thead.innerHTML = `
             <tr class="border-b border-slate-200 text-slate-500 bg-slate-50/80">
-                <th class="py-2.5 px-2 text-center font-bold w-10">#</th>
-                <th class="py-2.5 px-2.5 font-bold text-left">Öğrenci Adı Soyadı</th>
-                ${examCols.map((ex, i) => `<th class="py-2.5 px-2 text-center font-bold whitespace-nowrap" title="${esc(ex.title)}">${esc(ex.title.length > 14 ? ex.title.slice(0, 13) + '…' : ex.title)}</th>`).join('')}
-                <th class="py-2.5 px-2 text-center font-bold">Puan Farkı</th>
-                <th class="py-2.5 px-2 text-center font-bold">Sıra Farkı</th>
-                <th class="py-2.5 px-2.5 text-right font-bold">Gelişim</th>
+                <th class="py-2 px-2 text-center font-bold w-10">#</th>
+                <th class="py-2 px-2.5 font-bold text-left">Öğrenci Adı Soyadı</th>
+                ${examCols.map((ex) => `
+                    <th class="py-1.5 px-1.5 text-center font-bold leading-tight whitespace-nowrap" title="${esc(ex.title)}">
+                        <div class="text-[11px] font-extrabold text-slate-700">${esc(ex.shortName)}</div>
+                        ${ex.fullDate ? `<div class="text-[9.5px] font-semibold text-slate-400 mt-0.5">${esc(ex.fullDate)}</div>` : ''}
+                    </th>`).join('')}
+                <th class="py-2 px-2 text-center font-bold whitespace-nowrap">Puan Farkı</th>
+                <th class="py-2 px-2 text-center font-bold whitespace-nowrap">Geçilen Ders</th>
+                <th class="py-2 px-2.5 text-right font-bold whitespace-nowrap">Gelişim</th>
             </tr>`;
 
         const rows = getFilteredSortedStudents(model);
@@ -706,23 +795,29 @@
                         ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700">▼ ${st.diffLast}</span>`
                         : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">= 0</span>`));
 
-            const rankHtml = st.rankDiff === null
-                ? `<span class="text-[11px] text-slate-400">${st.lastRank ? `${st.lastRank}.` : '—'}</span>`
-                : (st.rankDiff > 0
-                    ? `<span class="text-[11px] font-bold text-emerald-700">${st.prevRank}.→${st.lastRank}. (▲+${st.rankDiff})</span>`
-                    : (st.rankDiff < 0
-                        ? `<span class="text-[11px] font-bold text-rose-600">${st.prevRank}.→${st.lastRank}. (▼${st.rankDiff})</span>`
-                        : `<span class="text-[11px] text-slate-500">${st.lastRank}. (=)</span>`));
+            let passedHtml = `<span class="text-[11px] text-slate-400">—</span>`;
+            if (st.lastRec) {
+                const isAll = st.lastRec.totalCourses > 0 && st.lastRec.passedCount === st.lastRec.totalCourses;
+                if (st.prevRec) {
+                    const pDelta = st.lastRec.passedCount - st.prevRec.passedCount;
+                    const cls = isAll ? 'text-amber-700 font-extrabold' : (pDelta > 0 ? 'text-emerald-700 font-bold' : (pDelta < 0 ? 'text-rose-600 font-bold' : 'text-slate-600 font-semibold'));
+                    passedHtml = `<span class="text-[11px] ${cls}">${st.prevRec.passedCount}/${st.prevRec.totalCourses} → ${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}</span>`;
+                } else {
+                    passedHtml = `<span class="text-[11px] ${isAll ? 'text-amber-700 font-extrabold' : 'text-slate-600 font-semibold'}">${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}</span>`;
+                }
+            }
 
             const scoreCells = st.scoresByExam.map(sc => {
-                if (sc === null) return `<td class="py-2 px-2 text-center text-slate-300">—</td>`;
+                if (sc === null) return `<td class="py-2 px-1.5 text-center text-slate-300">—</td>`;
                 const cls = sc >= 50 ? 'text-emerald-700 font-extrabold' : 'text-rose-600 font-extrabold';
-                return `<td class="py-2 px-2 text-center ${cls}">${sc}</td>`;
+                return `<td class="py-2 px-1.5 text-center ${cls}">${sc}</td>`;
             }).join('');
 
             const crossPill = st.crossedPass
                 ? `<span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="50 geçme barajını yeni aştı">🎯 Barajı Aştı</span>`
-                : '';
+                : (st.lastTier?.isStars
+                    ? `<span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Tüm derslerini geçti — Yıldızlar Onur Listesi">⭐ Yıldızlar</span>`
+                    : '');
 
             return `
                 <tr class="hover:bg-rose-50/40 transition border-b border-slate-100">
@@ -733,7 +828,7 @@
                     </td>
                     ${scoreCells}
                     <td class="py-2 px-2 text-center">${diffHtml}</td>
-                    <td class="py-2 px-2 text-center whitespace-nowrap">${rankHtml}</td>
+                    <td class="py-2 px-2 text-center whitespace-nowrap">${passedHtml}</td>
                     <td class="py-2 px-2.5 text-right whitespace-nowrap">
                         <button type="button" data-prog-student="${esc(st.key)}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition">İncele / PDF</button>
                     </td>
@@ -742,7 +837,7 @@
     }
 
     // =========================================================================
-    // 5. BİREYSEL GELİŞİM KARNESİ MODALI & PDF / WHATSAPP ÇIKTISI
+    // 5. BİREYSEL GELİŞİM KARNESİ MODALI, MOTİVASYON MOTORU & PDF ÇIKTISI
     // =========================================================================
 
     function buildStudentCourseProgression(student, activeExams) {
@@ -750,20 +845,157 @@
         activeExams.forEach((ex, exIdx) => {
             const rec = student.recordsByExam[exIdx];
             if (!rec) return;
+            const seenInExam = new Map();
             for (const c of (rec.results || [])) {
-                const ck = normalizeCourseKey(c.courseName);
+                const baseKey = normalizeCourseKey(c.courseName);
+                const occ = (seenInExam.get(baseKey) || 0) + 1;
+                seenInExam.set(baseKey, occ);
+                const ck = occ === 1 ? baseKey : `${baseKey}#${occ}`;
+                const displayName = occ === 1 ? c.courseName : `${c.courseName} (${occ})`;
                 if (!map.has(ck)) {
-                    map.set(ck, { courseName: c.courseName, entries: [] });
+                    map.set(ck, { courseName: displayName, entries: [] });
                 }
-                map.get(ck).entries.push({ examTitle: ex.title, score: c.score });
+                map.get(ck).entries.push({ examIdx: exIdx, examTitle: ex.title, score: c.score });
             }
         });
         return Array.from(map.values()).map(item => {
             const first = item.entries[0];
             const last = item.entries[item.entries.length - 1];
-            const delta = item.entries.length >= 2 ? (last.score - first.score) : null;
-            return { ...item, firstScore: first.score, lastScore: last.score, delta };
-        }).sort((a, b) => (b.entries.length - a.entries.length) || ((b.delta ?? -999) - (a.delta ?? -999)));
+            const prev = item.entries.length >= 2 ? item.entries[item.entries.length - 2] : null;
+            const delta = prev !== null ? (last.score - prev.score) : null;
+            return { ...item, firstScore: first.score, prevScore: prev ? prev.score : null, lastScore: last.score, delta };
+        }).sort((a, b) => (b.entries.length - a.entries.length) || ((b.delta ?? -999) - (a.delta ?? -999)) || (b.lastScore - a.lastScore));
+    }
+
+    function formatTierShort(tier) {
+        if (!tier) return '—';
+        if (tier.isStars) return '★ Yıldızlar (%100)';
+        return `${tier.tierLabel} (${tier.rank}./${tier.total})`;
+    }
+
+    function buildStudentMotivation(st, activeExams, courseProg) {
+        const firstName = (st.studentName || 'Öğrencimiz').trim().split(/\s+/)[0];
+        const attended = st.attendedIdx || [];
+        const lastIdx = attended[attended.length - 1];
+        const prevIdx = attended.length >= 2 ? attended[attended.length - 2] : null;
+        const lastTier = lastIdx !== undefined ? st.tiersByExam?.[lastIdx] : null;
+        const prevTier = prevIdx !== null ? st.tiersByExam?.[prevIdx] : null;
+
+        // Geçmiş denemelerdeki en parlak kulvar/Yıldızlar başarısını bul (son sınav hariç)
+        let pastStarExam = null;
+        let pastTopRankExam = null;
+        for (const i of attended) {
+            if (i === lastIdx) continue;
+            const t = st.tiersByExam?.[i];
+            if (!t) continue;
+            const exName = splitExamTitleAndDate(activeExams[i]).name;
+            if (t.isStars && !pastStarExam) {
+                pastStarExam = { examName: exName, tier: t, score: st.scoresByExam[i] };
+            } else if (!t.isStars && t.rank <= 3 && t.total >= 3 && (!pastTopRankExam || t.rank < pastTopRankExam.tier.rank)) {
+                pastTopRankExam = { examName: exName, tier: t, score: st.scoresByExam[i] };
+            }
+        }
+
+        // Üst üste Yıldızlar serisi
+        let starStreak = 0;
+        for (let k = attended.length - 1; k >= 0; k--) {
+            if (st.tiersByExam?.[attended[k]]?.isStars) starStreak++;
+            else break;
+        }
+
+        // Kendi rekorunu kırıp kırmadığı
+        const pastScores = attended.filter(i => i !== lastIdx).map(i => st.scoresByExam[i]).filter(s => s !== null);
+        const maxPast = pastScores.length > 0 ? Math.max(...pastScores) : null;
+        const isPersonalBest = maxPast !== null && st.lastScore > maxPast;
+
+        // En çok yükselen ders
+        const topCourse = [...(courseProg || [])]
+            .filter(cp => cp.delta !== null && cp.delta >= 20)
+            .sort((a, b) => b.delta - a.delta)[0] || null;
+
+        let headline = '';
+        let body = '';
+        let tone = 'blue'; // 'gold' | 'emerald' | 'blue' | 'amber'
+
+        if (st.diffLast === null) {
+            if (lastTier?.isStars) {
+                tone = 'gold';
+                headline = `★ Yıldızlar Onur Listesi'yle Güçlü Başlangıç!`;
+                body = `Tebrikler ${firstName}! Katıldığın bu denemede tüm derslerini geçerek (${st.lastScore} puan) ⭐ Yıldızlar Onur Listesi'ne girdin. Bu harika tempoyu bir sonraki denemede de koruyalım!`;
+            } else if (lastTier && lastTier.rank <= 3 && lastTier.total >= 3) {
+                tone = 'emerald';
+                headline = `${lastTier.tierLabel} Kulvarında İlk 3'tesin!`;
+                body = `Harika başlangıç ${firstName}! ${lastTier.tierLabel} kulvarında ${lastTier.rank}. sırada yer aldın (${st.lastScore} puan). Bir sonraki deneme eklendiğinde puan grafiğin ve gelişim ivmen burada takip edilecek.`;
+            } else {
+                tone = 'blue';
+                headline = `Gelişim Yolculuğun Başladı!`;
+                body = `${firstName}, ilk denemede ${st.lastScore} puan ortalamayla güzel bir başlangıç yaptın. Her öğrencinin rakibi kendisidir — bir sonraki denemede kendi puanını geçmek için eksik konulara odaklanalım.`;
+            }
+        } else if (lastTier?.isStars && starStreak >= 2) {
+            tone = 'gold';
+            headline = `★ Üst Üste ${starStreak} Denemedir Yıldızlar Onur Listesi'ndesin!`;
+            const changeBit = st.diffLast > 0
+                ? `Üstelik ortalamanı +${st.diffLast} puan daha artırarak ${st.prevScore} → ${st.lastScore} yaptın.`
+                : (st.diffLast === 0 ? `Ortalamanı (${st.lastScore}) istikrarla korudun.` : `Bu denemede ${st.lastScore} puanla yine tüm derslerini geçmeyi başardın.`);
+            body = `Muhteşem istikrar ${firstName}! ${changeBit} Disiplinli çalışmanla örnek oluyorsun, aynen devam!`;
+        } else if (lastTier?.isStars && (!prevTier || !prevTier.isStars)) {
+            tone = 'gold';
+            headline = `★ Yıldızlar Onur Listesi'ne Hoş Geldin!`;
+            const fromTxt = prevTier ? `Önceki denemede ${prevTier.tierLabel} kulvarında (${prevTier.rank}. sıra) yer alıyordun; ` : '';
+            body = `Tebrikler ${firstName}! ${fromTxt}bu denemede puanını ${st.prevScore} → ${st.lastScore} (+${st.diffLast}) yükselterek tüm derslerini geçtin ve ⭐ Yıldızlar Onur Listesi'ne adını yazdırdın!`;
+        } else if (st.diffLast > 0) {
+            tone = 'emerald';
+            headline = st.crossedPass
+                ? `🎯 50 Barajını Aştın — Kendi Rekorunu Kırdın!`
+                : (isPersonalBest ? `📈 Kendi Rekorunu Tazeledin (+${st.diffLast} Puan)!` : `📈 Harika Yükseliş (+${st.diffLast} Puan)!`);
+            const kulvarBit = (lastTier && lastTier.rank <= 3 && lastTier.total >= 3)
+                ? ` Bu performansla ${lastTier.tierLabel} kulvarında ${lastTier.rank}. sıraya yerleştin.`
+                : '';
+            const courseBit = topCourse ? ` Özellikle ${topCourse.courseName} dersindeki +${topCourse.delta} puanlık sıçraman dikkat çekiyor.` : '';
+            body = `Tebrikler ${firstName}! Önceki denemeye göre puanını +${st.diffLast} artırarak ${st.prevScore} → ${st.lastScore} yaptın.${kulvarBit}${courseBit} Bu ivmeyle hedefine adım adım yaklaşıyorsun!`;
+        } else if (st.diffLast === 0) {
+            tone = 'blue';
+            headline = `⚖️ Puanını Korudun (${st.lastScore} Puan) — Sıçramaya Hazırsın!`;
+            const pastBit = pastStarExam
+                ? `${pastStarExam.examName} denemesinde ⭐ Yıldızlar Onur Listesi'ndeydin; `
+                : (pastTopRankExam ? `${pastTopRankExam.examName} denemesinde ${pastTopRankExam.tier.tierLabel} kulvarının ${pastTopRankExam.tier.rank}.'siydin; ` : '');
+            body = `${firstName}, ${pastBit}ortalamanı (${st.lastScore}) korudun. Yanlış yapılan 1-2 konunun kısa bir tekrarıyla bir sonraki denemede kolayca yukarı sıçrayabilirsin.`;
+        } else {
+            // Düşüş yaşayan öğrenciyi kırmadan, geçmiş başarısını hatırlatarak motive et!
+            tone = 'amber';
+            if (pastStarExam) {
+                headline = `💪 Potansiyelini Kanıtladın — Yeniden Yıldızlar'a!`;
+                body = `Unutma ${firstName}: ${pastStarExam.examName} denemesinde ⭐ Yıldızlar Onur Listesi'ndeydin! Bu denemede puanın biraz gerilese de (${st.prevScore} → ${st.lastScore}) o güce sahip olduğunu zaten gösterdin. Küçük bir tekrarla yeniden zirveye dönebilirsin.`;
+            } else if (pastTopRankExam) {
+                headline = `💪 Zirve Gücün Sende — Kısa Bir Tekrarla Geri Dön!`;
+                body = `Unutma ${firstName}: ${pastTopRankExam.examName} denemesinde ${pastTopRankExam.tier.tierLabel} kulvarının ${pastTopRankExam.tier.rank}.'siydin! Bu denemede birkaç derste küçük bir aksama olmuş (${st.prevScore} → ${st.lastScore}). Eksik başlıklara göz atıp bir sonraki denemede kendi rekorunu yeniden geçelim!`;
+            } else {
+                headline = `💪 Bir Aksama Yolculuğu Durdurmaz — Toparlanma Zamanı!`;
+                const courseBit = topCourse ? ` Buna rağmen ${topCourse.courseName} dersinde +${topCourse.delta} puan yükselmen harika.` : '';
+                body = `${firstName}, bu denemede ${Math.abs(st.diffLast)} puanlık küçük bir dalgalanma olmuş (${st.prevScore} → ${st.lastScore}).${courseBit} Her öğrencinin rakibi kendisidir; puan kaybı olan derslere kısa bir tekrar ayırırsan bir sonraki denemede çok daha güçlü dönersin.`;
+            }
+        }
+
+        // 🎯 Küçük Hedef (40 puanlık baraja 1 soru kalmış dersler)
+        const nearPassCourses = (courseProg || []).filter(cp => cp.lastScore === 40);
+        const closePassCourses = (courseProg || []).filter(cp => cp.lastScore === 30);
+        let smallGoalNote = '';
+        if (nearPassCourses.length > 0) {
+            const names = nearPassCourses.slice(0, 3).map(c => c.courseName).join(', ');
+            const more = nearPassCourses.length > 3 ? ` (+${nearPassCourses.length - 3} ders)` : '';
+            smallGoalNote = `🎯 Küçük Hedef: ${names}${more} ${nearPassCourses.length === 1 ? 'dersinde' : 'derslerinde'} 50 geçme barajına sadece 1 soru kaldı! Kısa bir tekrarla bu ${nearPassCourses.length === 1 ? 'dersi' : 'dersleri'} hemen geçebilirsin.`;
+        } else if (closePassCourses.length > 0 && !lastTier?.isStars) {
+            const names = closePassCourses.slice(0, 2).map(c => c.courseName).join(', ');
+            smallGoalNote = `🎯 Küçük Hedef: ${names} ${closePassCourses.length === 1 ? 'dersinde' : 'derslerinde'} 2 doğru daha yaparsan 50 barajını aşıyorsun!`;
+        } else if (lastTier?.isStars) {
+            smallGoalNote = st.lastScore >= 85
+                ? `🏆 Tüm derslerini geçtin ve 85+ üstün başarı bandındasın — bu zirveyi koru!`
+                : `🏆 Tüm derslerinden barajı geçtin! Bir sonraki hedefin: ortalamanı 85+ bandına taşımak.`;
+        } else if (topCourse) {
+            smallGoalNote = `🚀 En Çok Yükselen Dersin: ${topCourse.courseName} (${topCourse.prevScore} → ${topCourse.lastScore}, +${topCourse.delta} puan). Aynı çalışma yöntemini diğer derslere de uygula!`;
+        }
+
+        return { headline, body, smallGoalNote, tone, lastTier };
     }
 
     function openStudentModal(studentKey) {
@@ -778,7 +1010,8 @@
             const diffTxt = st.diffLast === null
                 ? `Son Puan: ${st.lastScore}`
                 : `Son Değişim: ${st.diffLast > 0 ? '+' : ''}${st.diffLast} Puan (${st.prevScore} → ${st.lastScore})`;
-            pEls.stModalMeta.textContent = `${st.attendedCount} denemeye katıldı • ${diffTxt}`;
+            const tierTxt = st.lastTier ? ` • ${formatTierShort(st.lastTier)}` : '';
+            pEls.stModalMeta.textContent = `${st.attendedCount} denemeye katıldı • ${diffTxt}${tierTxt}`;
         }
 
         // Bireysel Ders Gelişim Tablosu
@@ -786,8 +1019,11 @@
         if (pEls.stModalCourses) {
             pEls.stModalCourses.innerHTML = courseProg.map(cp => {
                 const histStr = cp.entries.map(e => `${e.score}`).join(' → ');
+                const nearBadge = cp.lastScore === 40
+                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Baraja 1 soru kaldı">1 soru kaldı</span>`
+                    : '';
                 const badge = cp.delta === null
-                    ? `<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${cp.lastScore} Puan</span>`
+                    ? `<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full ${cp.lastScore >= 50 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${cp.lastScore} Puan</span>`
                     : (cp.delta > 0
                         ? `<span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">▲ +${cp.delta}</span>`
                         : (cp.delta < 0
@@ -796,7 +1032,8 @@
                 return `
                     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                         <span class="font-bold text-slate-800 truncate">${esc(cp.courseName)}</span>
-                        <div class="flex items-center gap-2 shrink-0">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${nearBadge}
                             <span class="text-slate-600 font-semibold">${histStr}</span>
                             ${badge}
                         </div>
@@ -804,22 +1041,21 @@
             }).join('');
         }
 
-        // Yorum kutusu
+        // Zengin Motive Edici Değerlendirme + Küçük Hedef Kutusu
         if (pEls.stModalComment) {
-            const firstName = st.studentName.split(' ')[0];
-            let comment = '';
-            if (st.diffLast === null) {
-                comment = `${firstName} şu ana kadar 1 deneme sınavına katıldı (${st.lastScore} puan). Bir sonraki deneme eklendiğinde puan ve sıralama gelişimi burada grafikle kıyaslanacaktır.`;
-            } else if (st.diffLast >= 8) {
-                comment = `Harika bir çıkış ${firstName}! Önceki denemeye göre puanını +${st.diffLast} puan yükselterek ${st.lastScore} puana çıkardın. Bu istikrarlı çalışma çok güzel sonuç veriyor.`;
-            } else if (st.diffLast > 0) {
-                comment = `Tebrikler ${firstName}, düzenli bir yükseliş içindesin (+${st.diffLast} puan). Eksik kalan 1-2 derse odaklanırsan sıçrama daha da büyüyecektir.`;
-            } else if (st.diffLast === 0) {
-                comment = `${firstName}, puanını (${st.lastScore}) korudun. Yanlış yapılan konuların kısa bir tekrarıyla bir sonraki denemede yukarı doğru ivme yakalayabilirsin.`;
-            } else {
-                comment = `${firstName}, bu denemede ${Math.abs(st.diffLast)} puanlık bir düşüş görünüyor (${st.prevScore} → ${st.lastScore}). Hangi derslerde puan kaybı olduğuna bakıp kısa bir tekrar planı yapalım.`;
-            }
-            pEls.stModalComment.textContent = comment;
+            const mot = buildStudentMotivation(st, model.activeExams, courseProg);
+            const toneStyles = {
+                gold: 'bg-amber-50 border-amber-300 text-amber-950',
+                emerald: 'bg-emerald-50 border-emerald-200 text-emerald-950',
+                amber: 'bg-orange-50 border-orange-200 text-orange-950',
+                blue: 'bg-blue-50 border-blue-200 text-blue-950'
+            };
+            pEls.stModalComment.className = `p-3.5 rounded-xl border text-xs leading-relaxed space-y-1.5 ${toneStyles[mot.tone] || toneStyles.blue}`;
+            pEls.stModalComment.innerHTML = `
+                <div class="font-extrabold text-[12.5px]">${esc(mot.headline)}</div>
+                <div class="font-medium opacity-90">${esc(mot.body)}</div>
+                ${mot.smallGoalNote ? `<div class="pt-1.5 mt-1 border-t border-current/15 font-bold text-[11.5px]">${esc(mot.smallGoalNote)}</div>` : ''}
+            `;
         }
 
         pEls.studentModal.classList.remove('hidden');
@@ -827,11 +1063,440 @@
         requestAnimationFrame(() => {
             drawTrendChartOnCanvas(
                 pEls.stModalCanvas,
-                model.activeExams.map(e => e.title),
+                model.activeExams.map(e => splitExamTitleAndDate(e)),
                 st.scoresByExam,
-                { height: 185, accent: '#be123c' }
+                { height: 195, accent: '#be123c' }
             );
         });
+    }
+
+    function wrapCanvasText(ctx, text, maxWidth) {
+        const words = String(text || '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+            const test = cur ? `${cur} ${w}` : w;
+            if (ctx.measureText(test).width > maxWidth && cur) {
+                lines.push(cur);
+                cur = w;
+            } else {
+                cur = test;
+            }
+        }
+        if (cur) lines.push(cur);
+        return lines;
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+    }
+
+    function renderStudentProgressCardCanvas(st, activeExams, scale = 2.4) {
+        const W = Math.round(595 * scale);
+        const H = Math.round(842 * scale);
+        const cnv = document.createElement('canvas');
+        cnv.width = W;
+        cnv.height = H;
+        const ctx = cnv.getContext('2d');
+        const m = 30 * scale;
+        const contentW = W - m * 2;
+        const bridge = getBridge();
+        const courseProg = buildStudentCourseProgression(st, activeExams);
+        const mot = buildStudentMotivation(st, activeExams, courseProg);
+        const lastRec = st.lastRec;
+        const prevRec = st.prevRec;
+        const lastEx = activeExams[activeExams.length - 1];
+        const reportDate = (lastEx && splitExamTitleAndDate(lastEx).date) || new Date().toLocaleDateString('tr-TR');
+
+        // Arka plan
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        // 1. ÜST BAŞLIK BANDI (Selçuklu Lacivert + Altın Çizgi)
+        const hdrH = 58 * scale;
+        drawRoundedRect(ctx, m, 22 * scale, contentW, hdrH, 8 * scale);
+        ctx.fillStyle = '#0f2942';
+        ctx.fill();
+        ctx.fillStyle = '#d4a238';
+        ctx.fillRect(m, 22 * scale + hdrH - 3.5 * scale, contentW, 3.5 * scale);
+
+        if (bridge?.drawEmblem) {
+            bridge.drawEmblem(ctx, m + 12 * scale, 29 * scale, 40 * scale);
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 ${Math.round(13.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText('BİREYSEL GELİŞİM VE TAKİP KARNESİ', m + 62 * scale, 42 * scale);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = `600 ${Math.round(8.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText(
+            st.dormitoryName ? `${st.dormitoryName}  •  Açık Lise Deneme Gelişim Analizi` : 'Açık Lise Deneme Gelişim Analizi',
+            m + 62 * scale,
+            60 * scale
+        );
+
+        ctx.fillStyle = '#fde68a';
+        ctx.textAlign = 'right';
+        ctx.font = `700 ${Math.round(8.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText(`Tarih: ${reportDate}`, W - m - 14 * scale, 42 * scale);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = `600 ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText(`${st.attendedCount} Deneme Kıyaslaması`, W - m - 14 * scale, 58 * scale);
+
+        // 2. ÖĞRENCİ KİMLİK & KULVAR / DEĞİŞİM ROZET KARTI
+        let curY = 90 * scale;
+        const idH = 42 * scale;
+        drawRoundedRect(ctx, m, curY, contentW, idH, 6 * scale);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1 * scale;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#64748b';
+        ctx.font = `700 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText('ÖĞRENCİ ADI SOYADI', m + 12 * scale, curY + 12 * scale);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `800 ${Math.round(13.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText(st.studentName, m + 12 * scale, curY + 29 * scale);
+
+        // Sağ tarafta yan yana rozetler: Kulvar / Yıldızlar + Puan Değişimi
+        let rightCursor = W - m - 10 * scale;
+        if (st.diffLast !== null) {
+            const diffLbl = st.diffLast > 0 ? `▲ +${st.diffLast} PUAN` : (st.diffLast < 0 ? `▼ ${st.diffLast} PUAN` : '= SABİT');
+            const bg = st.diffLast > 0 ? '#dcfce7' : (st.diffLast < 0 ? '#ffe4e6' : '#f1f5f9');
+            const br = st.diffLast > 0 ? '#86efac' : (st.diffLast < 0 ? '#fda4af' : '#cbd5e1');
+            const fg = st.diffLast > 0 ? '#15803d' : (st.diffLast < 0 ? '#be123c' : '#475569');
+            ctx.font = `800 ${Math.round(8.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+            const bw = ctx.measureText(diffLbl).width + 18 * scale;
+            const bx = rightCursor - bw;
+            drawRoundedRect(ctx, bx, curY + 10 * scale, bw, 22 * scale, 11 * scale);
+            ctx.fillStyle = bg;
+            ctx.fill();
+            ctx.strokeStyle = br;
+            ctx.lineWidth = 1 * scale;
+            ctx.stroke();
+            ctx.fillStyle = fg;
+            ctx.textAlign = 'center';
+            ctx.fillText(diffLbl, bx + bw / 2, curY + 21 * scale);
+            rightCursor = bx - 8 * scale;
+        }
+
+        if (st.lastTier) {
+            const tLbl = st.lastTier.isStars
+                ? '★ YILDIZLAR ONUR LİSTESİ (%100)'
+                : `${st.lastTier.tierLabel} • ${st.lastTier.rank}./${st.lastTier.total}`;
+            ctx.font = `800 ${Math.round(8.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+            const tw = ctx.measureText(tLbl).width + 18 * scale;
+            const tx = rightCursor - tw;
+            drawRoundedRect(ctx, tx, curY + 10 * scale, tw, 22 * scale, 11 * scale);
+            ctx.fillStyle = st.lastTier.isStars ? '#fef3c7' : '#dbeafe';
+            ctx.fill();
+            ctx.strokeStyle = st.lastTier.isStars ? '#f59e0b' : '#93c5fd';
+            ctx.lineWidth = 1 * scale;
+            ctx.stroke();
+            ctx.fillStyle = st.lastTier.isStars ? '#92400e' : '#1d4ed8';
+            ctx.textAlign = 'center';
+            ctx.fillText(tLbl, tx + tw / 2, curY + 21 * scale);
+        }
+
+        // 3. 4'LÜ ÖZET KPI KARTLARI
+        curY += idH + 10 * scale;
+        const kpiH = 44 * scale;
+        const kpiGap = 8 * scale;
+        const kpiW = (contentW - kpiGap * 3) / 4;
+        const ecNow = lastRec ? (lastRec.earnedCredits || 0) : 0;
+        const tcNow = lastRec ? (lastRec.totalCredits || 0) : 0;
+        const ecPrev = prevRec ? (prevRec.earnedCredits || 0) : null;
+        const ecDelta = ecPrev !== null ? (ecNow - ecPrev) : null;
+
+        const kpis = [
+            {
+                label: 'SON ORTALAMA',
+                val: `${st.lastScore} / 100`,
+                sub: st.prevScore !== null ? `Önceki: ${st.prevScore} puan` : 'İlk deneme',
+                bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8'
+            },
+            {
+                label: 'GEÇİLEN DERS',
+                val: lastRec ? `${lastRec.passedCount} / ${lastRec.totalCourses}` : '—',
+                sub: prevRec ? `Önceki: ${prevRec.passedCount}/${prevRec.totalCourses} ders` : '50+ puan barajı',
+                bg: '#ecfdf5', border: '#a7f3d0', color: '#047857'
+            },
+            {
+                label: 'KAZANILAN KREDİ',
+                val: `${ecNow} / ${tcNow}`,
+                sub: ecDelta !== null ? (ecDelta > 0 ? `+${ecDelta} kredi artış` : (ecDelta < 0 ? `${ecDelta} kredi` : 'Kredi sabit')) : 'Toplam kredi',
+                bg: '#eef2ff', border: '#c7d2fe', color: '#3730a3'
+            },
+            {
+                label: 'GÜNCEL KULVAR',
+                val: st.lastTier?.isStars ? '★ Yıldızlar' : (st.lastTier ? `${st.lastTier.rank}. / ${st.lastTier.total}` : '—'),
+                sub: st.lastTier?.isStars ? 'Tüm dersler geçildi' : (st.lastTier?.tierLabel || 'Kredi kulvarı'),
+                bg: st.lastTier?.isStars ? '#fffbeb' : '#f8fafc',
+                border: st.lastTier?.isStars ? '#fcd34d' : '#cbd5e1',
+                color: st.lastTier?.isStars ? '#b45309' : '#0f172a'
+            }
+        ];
+
+        kpis.forEach((k, idx) => {
+            const kx = m + idx * (kpiW + kpiGap);
+            drawRoundedRect(ctx, kx, curY, kpiW, kpiH, 6 * scale);
+            ctx.fillStyle = k.bg;
+            ctx.fill();
+            ctx.strokeStyle = k.border;
+            ctx.lineWidth = 1 * scale;
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#475569';
+            ctx.font = `700 ${Math.round(6.8 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.fillText(k.label, kx + kpiW / 2, curY + 10.5 * scale);
+
+            ctx.fillStyle = k.color;
+            ctx.font = `800 ${Math.round(12.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.fillText(k.val, kx + kpiW / 2, curY + 24.5 * scale);
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = `600 ${Math.round(6.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.fillText(k.sub, kx + kpiW / 2, curY + 36.5 * scale);
+        });
+
+        // 4. KİŞİSEL DEĞERLENDİRME & MOTİVASYON + KÜÇÜK HEDEF KUTUSU (Dinamik Yükseklik)
+        curY += kpiH + 10 * scale;
+        const tonePal = {
+            gold:    { bg: '#fffbeb', border: '#fcd34d', bar: '#f59e0b', title: '#92400e', text: '#78350f' },
+            emerald: { bg: '#ecfdf5', border: '#a7f3d0', bar: '#10b981', title: '#065f46', text: '#064e3b' },
+            amber:   { bg: '#fff7ed', border: '#fed7aa', bar: '#f97316', title: '#9a3412', text: '#7c2d12' },
+            blue:    { bg: '#eff6ff', border: '#bfdbfe', bar: '#3b82f6', title: '#1e40af', text: '#1e3a8a' }
+        }[mot.tone] || { bg: '#eff6ff', border: '#bfdbfe', bar: '#3b82f6', title: '#1e40af', text: '#1e3a8a' };
+
+        const textMaxW = contentW - 26 * scale;
+        ctx.font = `600 ${Math.round(8.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+        const bodyLines = wrapCanvasText(ctx, mot.body, textMaxW);
+        ctx.font = `700 ${Math.round(7.9 * scale)}px "Segoe UI", Arial, sans-serif`;
+        const goalLines = mot.smallGoalNote ? wrapCanvasText(ctx, mot.smallGoalNote, textMaxW) : [];
+
+        const lineH = 11.2 * scale;
+        const motBoxH = (24 * scale) + (bodyLines.length * lineH) + (goalLines.length > 0 ? (8 * scale + goalLines.length * lineH) : 0) + 8 * scale;
+
+        drawRoundedRect(ctx, m, curY, contentW, motBoxH, 6 * scale);
+        ctx.fillStyle = tonePal.bg;
+        ctx.fill();
+        ctx.strokeStyle = tonePal.border;
+        ctx.lineWidth = 1 * scale;
+        ctx.stroke();
+
+        // Sol vurgu çubuğu
+        ctx.fillStyle = tonePal.bar;
+        ctx.fillRect(m, curY + 2 * scale, 4 * scale, motBoxH - 4 * scale);
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = tonePal.title;
+        ctx.font = `800 ${Math.round(9.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText(mot.headline, m + 12 * scale, curY + 8 * scale);
+
+        let ty = curY + 22 * scale;
+        ctx.fillStyle = tonePal.text;
+        ctx.font = `600 ${Math.round(8.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+        bodyLines.forEach(ln => {
+            ctx.fillText(ln, m + 12 * scale, ty);
+            ty += lineH;
+        });
+
+        if (goalLines.length > 0) {
+            ty += 3 * scale;
+            ctx.strokeStyle = tonePal.border;
+            ctx.beginPath();
+            ctx.moveTo(m + 12 * scale, ty);
+            ctx.lineTo(W - m - 12 * scale, ty);
+            ctx.stroke();
+            ty += 5 * scale;
+            ctx.fillStyle = tonePal.title;
+            ctx.font = `700 ${Math.round(7.9 * scale)}px "Segoe UI", Arial, sans-serif`;
+            goalLines.forEach(ln => {
+                ctx.fillText(ln, m + 12 * scale, ty);
+                ty += lineH;
+            });
+        }
+
+        // 5. DENEMELERE GÖRE PUAN SEYRİ GRAFİĞİ
+        curY += motBoxH + 12 * scale;
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.font = `800 ${Math.round(9.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText('DENEMELERE GÖRE PUAN SEYRİ', m, curY);
+        curY += 8 * scale;
+
+        const chartH = 148;
+        const chartCnv = document.createElement('canvas');
+        drawTrendChartOnCanvas(chartCnv, activeExams.map(e => splitExamTitleAndDate(e)), st.scoresByExam, {
+            width: 535,
+            height: chartH,
+            scale,
+            accent: '#be123c'
+        });
+        ctx.drawImage(chartCnv, m, curY, contentW, chartH * scale);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1 * scale;
+        ctx.strokeRect(m, curY, contentW, chartH * scale);
+
+        // 6. DENEME GEÇMİŞİ VE KULVAR ÖZETİ TABLOSU (Son 5 deneme sığar)
+        curY += chartH * scale + 14 * scale;
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.font = `800 ${Math.round(9.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText('DENEME GEÇMİŞİ VE KULVAR DURUMU', m, curY);
+        curY += 8 * scale;
+
+        const shownExams = activeExams.slice(-5);
+        const shownOffset = Math.max(0, activeExams.length - shownExams.length);
+
+        const thH = 20 * scale;
+        ctx.fillStyle = '#14304a';
+        ctx.fillRect(m, curY, contentW, thH);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText('Deneme & Tarih', m + 8 * scale, curY + thH / 2);
+        ctx.textAlign = 'center';
+        ctx.fillText('Geçilen Ders', m + 210 * scale, curY + thH / 2);
+        ctx.fillText('Kredi', m + 282 * scale, curY + thH / 2);
+        ctx.fillText('Kulvar / Onur', m + 388 * scale, curY + thH / 2);
+        ctx.fillText('Ortalama', m + 496 * scale, curY + thH / 2);
+        curY += thH;
+
+        const exRowH = 19 * scale;
+        shownExams.forEach((ex, i) => {
+            const realIdx = shownOffset + i;
+            const rec = st.recordsByExam[realIdx];
+            const tier = st.tiersByExam?.[realIdx];
+            const parts = splitExamTitleAndDate(ex);
+            ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+            ctx.fillRect(m, curY, contentW, exRowH);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.strokeRect(m, curY, contentW, exRowH);
+
+            const midY = curY + exRowH / 2;
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `700 ${Math.round(7.9 * scale)}px "Segoe UI", Arial, sans-serif`;
+            const lbl = parts.date ? `${parts.name} (${parts.date})` : parts.name;
+            ctx.fillText(lbl.slice(0, 34), m + 8 * scale, midY);
+
+            ctx.textAlign = 'center';
+            if (rec) {
+                ctx.fillStyle = '#334155';
+                ctx.font = `700 ${Math.round(7.8 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(`${rec.passedCount} / ${rec.totalCourses}`, m + 210 * scale, midY);
+                ctx.fillText(`${rec.earnedCredits || 0} / ${rec.totalCredits || 0}`, m + 282 * scale, midY);
+
+                ctx.fillStyle = tier?.isStars ? '#b45309' : '#1d4ed8';
+                ctx.font = `700 ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(formatTierShort(tier), m + 388 * scale, midY);
+
+                ctx.fillStyle = rec.avgScore >= 50 ? '#047857' : '#be123c';
+                ctx.font = `800 ${Math.round(8.8 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(String(rec.avgScore), m + 496 * scale, midY);
+            } else {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = `600 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText('Katılmadı', m + 210 * scale, midY);
+                ctx.fillText('—', m + 282 * scale, midY);
+                ctx.fillText('—', m + 388 * scale, midY);
+                ctx.fillText('—', m + 496 * scale, midY);
+            }
+            curY += exRowH;
+        });
+
+        // 7. DERS BAZLI GELİŞİM TABLOSU (TÜM DERSLER — Dinamik satır yüksekliği ile eksiksiz sığar!)
+        const footerTopY = H - 34 * scale;
+        if (courseProg.length > 0 && curY < footerTopY - 40 * scale) {
+            curY += 14 * scale;
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `800 ${Math.round(9.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.fillText(`DERS BAZLI PUAN SEYRİ (${courseProg.length} DERS)`, m, curY);
+            curY += 9 * scale;
+
+            const availH = footerTopY - curY - 6 * scale;
+            const totalRows = Math.ceil(courseProg.length / 2);
+            const cRowStep = Math.max(15 * scale, Math.min(20 * scale, availH / Math.max(1, totalRows)));
+            const cCardH = Math.max(13 * scale, cRowStep - 3 * scale);
+            const halfW = (contentW - 10 * scale) / 2;
+
+            courseProg.forEach((cp, idx) => {
+                const col = idx % 2;
+                const row = Math.floor(idx / 2);
+                const x = m + col * (halfW + 10 * scale);
+                const y = curY + row * cRowStep;
+                if (y + cCardH > footerTopY) return;
+
+                const isNear = cp.lastScore === 40;
+                const isPass = cp.lastScore >= 50;
+                drawRoundedRect(ctx, x, y, halfW, cCardH, 4 * scale);
+                ctx.fillStyle = isNear ? '#fffbeb' : '#f8fafc';
+                ctx.fill();
+                ctx.strokeStyle = isNear ? '#fcd34d' : '#e2e8f0';
+                ctx.lineWidth = 0.8 * scale;
+                ctx.stroke();
+
+                // Sol durum noktası / çubuğu
+                ctx.fillStyle = isPass ? '#10b981' : (isNear ? '#f59e0b' : '#f43f5e');
+                ctx.fillRect(x, y + 1.5 * scale, 2.8 * scale, cCardH - 3 * scale);
+
+                const cy = y + cCardH / 2;
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#1e293b';
+                ctx.font = `700 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(cp.courseName.slice(0, 23), x + 7 * scale, cy);
+
+                ctx.textAlign = 'right';
+                const hist = cp.entries.slice(-3).map(e => e.score).join(' → ');
+                const deltaStr = cp.delta === null
+                    ? (isNear ? ' (1 soru!)' : '')
+                    : (cp.delta > 0 ? ` ▲+${cp.delta}` : (cp.delta < 0 ? ` ▼${cp.delta}` : ' (=)'));
+                ctx.fillStyle = cp.delta > 0 ? '#047857' : (cp.delta < 0 ? '#be123c' : (isPass ? '#334155' : '#b45309'));
+                ctx.font = `800 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(`${hist}${deltaStr}`, x + halfW - 6 * scale, cy);
+            });
+        }
+
+        // 8. ALT BİLGİ BANDI
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 0.8 * scale;
+        ctx.beginPath();
+        ctx.moveTo(m, H - 28 * scale);
+        ctx.lineTo(W - m, H - 28 * scale);
+        ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'left';
+        ctx.font = `600 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText('Selçuklu Dijital • Hasbî Dijital Araçlar • Resmî kurum belgesi değildir', m, H - 16 * scale);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0f2942';
+        ctx.font = `700 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.fillText('Her öğrencinin en büyük rakibi, dünkü kendisidir.', W - m, H - 16 * scale);
+
+        return cnv;
     }
 
     function exportStudentProgressPDF() {
@@ -839,204 +1504,98 @@
         if (!ctxData || typeof window.jspdf === 'undefined') return;
         const { student: st, activeExams } = ctxData;
         const { jsPDF } = window.jspdf;
-        const scale = 2.5;
-        const W = Math.round(595 * scale);
-        const H = Math.round(842 * scale);
-        const cnv = document.createElement('canvas');
-        cnv.width = W;
-        cnv.height = H;
-        const ctx = cnv.getContext('2d');
-        const m = 34 * scale;
-        const contentW = W - m * 2;
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, W, H);
-
-        // Üst şerit
-        ctx.fillStyle = '#1e3a8a';
-        ctx.fillRect(m, 24 * scale, contentW, 56 * scale);
-
-        const bridge = getBridge();
-        if (bridge?.drawEmblem) {
-            bridge.drawEmblem(ctx, m + 12 * scale, 32 * scale, 40 * scale);
-        }
-
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.font = `800 ${Math.round(13.5 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('BİREYSEL GELİŞİM VE KIYASLAMA KARNESİ', m + 62 * scale, 44 * scale);
-
-        ctx.fillStyle = '#bfdbfe';
-        ctx.font = `600 ${Math.round(8.8 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText(st.dormitoryName ? `${st.dormitoryName}  •  Açık Lise Deneme Gelişim Takibi` : 'Açık Lise Deneme Gelişim Takibi', m + 62 * scale, 63 * scale);
-
-        // Öğrenci Bilgi Kutusu
-        let curY = 96 * scale;
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(m, curY, contentW, 40 * scale);
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 1 * scale;
-        ctx.strokeRect(m, curY, contentW, 40 * scale);
-
-        ctx.fillStyle = '#64748b';
-        ctx.font = `700 ${Math.round(7.8 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('ÖĞRENCİ ADI SOYADI', m + 12 * scale, curY + 12 * scale);
-        ctx.fillStyle = '#0f172a';
-        ctx.font = `800 ${Math.round(13 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText(st.studentName, m + 12 * scale, curY + 28 * scale);
-
-        if (st.diffLast !== null) {
-            const diffLbl = st.diffLast > 0 ? `YÜKSELİŞ: +${st.diffLast} PUAN` : (st.diffLast < 0 ? `DEĞİŞİM: ${st.diffLast} PUAN` : 'DEĞİŞİM: SABİT');
-            const bg = st.diffLast > 0 ? '#dcfce7' : (st.diffLast < 0 ? '#ffe4e6' : '#f1f5f9');
-            const fg = st.diffLast > 0 ? '#15803d' : (st.diffLast < 0 ? '#be123c' : '#475569');
-            ctx.font = `800 ${Math.round(9 * scale)}px "Segoe UI", Arial, sans-serif`;
-            const bw = ctx.measureText(diffLbl).width + 20 * scale;
-            ctx.fillStyle = bg;
-            ctx.fillRect(W - m - 10 * scale - bw, curY + 9 * scale, bw, 22 * scale);
-            ctx.fillStyle = fg;
-            ctx.textAlign = 'center';
-            ctx.fillText(diffLbl, W - m - 10 * scale - bw / 2, curY + 20 * scale);
-        }
-
-        // Bireysel Grafik
-        curY += 54 * scale;
-        ctx.fillStyle = '#0f172a';
-        ctx.textAlign = 'left';
-        ctx.font = `800 ${Math.round(10 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('DENEMELERE GÖRE PUAN GRAFİĞİ', m, curY);
-        curY += 10 * scale;
-
-        const chartCnv = document.createElement('canvas');
-        drawTrendChartOnCanvas(chartCnv, activeExams.map(e => e.title), st.scoresByExam, {
-            width: 527,
-            height: 175,
-            scale,
-            accent: '#be123c'
-        });
-        ctx.drawImage(chartCnv, m, curY, contentW, 175 * scale);
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.strokeRect(m, curY, contentW, 175 * scale);
-
-        // Sınav Geçmişi Tablosu
-        curY += 192 * scale;
-        ctx.fillStyle = '#0f172a';
-        ctx.font = `800 ${Math.round(10 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('SINAV GEÇMİŞİ VE SIRALAMA', m, curY);
-        curY += 10 * scale;
-
-        const thH = 22 * scale;
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(m, curY, contentW, thH);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `700 ${Math.round(8.2 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('Deneme Adı', m + 10 * scale, curY + thH / 2);
-        ctx.textAlign = 'center';
-        ctx.fillText('Ders / Geçilen', m + 280 * scale, curY + thH / 2);
-        ctx.fillText('Sınıf Sırası', m + 380 * scale, curY + thH / 2);
-        ctx.fillText('Ortalama', m + 470 * scale, curY + thH / 2);
-        curY += thH;
-
-        const rowH = 21 * scale;
-        activeExams.forEach((ex, i) => {
-            const rec = st.recordsByExam[i];
-            ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f8fafc';
-            ctx.fillRect(m, curY, contentW, rowH);
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.strokeRect(m, curY, contentW, rowH);
-
-            const midY = curY + rowH / 2;
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#0f172a';
-            ctx.font = `700 ${Math.round(8.4 * scale)}px "Segoe UI", Arial, sans-serif`;
-            ctx.fillText(ex.title.slice(0, 38), m + 10 * scale, midY);
-
-            ctx.textAlign = 'center';
-            if (rec) {
-                ctx.fillStyle = '#334155';
-                ctx.fillText(`${rec.passedCount} / ${rec.totalCourses}`, m + 280 * scale, midY);
-                ctx.fillText(st.ranksByExam[i] ? `${st.ranksByExam[i]}.` : '—', m + 380 * scale, midY);
-                ctx.fillStyle = rec.avgScore >= 50 ? '#047857' : '#be123c';
-                ctx.font = `800 ${Math.round(9 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText(String(rec.avgScore), m + 470 * scale, midY);
-            } else {
-                ctx.fillStyle = '#94a3b8';
-                ctx.fillText('Katılmadı', m + 280 * scale, midY);
-                ctx.fillText('—', m + 380 * scale, midY);
-                ctx.fillText('—', m + 470 * scale, midY);
-            }
-            curY += rowH;
-        });
-
-        // Ders Bazlı Değişim (Sığdığı Kadar)
-        const courseProg = buildStudentCourseProgression(st, activeExams).slice(0, 10);
-        if (courseProg.length > 0 && curY < H - 120 * scale) {
-            curY += 16 * scale;
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#0f172a';
-            ctx.font = `800 ${Math.round(10 * scale)}px "Segoe UI", Arial, sans-serif`;
-            ctx.fillText('DERS BAZLI PUAN SEYRİ', m, curY);
-            curY += 12 * scale;
-
-            const halfW = (contentW - 12 * scale) / 2;
-            courseProg.forEach((cp, idx) => {
-                const col = idx % 2;
-                const row = Math.floor(idx / 2);
-                const x = m + col * (halfW + 12 * scale);
-                const y = curY + row * 19 * scale;
-                if (y > H - 60 * scale) return;
-                ctx.fillStyle = '#f8fafc';
-                ctx.fillRect(x, y, halfW, 16 * scale);
-                ctx.strokeStyle = '#e2e8f0';
-                ctx.strokeRect(x, y, halfW, 16 * scale);
-
-                ctx.textAlign = 'left';
-                ctx.fillStyle = '#1e293b';
-                ctx.font = `700 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText(cp.courseName.slice(0, 22), x + 6 * scale, y + 8 * scale);
-
-                ctx.textAlign = 'right';
-                const hist = cp.entries.map(e => e.score).join('→');
-                const deltaStr = cp.delta === null ? '' : (cp.delta > 0 ? ` (+${cp.delta})` : ` (${cp.delta})`);
-                ctx.fillStyle = cp.delta > 0 ? '#047857' : (cp.delta < 0 ? '#be123c' : '#475569');
-                ctx.fillText(`${hist}${deltaStr}`, x + halfW - 6 * scale, y + 8 * scale);
-            });
-        }
-
-        // Alt bilgi
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.beginPath();
-        ctx.moveTo(m, H - 30 * scale);
-        ctx.lineTo(W - m, H - 30 * scale);
-        ctx.stroke();
-        ctx.fillStyle = '#64748b';
-        ctx.textAlign = 'left';
-        ctx.font = `600 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
-        ctx.fillText('Selçuklu Dijital • Hasbî Dijital Araçlar • Resmî kurum belgesi değildir', m, H - 18 * scale);
-        ctx.textAlign = 'right';
-        ctx.fillText('Başarı, düzenli gayretin meyvesidir.', W - m, H - 18 * scale);
+        const cnv = renderStudentProgressCardCanvas(st, activeExams, 2.5);
 
         const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: [595, 842] });
         doc.addImage(cnv.toDataURL('image/png'), 'PNG', 0, 0, 595, 842, undefined, 'FAST');
         const blob = doc.output('blob');
         const outName = `${st.studentName} - Gelisim Karnesi.pdf`.replace(/[\\/:*?"<>|]/g, '');
 
+        const courseProg = buildStudentCourseProgression(st, activeExams);
+        const mot = buildStudentMotivation(st, activeExams, courseProg);
         const waLines = [
             `📈 *${st.studentName} — AÖL Gelişim Takibi*`,
-            ...activeExams.map((ex, i) => `• ${ex.title}: *${st.scoresByExam[i] !== null ? st.scoresByExam[i] + ' Puan' : 'Katılmadı'}*`),
-            st.diffLast !== null ? `\nSon Değişim: *${st.diffLast > 0 ? '▲ +' + st.diffLast : (st.diffLast < 0 ? '▼ ' + st.diffLast : 'Sabit')} Puan*` : ''
+            ...activeExams.map((ex, i) => {
+                const p = splitExamTitleAndDate(ex);
+                const lbl = p.date ? `${p.name} (${p.date})` : p.name;
+                return `• ${lbl}: *${st.scoresByExam[i] !== null ? st.scoresByExam[i] + ' Puan' : 'Katılmadı'}*`;
+            }),
+            st.diffLast !== null ? `\nSon Değişim: *${st.diffLast > 0 ? '▲ +' + st.diffLast : (st.diffLast < 0 ? '▼ ' + st.diffLast : 'Sabit')} Puan*` : '',
+            st.lastTier ? `Kulvar: *${formatTierShort(st.lastTier)}*` : '',
+            `\n💬 ${mot.body}`,
+            mot.smallGoalNote ? `\n${mot.smallGoalNote}` : ''
         ].filter(Boolean).join('\n');
 
+        const bridge = getBridge();
         if (bridge?.presentExportOutput) {
             bridge.presentExportOutput({
                 title: `${st.studentName} — Gelişim Karnesi`,
                 files: [{ name: outName, blob, mime: 'application/pdf' }],
                 previewCanvas: cnv,
                 whatsappText: waLines,
-                toastMessage: 'Bireysel Gelişim Karnesi PDF olarak indirildi!'
+                toastMessage: 'Bireysel Gelişim Karnesi PDF olarak hazır!'
             });
         } else {
             doc.save(outName);
+        }
+    }
+
+    async function exportAllStudentProgressPDFs() {
+        const model = computeComparisonModel();
+        if (model.students.length === 0 || typeof window.jspdf === 'undefined') {
+            showToast('İndirilecek öğrenci kaydı bulunmuyor.', 'warning');
+            return;
+        }
+        const rows = getFilteredSortedStudents(model);
+        if (rows.length === 0) {
+            showToast('Aktif filtrede öğrenci bulunmuyor.', 'warning');
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const bridge = getBridge();
+        const dormTitle = (model.examStats.find(e => e.dormitoryName)?.dormitoryName || '').trim();
+        const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: [595, 842] });
+        let firstCanvas = null;
+
+        bridge?.setExportProgress?.(true, 2, `Toptan gelişim karneleri hazırlanıyor (0/${rows.length})...`);
+        await new Promise(r => setTimeout(r, 20));
+
+        try {
+            for (let i = 0; i < rows.length; i++) {
+                const st = rows[i];
+                const cnv = renderStudentProgressCardCanvas(st, model.activeExams, 2.0);
+                if (!firstCanvas) firstCanvas = cnv;
+                if (i > 0) doc.addPage([595, 842], 'p');
+                // Çoklu öğrencide dosya boyutunu makul tutmak için yüksek kaliteli JPEG kullan
+                doc.addImage(cnv.toDataURL('image/jpeg', 0.90), 'JPEG', 0, 0, 595, 842, undefined, 'FAST');
+
+                if (i % 3 === 0 || i === rows.length - 1) {
+                    const pct = Math.round(((i + 1) / rows.length) * 95);
+                    bridge?.setExportProgress?.(true, pct, `Gelişim karnesi oluşturuluyor (${i + 1}/${rows.length}): ${st.studentName}`);
+                    await new Promise(r => setTimeout(r, 0));
+                }
+            }
+
+            bridge?.setExportProgress?.(true, 100, 'PDF paketi tamamlanıyor...');
+            const blob = doc.output('blob');
+            const outName = `${dormTitle ? dormTitle + ' - ' : ''}Toptan Gelisim Karneleri (${rows.length} Ogrenci).pdf`.replace(/[\\/:*?"<>|]/g, '');
+
+            if (bridge?.presentExportOutput) {
+                bridge.presentExportOutput({
+                    title: `Toptan Gelişim Karneleri (${rows.length} Öğrenci)`,
+                    files: [{ name: outName, blob, mime: 'application/pdf' }],
+                    previewCanvas: firstCanvas,
+                    toastMessage: `${rows.length} öğrencinin Gelişim Karnesi tek PDF'te hazırlandı!`
+                });
+            } else {
+                doc.save(outName);
+            }
+        } catch (err) {
+            console.error('Toptan gelişim karnesi hatası:', err);
+            showToast('Toptan karne oluşturulurken bir hata oluştu.', 'error');
+        } finally {
+            bridge?.setExportProgress?.(false);
         }
     }
 
@@ -1093,44 +1652,57 @@
             let curY = 66 * scale;
             if (page === 1) {
                 const chartCnv = document.createElement('canvas');
-                drawTrendChartOnCanvas(chartCnv, model.examStats.map(e => e.title), model.examStats.map(e => Number(e.avg.toFixed(1))), {
+                drawTrendChartOnCanvas(chartCnv, model.examStats.map(e => ({ name: e.shortName, date: e.fullDate })), model.examStats.map(e => Number(e.avg.toFixed(1))), {
                     width: 539,
-                    height: 150,
+                    height: 156,
                     scale,
                     accent: '#2563eb'
                 });
-                ctx.drawImage(chartCnv, m, curY, contentW, 150 * scale);
+                ctx.drawImage(chartCnv, m, curY, contentW, 156 * scale);
                 ctx.strokeStyle = '#e2e8f0';
-                ctx.strokeRect(m, curY, contentW, 150 * scale);
-                curY += 164 * scale;
+                ctx.strokeRect(m, curY, contentW, 156 * scale);
+                curY += 168 * scale;
             }
 
-            // Tablo Başlığı
-            const thH = 24 * scale;
+            // Tablo Başlığı (2 satırlı tam tarihli sütunlar, Sıra Farkı yerine Geçilen Ders)
+            const thH = 28 * scale;
             ctx.fillStyle = '#14304a';
             ctx.fillRect(m, curY, contentW, thH);
 
             const colRankW = 26 * scale;
             const colNameW = 165 * scale;
-            const colDiffW = 60 * scale;
-            const colRankDiffW = 72 * scale;
-            const examsAreaW = contentW - colRankW - colNameW - colDiffW - colRankDiffW;
+            const colDiffW = 56 * scale;
+            const colPassedW = 76 * scale;
+            const examsAreaW = contentW - colRankW - colNameW - colDiffW - colPassedW;
             const exStep = examCols.length > 0 ? examsAreaW / examCols.length : 0;
 
             ctx.fillStyle = '#ffffff';
             ctx.textBaseline = 'middle';
             ctx.font = `bold ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText('Sıra', m + colRankW / 2, curY + thH / 2);
+            ctx.fillText('#', m + colRankW / 2, curY + thH / 2);
             ctx.textAlign = 'left';
             ctx.fillText('Öğrenci Adı Soyadı', m + colRankW + 4 * scale, curY + thH / 2);
             ctx.textAlign = 'center';
             examCols.forEach((ex, i) => {
                 const cx = m + colRankW + colNameW + exStep * (i + 0.5);
-                ctx.fillText(ex.title.slice(0, 11), cx, curY + thH / 2);
+                if (ex.fullDate) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(ex.shortName.slice(0, 14), cx, curY + 9.5 * scale);
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.font = `600 ${Math.round(6.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(ex.fullDate, cx, curY + 20 * scale);
+                } else {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(ex.shortName.slice(0, 14), cx, curY + thH / 2);
+                }
             });
-            ctx.fillText('Fark', m + colRankW + colNameW + examsAreaW + colDiffW / 2, curY + thH / 2);
-            ctx.fillText('Sıra Değişim', m + colRankW + colNameW + examsAreaW + colDiffW + colRankDiffW / 2, curY + thH / 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.fillText('Puan Farkı', m + colRankW + colNameW + examsAreaW + colDiffW / 2, curY + thH / 2);
+            ctx.fillText('Geçilen Ders', m + colRankW + colNameW + examsAreaW + colDiffW + colPassedW / 2, curY + thH / 2);
             curY += thH;
 
             const rowH = 20 * scale;
@@ -1172,14 +1744,18 @@
                     ctx.fillText(st.diffLast > 0 ? `+${st.diffLast}` : String(st.diffLast), diffX, midY);
                 }
 
-                const rdX = m + colRankW + colNameW + examsAreaW + colDiffW + colRankDiffW / 2;
-                ctx.font = `600 ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
-                if (st.rankDiff === null) {
-                    ctx.fillStyle = '#94a3b8';
-                    ctx.fillText(st.lastRank ? `${st.lastRank}.` : '—', rdX, midY);
+                const passX = m + colRankW + colNameW + examsAreaW + colDiffW + colPassedW / 2;
+                ctx.font = `700 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+                if (st.lastRec) {
+                    const isAll = st.lastRec.totalCourses > 0 && st.lastRec.passedCount === st.lastRec.totalCourses;
+                    const txt = st.prevRec
+                        ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses}→${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`
+                        : `${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`;
+                    ctx.fillStyle = isAll ? '#b45309' : '#334155';
+                    ctx.fillText(txt, passX, midY);
                 } else {
-                    ctx.fillStyle = st.rankDiff > 0 ? '#047857' : (st.rankDiff < 0 ? '#dc2626' : '#475569');
-                    ctx.fillText(`${st.prevRank}.→${st.lastRank}. (${st.rankDiff > 0 ? '+' : ''}${st.rankDiff})`, rdX, midY);
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillText('—', passX, midY);
                 }
 
                 curY += rowH;
@@ -1232,20 +1808,24 @@
         const dormTitle = (model.examStats.find(e => e.dormitoryName)?.dormitoryName || '').trim();
 
         const wb = XLSX.utils.book_new();
-        const header = ['Sıra', 'Öğrenci Adı Soyadı', ...model.examStats.map(e => e.title), 'Son Puan Farkı', 'Sıra Farkı', 'Durum'];
+        const header = ['#', 'Öğrenci Adı Soyadı', ...model.examStats.map(e => e.fullDate ? `${e.shortName} (${e.fullDate})` : e.shortName), 'Son Puan Farkı', 'Geçilen Ders', 'Güncel Kulvar', 'Durum'];
         const aoa = [header];
         rows.forEach((st, i) => {
+            const passedStr = st.lastRec
+                ? (st.prevRec ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses} -> ${st.lastRec.passedCount}/${st.lastRec.totalCourses}` : `${st.lastRec.passedCount}/${st.lastRec.totalCourses}`)
+                : '-';
             aoa.push([
                 i + 1,
                 st.studentName,
                 ...st.scoresByExam.map(sc => sc === null ? '-' : sc),
                 st.diffLast === null ? '-' : st.diffLast,
-                st.rankDiff === null ? '-' : st.rankDiff,
-                st.crossedPass ? 'Barajı Yeni Aştı' : (st.diffLast > 0 ? 'Yükselişte' : (st.diffLast < 0 ? 'Düşüşte' : (st.diffLast === 0 ? 'Sabit' : 'Tek Sınav')))
+                passedStr,
+                formatTierShort(st.lastTier),
+                st.lastTier?.isStars ? 'Yıldızlar (%100)' : (st.crossedPass ? 'Barajı Yeni Aştı' : (st.diffLast > 0 ? 'Yükselişte' : (st.diffLast < 0 ? 'Düşüşte' : (st.diffLast === 0 ? 'Sabit' : 'Tek Sınav'))))
             ]);
         });
         const ws1 = XLSX.utils.aoa_to_sheet(aoa);
-        ws1['!cols'] = [{ wch: 7 }, { wch: 26 }, ...model.examStats.map(() => ({ wch: 16 })), { wch: 14 }, { wch: 12 }, { wch: 18 }];
+        ws1['!cols'] = [{ wch: 6 }, { wch: 26 }, ...model.examStats.map(() => ({ wch: 20 })), { wch: 14 }, { wch: 16 }, { wch: 22 }, { wch: 18 }];
         XLSX.utils.book_append_sheet(wb, ws1, 'Gelisim_Kiyaslama');
 
         const aoa2 = [['Deneme Adı', 'Tarih', 'Katılımcı', 'Sınıf Ortalaması', '50+ Başarı Oranı (%)']];
@@ -1331,6 +1911,7 @@
             showToast('Sınav arşivi temizlendi.', 'info');
         });
 
+        document.getElementById('btn-prog-export-all-cards')?.addEventListener('click', exportAllStudentProgressPDFs);
         document.getElementById('btn-prog-export-pdf')?.addEventListener('click', exportClassProgressPDF);
         document.getElementById('btn-prog-export-xlsx')?.addEventListener('click', exportClassProgressExcel);
 
@@ -1434,10 +2015,19 @@
             const ctxData = pState.activeModalStudent;
             if (!ctxData) return;
             const { student: st, activeExams } = ctxData;
+            const courseProg = buildStudentCourseProgression(st, activeExams);
+            const mot = buildStudentMotivation(st, activeExams, courseProg);
             const txt = [
                 `📈 *${st.studentName} — Açık Lise Gelişim Takibi*`,
-                ...activeExams.map((ex, i) => `• ${ex.title}: *${st.scoresByExam[i] !== null ? st.scoresByExam[i] + ' Puan' : 'Katılmadı'}*`),
-                st.diffLast !== null ? `\nSon Değişim: *${st.diffLast > 0 ? '▲ +' + st.diffLast : (st.diffLast < 0 ? '▼ ' + st.diffLast : 'Sabit')} Puan*` : ''
+                ...activeExams.map((ex, i) => {
+                    const p = splitExamTitleAndDate(ex);
+                    const lbl = p.date ? `${p.name} (${p.date})` : p.name;
+                    return `• ${lbl}: *${st.scoresByExam[i] !== null ? st.scoresByExam[i] + ' Puan' : 'Katılmadı'}*`;
+                }),
+                st.diffLast !== null ? `\nSon Değişim: *${st.diffLast > 0 ? '▲ +' + st.diffLast : (st.diffLast < 0 ? '▼ ' + st.diffLast : 'Sabit')} Puan*` : '',
+                st.lastTier ? `Kulvar: *${formatTierShort(st.lastTier)}*` : '',
+                `\n💬 ${mot.body}`,
+                mot.smallGoalNote ? `\n${mot.smallGoalNote}` : ''
             ].filter(Boolean).join('\n');
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
         });

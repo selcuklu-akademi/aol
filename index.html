@@ -1555,7 +1555,7 @@
                     </div>
 
                     <!-- Renkli Aksiyon & İndirme Butonları -->
-                    <div class="px-4 py-3 bg-gradient-to-r from-slate-50 via-rose-50/40 to-amber-50/40 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div class="px-4 py-3 bg-gradient-to-r from-slate-50 via-rose-50/40 to-amber-50/40 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                         <button type="button" id="btn-prog-add-files" class="group text-left px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-2.5">
                             <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                                 <i data-lucide="folder-plus" class="w-4 h-4 text-white"></i>
@@ -1565,13 +1565,22 @@
                                 <div class="text-[10px] text-indigo-100 truncate">.txt veya .json yükle</div>
                             </div>
                         </button>
+                        <button type="button" id="btn-prog-export-all-cards" class="group text-left px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                                <i data-lucide="award" class="w-4 h-4 text-amber-200"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[11.5px] font-extrabold leading-tight truncate">Toptan Karneler (PDF)</div>
+                                <div class="text-[10px] text-blue-100 truncate">Her öğrenciye 1 A4 karne</div>
+                            </div>
+                        </button>
                         <button type="button" id="btn-prog-export-pdf" class="group text-left px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition flex items-center gap-2.5">
                             <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                                 <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
                             </div>
                             <div class="min-w-0">
-                                <div class="text-[11.5px] font-extrabold leading-tight truncate">Gelişim PDF İndir</div>
-                                <div class="text-[10px] text-slate-300 truncate">Grafikli sınıf raporu</div>
+                                <div class="text-[11.5px] font-extrabold leading-tight truncate">Sınıf Raporu (PDF)</div>
+                                <div class="text-[10px] text-slate-300 truncate">Grafikli genel kıyaslama</div>
                             </div>
                         </button>
                         <button type="button" id="btn-prog-export-xlsx" class="group text-left px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-2.5">
@@ -1939,7 +1948,7 @@
     </div>
 
     <!-- Akıllı Dosya Paylaşım & İndirme Penceresi (Android WhatsApp / PNG / Önizle / Yazdır / İndir) -->
-    <div id="share-action-modal" class="hidden fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="share-action-modal" class="hidden fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 animate-fade-in">
             <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
@@ -2009,7 +2018,7 @@
     </div>
 
     <!-- PDF Oluşturma İlerleme Modalı -->
-    <div id="export-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div id="export-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center">
             <div class="w-14 h-14 bg-blue-50 border border-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                 <i data-lucide="file-cog" class="w-7 h-7 animate-pulse"></i>
@@ -15286,6 +15295,20 @@
             validateBeforeExport,
             getCourseCredit,
             isIhlCourseList,
+            getCreditTiers,
+            setExportProgress: (visible, pct = 0, stepText = '') => {
+                const mod = document.getElementById('export-modal');
+                if (!mod) return;
+                mod.classList.toggle('hidden', !visible);
+                if (visible) {
+                    const bar = document.getElementById('export-progress-bar');
+                    const step = document.getElementById('export-step-text');
+                    const pTxt = document.getElementById('export-percent-text');
+                    if (bar) bar.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+                    if (step && stepText) step.textContent = stepText;
+                    if (pTxt) pTxt.textContent = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+                }
+            },
             getCurriculumWarningForCourse,
             saveWorkspaceToIdb,
             clearWorkspaceSession,
@@ -15335,6 +15358,6 @@
 
     </script>
     <script src="./quiz.js?v=8"></script>
-    <script src="./progress.js?v=1"></script>
+    <script src="./progress.js?v=2"></script>
 </body>
 </html>
