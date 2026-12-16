@@ -1488,7 +1488,7 @@
                 </div>
                 <button type="button" id="btn-prog-save-live" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-1.5 shrink-0">
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>Bugünkü Sınavı Arşive Ekle</span>
+                    <span>Aktif Sınavı Arşive Ekle</span>
                 </button>
             </div>
 
@@ -9848,6 +9848,25 @@
                 }
             }
 
+            // Optik formun üst sağ köşesindeki sınav tarihini oku (QR'da tarih yoksa, toplu taramada yalnızca ilk bulunan 1 kez çalışır)
+            if (omrState.qrData && omrState.qrData.examDate) {
+                omrState.detectedExamDate = omrState.qrData.examDate;
+            } else if (!omrState.detectedExamDate && (omrState.dateOcrAttempts || 0) < 3) {
+                omrState.dateOcrAttempts = (omrState.dateOcrAttempts || 0) + 1;
+                try {
+                    const ocrDate = await detectExamDateFromWarpedForm(warpCnv);
+                    if (ocrDate) {
+                        omrState.detectedExamDate = ocrDate;
+                        if (omrState.qrData) omrState.qrData.examDate = ocrDate;
+                        // Önceki 1-2 kağıtta bugünün tarihi atanmışsa onları da gerçek optik tarihiyle güncelle
+                        const todayStr = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                        (omrState.classRecords || []).forEach(r => {
+                            if (r && (!r.dateStr || r.dateStr === todayStr)) r.dateStr = ocrDate;
+                        });
+                    }
+                } catch (_) {}
+            }
+
             omrState.lastResults = results;
             renderOMRResults(results, { batchSilent });
 
@@ -10129,6 +10148,59 @@
             return rec;
         }
 
+        async function detectExamDateFromWarpedForm(warpCnv) {
+            if (!warpCnv || warpCnv.width < 200 || warpCnv.height < 200) return '';
+            try {
+                const W = warpCnv.width;
+                const H = warpCnv.height;
+                // A4 optik formun üst sağ başlık bandı ("08.12.2026 • Bireysel Çalışma")
+                const sx = Math.round(W * 0.55);
+                const sy = Math.round(H * 0.008);
+                const sw = Math.round(W * 0.42);
+                const sh = Math.round(H * 0.044);
+
+                const up = 2;
+                const crop = document.createElement('canvas');
+                crop.width = sw * up;
+                crop.height = sh * up;
+                const cCtx = crop.getContext('2d');
+                cCtx.fillStyle = '#ffffff';
+                cCtx.fillRect(0, 0, crop.width, crop.height);
+                cCtx.imageSmoothingEnabled = true;
+                cCtx.imageSmoothingQuality = 'high';
+                cCtx.drawImage(warpCnv, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
+
+                // Net siyah-beyaz kontrast artırımı
+                const imgD = cCtx.getImageData(0, 0, crop.width, crop.height);
+                const d = imgD.data;
+                let sum = 0;
+                for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                const thr = Math.min(200, Math.max(115, (sum / (d.length / 4)) - 22));
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    const v = lum < thr ? 0 : 255;
+                    d[i] = d[i + 1] = d[i + 2] = v;
+                }
+                cCtx.putImageData(imgD, 0, 0);
+
+                const worker = await loadTesseractOcrWorker();
+                if (!worker) return '';
+                const res = await worker.recognize(crop);
+                const rawTxt = String(res?.data?.text || '');
+                const m = rawTxt.match(/(\d{1,2})\s*[.,/\-]\s*(\d{1,2})\s*[.,/\-]\s*(20\d{2})/);
+                if (!m) return '';
+                const dd = parseInt(m[1], 10);
+                const mm = parseInt(m[2], 10);
+                const yy = parseInt(m[3], 10);
+                if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 2020 && yy <= 2099) {
+                    return `${String(dd).padStart(2, '0')}.${String(mm).padStart(2, '0')}.${yy}`;
+                }
+            } catch (err) {
+                console.warn('Optik üst tarih OCR okunamadı:', err);
+            }
+            return '';
+        }
+
         function buildStudentRecord(results) {
             let rawName = (omrState.qrData?.s || '').trim();
             const rawDorm = ((omrState.qrData && omrState.qrData.dorm) ? omrState.qrData.dorm : '').trim();
@@ -10152,8 +10224,8 @@
             }
             const now = new Date();
             const dateStr = (omrState.qrData && omrState.qrData.examDate)
-                ? omrState.qrData.examDate
-                : now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                || omrState.detectedExamDate
+                || now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const pageSig = getOmrPageSignature(results);
 
             return recalcStudentRecordStats({
@@ -14645,6 +14717,8 @@
             omrState.studentMedia = {};
             omrState.failedPages = [];
             omrState.activeFailedId = null;
+            omrState.detectedExamDate = '';
+            omrState.dateOcrAttempts = 0;
             renderStudentMediaPagesBar(null);
             renderFailedPagesStrip();
             saveClassRecordsToStorage();
@@ -15415,6 +15489,6 @@
 
     </script>
     <script src="./quiz.js?v=8"></script>
-    <script src="./progress.js?v=4"></script>
+    <script src="./progress.js?v=5"></script>
 </body>
 </html>

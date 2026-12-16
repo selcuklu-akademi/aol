@@ -219,18 +219,34 @@
             showToast('Arşive kaydetmek için önce Optik Okuyucu\'da en az 1 öğrenci okutun.', 'warning');
             return;
         }
-        const dateStr = recs[0]?.dateStr || new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        // Kayıtlardaki en sık geçen geçerli optik sınav tarihini esas al
+        const dateCounts = new Map();
+        for (const r of recs) {
+            const ds = String(r?.dateStr || '').trim();
+            if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(ds)) {
+                dateCounts.set(ds, (dateCounts.get(ds) || 0) + 1);
+            }
+        }
+        let dateStr = '';
+        let maxCnt = 0;
+        for (const [ds, cnt] of dateCounts.entries()) {
+            if (cnt > maxCnt) { maxCnt = cnt; dateStr = ds; }
+        }
+        if (!dateStr) {
+            dateStr = recs[0]?.dateStr || new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
         const defaultTitle = `${pState.exams.length + 1}. Deneme (${dateStr})`;
         const title = window.prompt('Bu sınavı gelişim kıyaslama arşivine hangi adla kaydedelim?', defaultTitle);
         if (title === null) return;
         const cleanTitle = title.trim() || defaultTitle;
+        const parsedTitleDate = splitExamTitleAndDate({ title: cleanTitle, dateStr }).date || dateStr;
         const dormTitle = (recs.find(r => r.dormitoryName)?.dormitoryName || bridge?.state?.dormitoryName || '').trim().toLocaleUpperCase('tr-TR');
 
-        const cleanRecords = sanitizeRecordList(recs, dormTitle, dateStr);
+        const cleanRecords = sanitizeRecordList(recs, dormTitle, parsedTitleDate);
         pState.exams.push({
             id: `ex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             title: cleanTitle,
-            dateStr,
+            dateStr: parsedTitleDate,
             dormitoryName: dormTitle,
             savedAt: new Date().toISOString(),
             enabled: true,
