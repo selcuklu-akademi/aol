@@ -63,6 +63,28 @@
             background-color: #f8fafc;
             color: #1e293b;
         }
+        /* QR'sız Onay Ekranı — Odak / Büyüteç Modu (Göz Kaymasını Önleme) */
+        .manual-qr-slot-card {
+            transition: transform 180ms ease, opacity 180ms ease, filter 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+        }
+        .manual-qr-slot-focused {
+            transform: scale(1.055) translateY(-3px);
+            z-index: 30;
+            box-shadow: 0 14px 30px -8px rgba(79, 70, 229, 0.30), 0 0 0 2px rgba(99, 102, 241, 0.45);
+            opacity: 1 !important;
+            filter: none !important;
+        }
+        .manual-qr-slot-focused .manual-qr-imgwrap {
+            height: 2.75rem !important;
+        }
+        .manual-qr-slot-focused .manual-qr-imgwrap img {
+            max-height: 2.4rem !important;
+        }
+        .manual-qr-slot-dimmed {
+            opacity: 0.46;
+            filter: blur(0.65px);
+            transform: scale(0.985);
+        }
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -10358,9 +10380,36 @@
         }
 
         function getStudentRankInfo(recordId) {
-            const idx = omrState.classRecords.findIndex(r => r.id === recordId);
-            if (idx < 0) return null;
-            return { rank: idx + 1, total: omrState.classRecords.length };
+            const allRecs = omrState.classRecords || [];
+            const overallIdx = allRecs.findIndex(r => r.id === recordId);
+            if (overallIdx < 0) return null;
+            const overallRank = overallIdx + 1;
+            const overallTotal = allRecs.length;
+
+            const tiers = getCreditTiers(allRecs);
+            if (tiers.length >= 2) {
+                for (const t of tiers) {
+                    const idxInTier = (t.records || []).findIndex(r => r.id === recordId);
+                    if (idxInTier >= 0) {
+                        return {
+                            isStars: !!t.isStars,
+                            tierLabel: t.label,
+                            rank: idxInTier + 1,
+                            total: t.records.length,
+                            overallRank,
+                            overallTotal
+                        };
+                    }
+                }
+            }
+            return {
+                isStars: false,
+                tierLabel: '',
+                rank: overallRank,
+                total: overallTotal,
+                overallRank,
+                overallTotal
+            };
         }
 
         function getAllUniqueCoursesFromClass(recs) {
@@ -10797,16 +10846,58 @@
                 }
             }
             if (box) {
-                box.className = (name && verified)
-                    ? 'relative bg-emerald-50/45 border border-emerald-300 rounded-xl p-2 flex flex-col gap-1 transition'
+                const baseCls = (name && verified)
+                    ? 'manual-qr-slot-card relative bg-emerald-50/45 border border-emerald-300 rounded-xl p-2 flex flex-col gap-1'
                     : (name
-                        ? 'relative bg-amber-50/60 border-2 border-amber-300 rounded-xl p-2 flex flex-col gap-1 transition'
+                        ? 'manual-qr-slot-card relative bg-amber-50/60 border-2 border-amber-300 rounded-xl p-2 flex flex-col gap-1'
                         : ((suggestions && suggestions.length > 0)
-                            ? 'relative bg-amber-50/50 border border-amber-300 rounded-xl p-2 flex flex-col gap-1 transition'
-                            : 'relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1 transition'));
+                            ? 'manual-qr-slot-card relative bg-amber-50/50 border border-amber-300 rounded-xl p-2 flex flex-col gap-1'
+                            : 'manual-qr-slot-card relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1'));
+                box.className = baseCls;
             }
             updateManualQrSelectedCount();
+            applyManualQrSpotlight();
         }
+
+        manualQrState.focusedSlot = -1;
+
+        function findFirstUnverifiedSlot(startFrom = 0) {
+            for (let i = startFrom; i < 12; i++) {
+                const s = manualQrState.slots[i];
+                if (s && s.key && !s.verified) return i;
+            }
+            for (let i = 0; i < startFrom; i++) {
+                const s = manualQrState.slots[i];
+                if (s && s.key && !s.verified) return i;
+            }
+            return -1;
+        }
+
+        function applyManualQrSpotlight() {
+            const hasUnverified = findFirstUnverifiedSlot(0) !== -1;
+            let activeIdx = manualQrState.focusedSlot;
+            if (!hasUnverified) {
+                activeIdx = -1;
+            } else if (activeIdx < 0 || activeIdx >= 12) {
+                activeIdx = findFirstUnverifiedSlot(0);
+                manualQrState.focusedSlot = activeIdx;
+            }
+            for (let i = 0; i < 12; i++) {
+                const card = document.getElementById(`manual-qr-card-${i}`);
+                if (!card) continue;
+                card.classList.remove('manual-qr-slot-focused', 'manual-qr-slot-dimmed');
+                if (activeIdx !== -1) {
+                    if (i === activeIdx) card.classList.add('manual-qr-slot-focused');
+                    else card.classList.add('manual-qr-slot-dimmed');
+                }
+            }
+        }
+
+        window.setManualQrSpotlight = function(idx) {
+            if (findFirstUnverifiedSlot(0) === -1) return;
+            manualQrState.focusedSlot = idx;
+            applyManualQrSpotlight();
+        };
 
         window.confirmManualQrSlot = function(idx) {
             const s = manualQrState.slots[idx];
@@ -10817,6 +10908,14 @@
                 headerPreviewUrl: s.headerPreviewUrl,
                 suggestions: []
             });
+            // Sıradaki onay bekleyen kutuya otomatik odaklan
+            const nextIdx = findFirstUnverifiedSlot(idx + 1);
+            manualQrState.focusedSlot = nextIdx;
+            applyManualQrSpotlight();
+            if (nextIdx !== -1) {
+                const nextCard = document.getElementById(`manual-qr-card-${nextIdx}`);
+                nextCard?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
         };
 
         function closeAllManualQrDropdowns(exceptIdx = -1) {
@@ -10853,6 +10952,9 @@
             // Kullanıcı bizzat seçtiği için doğrudan onaylı (verified: true) sayılır
             setManualQrSlotValue(idx, name, key, { ocrMatched: false, verified: true, suggestions: [] });
             document.getElementById(`manual-qr-dd-${idx}`)?.classList.add('hidden');
+            const nextUnv = findFirstUnverifiedSlot(idx + 1);
+            manualQrState.focusedSlot = nextUnv;
+            applyManualQrSpotlight();
             if (advanceFocus && idx < 11) {
                 const nextInp = document.getElementById(`manual-qr-input-${idx + 1}`);
                 if (nextInp) {
@@ -10923,7 +11025,7 @@
             if (poolLbl) poolLbl.textContent = `${pool.length} ders hafızada`;
 
             grid.innerHTML = Array.from({ length: 12 }, (_, i) => `
-                <div id="manual-qr-card-${i}" class="relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1 transition">
+                <div id="manual-qr-card-${i}" onmouseenter="setManualQrSpotlight(${i})" class="manual-qr-slot-card relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1">
                     <div class="flex items-center justify-between gap-1">
                         <label for="manual-qr-input-${i}" class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide">${i + 1}. Kutucuk</label>
                         <div class="flex items-center gap-1">
@@ -10932,12 +11034,12 @@
                                     class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition cursor-pointer">Onayla ✓</button>
                         </div>
                     </div>
-                    <div id="manual-qr-imgwrap-${i}" class="hidden bg-white border border-slate-200/80 rounded-md px-1 py-0.5 flex items-center justify-center overflow-hidden h-7">
-                        <img id="manual-qr-img-${i}" alt="${i + 1}. kutucuk başlığı" class="max-h-6 w-auto object-contain">
+                    <div id="manual-qr-imgwrap-${i}" class="manual-qr-imgwrap hidden bg-white border border-slate-200/80 rounded-md px-1 py-0.5 flex items-center justify-center overflow-hidden h-7 transition-all">
+                        <img id="manual-qr-img-${i}" alt="${i + 1}. kutucuk başlığı" class="max-h-6 w-auto object-contain transition-all">
                     </div>
                     <div class="relative">
                         <input id="manual-qr-input-${i}" type="text" autocomplete="off" placeholder="Ders yazın (örn: biy 3)…"
-                               onfocus="openManualQrSlotDropdown(${i})"
+                               onfocus="setManualQrSpotlight(${i}); openManualQrSlotDropdown(${i})"
                                oninput="onManualQrSlotInput(${i}, this.value)"
                                onkeydown="onManualQrSlotKeydown(${i}, event)"
                                onblur="onManualQrSlotBlur(${i})"
@@ -12153,8 +12255,11 @@
                     : '0,0';
                 subtitle.textContent = `${selectedCourse} Dersi Sıralaması • ${activeRecs.length} Öğrenci • Ders Ortalaması: ${cAvg} Puan`;
             } else if (viewMode === 'tier' && activeTier) {
-                const ruleTxt = activeTier.isStars ? 'Ortalama Puan → Kazanılan Kredi' : 'Kazanılan Kredi → Ortalama Puan';
-                subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Öğrenci • Ort. Kredi: ${classCreditAvg} • Sıralama: ${ruleTxt}`;
+                if (activeTier.isStars) {
+                    subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Yıldız Öğrenci • Tüm Derslerden %100 Tam Başarı (Onur Listesi)`;
+                } else {
+                    subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Öğrenci • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Ortalama Puan`;
+                }
             } else if (viewMode === 'group') {
                 subtitle.textContent = `${activeRecs.length} Öğrenci (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Ortalama Puan`;
             } else {
@@ -12223,16 +12328,23 @@
                         const crPct = champ.totalCredits > 0 ? Math.round((champ.earnedCredits / champ.totalCredits) * 100) : 0;
                         const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
                         const nextKey = isAct ? 'all' : t.key;
+                        const midHtml = t.isStars
+                            ? `<div class="text-xs font-extrabold truncate flex items-center gap-1 text-amber-900"><span>★</span><span class="truncate">Onur Listesi • Tam Başarı</span></div>
+                               <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
+                                   <span>Tüm dersleri geçenler</span>
+                                   <span class="font-extrabold">%100</span>
+                               </div>`
+                            : `<div class="text-xs font-extrabold truncate flex items-center gap-1"><span>🥇</span><span class="truncate">${champ.studentName}</span></div>
+                               <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
+                                   <span>${champ.earnedCredits}/${champ.totalCredits} Kredi (%${crPct})</span>
+                                   <span class="font-extrabold">Ort: ${champ.avgScore}</span>
+                               </div>`;
                         return `<button type="button" onclick="setClassTierFilter('${nextKey}')" title="${t.fullTitle} (Filtrelemek için tıklayın)" class="text-left p-2.5 rounded-xl border bg-gradient-to-br ${st.wrap} ${isAct ? st.active : 'hover:shadow-xs'} transition flex flex-col justify-between gap-1">
                             <div class="flex items-center justify-between gap-1.5">
                                 <span class="text-[10.5px] font-extrabold tracking-tight truncate">${icon} ${t.label}</span>
                                 <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${st.badge}">${t.records.length} kişi</span>
                             </div>
-                            <div class="text-xs font-extrabold truncate flex items-center gap-1"><span>🥇</span><span class="truncate">${champ.studentName}</span></div>
-                            <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
-                                <span>${champ.earnedCredits}/${champ.totalCredits} Kredi (%${crPct})</span>
-                                <span class="font-extrabold">Ort: ${champ.avgScore}</span>
-                            </div>
+                            ${midHtml}
                         </button>`;
                     }).join('') + `</div>`;
             } else if ((viewMode === 'summary' || viewMode === 'tier') && statEntries.length > 8) {
@@ -12289,9 +12401,10 @@
                     `;
                 }).join('');
             } else if (viewMode === 'summary' || viewMode === 'tier') {
+                const isStarsView = !!(viewMode === 'tier' && activeTier && activeTier.isStars);
                 thead.innerHTML = `
                     <tr class="border-b border-slate-200 text-slate-500">
-                        <th class="py-2 pr-2 text-center font-semibold w-10">Sıra</th>
+                        <th class="py-2 pr-2 text-center font-semibold w-10">${isStarsView ? 'Onur' : 'Sıra'}</th>
                         <th class="py-2 px-2 font-semibold">Öğrenci Adı Soyadı</th>
                         <th class="py-2 px-2 font-semibold">Girdiği Ders Paketi</th>
                         <th class="py-2 px-2 text-center font-semibold">D / Y / B</th>
@@ -12303,7 +12416,9 @@
                 `;
                 tbody.innerHTML = activeRecs.map((rec, i) => {
                     const rank = i + 1;
-                    const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`));
+                    const medal = isStarsView
+                        ? `<span class="text-amber-500 text-base leading-none" title="Tam Başarı — Yıldızlar Onur Listesi">★</span>`
+                        : (rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`)));
                     const scoreCls = rec.avgScore >= 60 ? 'text-emerald-700' : (rec.avgScore >= 50 ? 'text-blue-700' : 'text-rose-600');
                     const passPct = rec.totalCourses > 0 ? Math.round((rec.passedCount / rec.totalCourses) * 100) : 0;
                     const ec = rec.earnedCredits || 0;
@@ -12531,16 +12646,20 @@
             ctx.font = `800 ${Math.round(13 * scale)}px Inter, sans-serif`;
             ctx.fillText(record.studentName, m + 12 * scale, curY + 29 * scale);
 
-            if (rankInfo && rankInfo.total > 1) {
-                const badgeText = `Sınıf Sıralaması: ${rankInfo.rank} / ${rankInfo.total}`;
-                ctx.font = `bold ${Math.round(9.5 * scale)}px Inter, sans-serif`;
+            if (rankInfo && (rankInfo.isStars || rankInfo.total > 1)) {
+                const badgeText = rankInfo.isStars
+                    ? '★ YILDIZLAR ONUR LİSTESİ (%100)'
+                    : (rankInfo.tierLabel
+                        ? `${rankInfo.tierLabel} Kulvarı: ${rankInfo.rank} / ${rankInfo.total}`
+                        : `Sınıf Sıralaması: ${rankInfo.rank} / ${rankInfo.total}`);
+                ctx.font = `bold ${Math.round(9.2 * scale)}px Inter, sans-serif`;
                 const bw = ctx.measureText(badgeText).width + 20 * scale;
                 const bx = W - m - 12 * scale - bw;
-                ctx.fillStyle = '#dbeafe';
+                ctx.fillStyle = rankInfo.isStars ? '#fef3c7' : '#dbeafe';
                 ctx.fillRect(bx, curY + 10 * scale, bw, 22 * scale);
-                ctx.strokeStyle = '#93c5fd';
+                ctx.strokeStyle = rankInfo.isStars ? '#f59e0b' : '#93c5fd';
                 ctx.strokeRect(bx, curY + 10 * scale, bw, 22 * scale);
-                ctx.fillStyle = '#1d4ed8';
+                ctx.fillStyle = rankInfo.isStars ? '#92400e' : '#1d4ed8';
                 ctx.textAlign = 'center';
                 ctx.fillText(badgeText, bx + bw / 2, curY + 21 * scale);
             }
