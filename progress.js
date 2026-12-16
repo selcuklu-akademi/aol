@@ -258,6 +258,15 @@
         bridge?.trackEvent?.('gelisim_sinav_kaydedildi', { talebe_sayisi: cleanRecords.length, toplam_sinav: pState.exams.length });
     }
 
+    function buildExamFingerprint(dateStr, records) {
+        const list = records || [];
+        const scoreSum = list.reduce((s, r) => s + (Number(r.avgScore) || 0), 0);
+        const courseSum = list.reduce((s, r) => s + (Number(r.totalCourses) || 0), 0);
+        const keys = list.map(r => r.key).sort();
+        const edge = keys.length > 0 ? `${keys[0]}|${keys[keys.length - 1]}` : '';
+        return `${String(dateStr || '').trim()}|${list.length}|${scoreSum}|${courseSum}|${edge}`;
+    }
+
     async function importExamFilesToArchive(fileList) {
         const files = Array.from(fileList || []).filter(f => /\.(txt|json)$/i.test(f.name) || f.type === 'text/plain' || f.type === 'application/json');
         if (files.length === 0) {
@@ -268,7 +277,9 @@
         // Doğal sıralama (Deneme 1, Deneme 2, ...)
         files.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
 
+        const existingFps = new Set(pState.exams.map(ex => buildExamFingerprint(ex.dateStr, ex.records)));
         let addedExams = 0;
+        let skippedDupes = 0;
         let failedFiles = 0;
 
         for (const file of files) {
@@ -280,6 +291,12 @@
                     for (const ex of parsed.exams) {
                         const cleanRecs = sanitizeRecordList(ex.records, ex.dormitoryName, ex.dateStr);
                         if (cleanRecs.length === 0) continue;
+                        const fp = buildExamFingerprint(ex.dateStr, cleanRecs);
+                        if (existingFps.has(fp)) {
+                            skippedDupes++;
+                            continue;
+                        }
+                        existingFps.add(fp);
                         pState.exams.push({
                             id: `ex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                             title: String(ex.title || `${pState.exams.length + 1}. Deneme`).trim(),
@@ -309,6 +326,12 @@
                     failedFiles++;
                     continue;
                 }
+                const fp = buildExamFingerprint(dateStr, cleanRecs);
+                if (existingFps.has(fp)) {
+                    skippedDupes++;
+                    continue;
+                }
+                existingFps.add(fp);
                 const cleanFileTitle = file.name
                     .replace(/\.(txt|json)$/i, '')
                     .replace(/Optik\s*Sonuç\s*Paketi/i, '')
@@ -336,14 +359,21 @@
         }
 
         if (addedExams === 0) {
-            showToast('Seçilen dosyalarda geçerli sınav sonuç kaydı bulunamadı.', 'error');
+            if (skippedDupes > 0) {
+                showToast(`Bu ${skippedDupes} sınav arşivde zaten mevcut (mükerrer ekleme engellendi).`, 'info');
+            } else {
+                showToast('Seçilen dosyalarda geçerli sınav sonuç kaydı bulunamadı.', 'error');
+            }
             return;
         }
 
         saveArchive();
         renderAll();
-        const warn = failedFiles > 0 ? ` (${failedFiles} geçersiz dosya atlandı)` : '';
-        showToast(`${addedExams} deneme sınavı kıyaslama arşivine eklendi!${warn}`, 'success');
+        const extra = [
+            skippedDupes > 0 ? `${skippedDupes} mükerrer atlandı` : '',
+            failedFiles > 0 ? `${failedFiles} geçersiz dosya atlandı` : ''
+        ].filter(Boolean).join(', ');
+        showToast(`${addedExams} deneme sınavı kıyaslama arşivine eklendi!${extra ? ` (${extra})` : ''}`, 'success');
     }
 
     function backupFullArchive() {
@@ -2576,19 +2606,21 @@
             e.target.value = '';
         });
 
-        // Drag & drop (hem boş ekranda hem dashboard'da)
-        [pEls.dropzone, pEls.section].filter(Boolean).forEach(zone => {
-            zone.addEventListener('dragover', (e) => {
+        // Drag & drop (yalnızca tek kök kapsayıcıda dinle — iç dropzone'dan yukarı kabarcıklanıp çift yükleme yapmasın)
+        const dropHost = pEls.section || pEls.dropzone;
+        if (dropHost) {
+            dropHost.addEventListener('dragover', (e) => {
                 if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
             });
-            zone.addEventListener('drop', (e) => {
+            dropHost.addEventListener('drop', (e) => {
                 const files = Array.from(e.dataTransfer?.files || []).filter(f => /\.(txt|json)$/i.test(f.name) || f.type === 'text/plain' || f.type === 'application/json');
                 if (files.length > 0) {
                     e.preventDefault();
+                    e.stopPropagation();
                     importExamFilesToArchive(files);
                 }
             });
-        });
+        }
 
         // Zaman çizelgesi işlemleri (toggle, taşı, adlandır, sil)
         pEls.examStrip?.addEventListener('click', (e) => {
