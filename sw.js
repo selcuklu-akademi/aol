@@ -1,9 +1,9 @@
-const CACHE_NAME = 'selcuklu-akademi-aol-v49';
+const CACHE_NAME = 'selcuklu-akademi-aol-v50';
 const APP_SHELL = [
   './',
   './index.html',
   './quiz.js?v=8',
-  './progress.js?v=3',
+  './progress.js?v=4',
   './logo.png',
   './logo-outline.png',
   './manifest.json'

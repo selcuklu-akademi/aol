@@ -836,18 +836,36 @@
                 return `<td class="py-2 px-1.5 text-center ${cls}">${sc}</td>`;
             }).join('');
 
+            // Kulvar & derece rozeti (her kulvarın kendi sembolü + ilk 3'e madalya vurgusu)
+            let kulvarPill = '';
+            if (st.lastTier) {
+                const t = st.lastTier;
+                const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
+                const sName = t.tierShortName || t.tierLabel || 'Kulvar';
+                const tip = t.creditRange ? `${t.tierLabel} (${t.creditRange}) • ${t.rank}./${t.total}` : t.tierLabel;
+                if (t.isStars) {
+                    kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300/80" title="${esc(tip)}">⭐ Yıldızlar</span>`;
+                } else if (t.rank === 1 && t.total >= 2) {
+                    kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300" title="${esc(tip)}">🥇 ${icon} ${esc(sName)} 1.</span>`;
+                } else if (t.rank === 2 && t.total >= 3) {
+                    kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200" title="${esc(tip)}">🥈 ${icon} ${esc(sName)} 2.</span>`;
+                } else if (t.rank === 3 && t.total >= 3) {
+                    kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-50 text-orange-800 border border-orange-200" title="${esc(tip)}">🥉 ${icon} ${esc(sName)} 3.</span>`;
+                } else {
+                    kulvarPill = `<span class="ml-1 inline-flex items-center text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/80" title="${esc(tip)}">${icon} ${esc(sName)}</span>`;
+                }
+            }
+
             const crossPill = st.crossedPass
-                ? `<span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="50 geçme barajını yeni aştı">🎯 Barajı Aştı</span>`
-                : (st.lastTier?.isStars
-                    ? `<span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Tüm derslerini geçti — Yıldızlar Onur Listesi">⭐ Yıldızlar</span>`
-                    : '');
+                ? `<span class="ml-1 inline-flex items-center text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200" title="Genel ortalamasını 50 geçme barajının üzerine çıkardı (${st.prevScore} → ${st.lastScore})">🎯 50+ Aştı</span>`
+                : '';
 
             return `
                 <tr class="hover:bg-rose-50/40 transition border-b border-slate-100">
                     <td class="py-2 px-2 text-center text-xs font-bold text-slate-500">${idx + 1}</td>
                     <td class="py-2 px-2.5 text-xs font-bold text-slate-800">
                         <button type="button" data-prog-student="${esc(st.key)}" class="hover:text-rose-700 hover:underline text-left">${esc(st.studentName)}</button>
-                        ${crossPill}
+                        ${kulvarPill}${crossPill}
                     </td>
                     ${scoreCells}
                     <td class="py-2 px-2 text-center">${diffHtml}</td>
@@ -892,10 +910,11 @@
 
     function formatTierShort(tier) {
         if (!tier) return '—';
-        if (tier.isStars) return '★ Yıldızlar (%100)';
+        if (tier.isStars) return '⭐ Yıldızlar (%100)';
+        const icon = tier.badgeIcon ? `${tier.badgeIcon} ` : '';
         const name = tier.tierLabel || tier.tierShortName || 'Kulvar';
         const medal = tier.rank === 1 ? '🥇 ' : (tier.rank === 2 ? '🥈 ' : (tier.rank === 3 ? '🥉 ' : ''));
-        return `${medal}${name} (${tier.rank}./${tier.total})`;
+        return `${medal}${icon}${name} (${tier.rank}./${tier.total})`;
     }
 
     function buildStudentMotivation(st, activeExams, courseProg) {
@@ -1247,14 +1266,15 @@
         if (st.lastTier) {
             const isFirst = !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2;
             const isPodium = !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 3;
+            const kIcon = st.lastTier.badgeIcon ? `${st.lastTier.badgeIcon} ` : '';
             const tLbl = st.lastTier.isStars
-                ? '★ YILDIZLAR ONUR LİSTESİ (%100)'
+                ? '⭐ YILDIZLAR ONUR LİSTESİ (%100)'
                 : (isFirst
-                    ? `🥇 ${st.lastTier.tierLabel} 1.'si`
+                    ? `🥇 ${kIcon}${st.lastTier.tierLabel} 1.'si`
                     : (isPodium
-                        ? `${st.lastTier.rank === 2 ? '🥈' : '🥉'} ${st.lastTier.tierLabel} ${st.lastTier.rank}.'si`
-                        : `${st.lastTier.tierLabel} • ${st.lastTier.rank}./${st.lastTier.total}`));
-            ctx.font = `800 ${Math.round(8.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ? `${st.lastTier.rank === 2 ? '🥈' : '🥉'} ${kIcon}${st.lastTier.tierLabel} ${st.lastTier.rank}.'si`
+                        : `${kIcon}${st.lastTier.tierLabel} • ${st.lastTier.rank}./${st.lastTier.total}`));
+            ctx.font = `800 ${Math.round(8.1 * scale)}px "Segoe UI", Arial, sans-serif`;
             const tw = ctx.measureText(tLbl).width + 18 * scale;
             const tx = rightCursor - tw;
             drawRoundedRect(ctx, tx, curY + 10 * scale, tw, 22 * scale, 11 * scale);
@@ -1279,9 +1299,10 @@
         const ecPrev = prevRec ? (prevRec.earnedCredits || 0) : null;
         const ecDelta = ecPrev !== null ? (ecNow - ecPrev) : null;
         const isFirstPlace = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2);
+        const kIconSub = st.lastTier?.badgeIcon ? `${st.lastTier.badgeIcon} ` : '';
         const kulvarSub = st.lastTier?.isStars
             ? 'Tüm dersler geçildi'
-            : [st.lastTier?.tierShortName || st.lastTier?.tierLabel, st.lastTier?.creditRange].filter(Boolean).join(' • ') || 'Kredi kulvarı';
+            : `${kIconSub}${[st.lastTier?.tierShortName || st.lastTier?.tierLabel, st.lastTier?.creditRange].filter(Boolean).join(' • ') || 'Kredi kulvarı'}`;
 
         const kpis = [
             {
@@ -1466,9 +1487,11 @@
                 ctx.fillText(`${rec.passedCount} / ${rec.totalCourses}`, m + 198 * scale, midY);
                 ctx.fillText(`${rec.earnedCredits || 0} / ${rec.totalCredits || 0}`, m + 266 * scale, midY);
 
+                const tierIcon = tier?.badgeIcon ? `${tier.badgeIcon} ` : '';
+                const tierMedal = !tier?.isStars && tier?.rank === 1 ? '🥇 ' : (!tier?.isStars && tier?.rank === 2 ? '🥈 ' : (!tier?.isStars && tier?.rank === 3 ? '🥉 ' : ''));
                 const tierTxt = tier?.isStars
-                    ? '★ Yıldızlar (%100)'
-                    : (tier ? `${tier.rank === 1 ? '🥇 ' : ''}${tier.tierLabel} (${tier.rank}./${tier.total})` : '—');
+                    ? '⭐ Yıldızlar (%100)'
+                    : (tier ? `${tierMedal}${tierIcon}${tier.tierShortName || tier.tierLabel} (${tier.rank}./${tier.total})` : '—');
                 ctx.fillStyle = (tier?.isStars || tier?.rank === 1) ? '#b45309' : '#1d4ed8';
                 ctx.font = `700 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
                 ctx.fillText(tierTxt.slice(0, 32), m + 384 * scale, midY);
@@ -1983,54 +2006,57 @@
                 curY += chH + 10 * scale;
             }
 
-            // Tablo Başlığı (2 satırlı tam tarihli sütunlar, Sıra Farkı yerine Geçilen Ders)
+            // Tablo Başlığı (Kulvar sembollü + 2 satırlı tam tarihli sütunlar + Puan Farkı + Geçilen Ders)
             const thH = 26 * scale;
             ctx.fillStyle = '#14304a';
             ctx.fillRect(m, curY, contentW, thH);
 
-            const colRankW = 26 * scale;
-            const colNameW = 168 * scale;
-            const colDiffW = 60 * scale;
-            const colPassedW = 78 * scale;
-            const examsAreaW = contentW - colRankW - colNameW - colDiffW - colPassedW;
+            const colRankW = 22 * scale;
+            const colNameW = 132 * scale;
+            const colKulvarW = 92 * scale;
+            const colDiffW = 54 * scale;
+            const colPassedW = 72 * scale;
+            const examsAreaW = contentW - colRankW - colNameW - colKulvarW - colDiffW - colPassedW;
             const exStep = examCols.length > 0 ? examsAreaW / examCols.length : 0;
 
             ctx.fillStyle = '#ffffff';
             ctx.textBaseline = 'middle';
-            ctx.font = `bold ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText('#', m + colRankW / 2, curY + thH / 2);
             ctx.textAlign = 'left';
             ctx.fillText('Öğrenci Adı Soyadı', m + colRankW + 4 * scale, curY + thH / 2);
             ctx.textAlign = 'center';
+            ctx.fillText('Kulvar / Derece', m + colRankW + colNameW + colKulvarW / 2, curY + thH / 2);
             examCols.forEach((ex, i) => {
-                const cx = m + colRankW + colNameW + exStep * (i + 0.5);
+                const cx = m + colRankW + colNameW + colKulvarW + exStep * (i + 0.5);
                 if (ex.fullDate) {
                     ctx.fillStyle = '#ffffff';
-                    ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
-                    ctx.fillText(ex.shortName.slice(0, 14), cx, curY + 9 * scale);
+                    ctx.font = `bold ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(ex.shortName.slice(0, 13), cx, curY + 9 * scale);
                     ctx.fillStyle = '#cbd5e1';
-                    ctx.font = `600 ${Math.round(6.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.font = `600 ${Math.round(6.1 * scale)}px "Segoe UI", Arial, sans-serif`;
                     ctx.fillText(ex.fullDate, cx, curY + 19 * scale);
                 } else {
                     ctx.fillStyle = '#ffffff';
-                    ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
-                    ctx.fillText(ex.shortName.slice(0, 14), cx, curY + thH / 2);
+                    ctx.font = `bold ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(ex.shortName.slice(0, 13), cx, curY + thH / 2);
                 }
             });
             ctx.fillStyle = '#ffffff';
-            ctx.font = `bold ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
-            ctx.fillText('Puan Farkı', m + colRankW + colNameW + examsAreaW + colDiffW / 2, curY + thH / 2);
-            ctx.fillText('Geçilen Ders', m + colRankW + colNameW + examsAreaW + colDiffW + colPassedW / 2, curY + thH / 2);
+            ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.fillText('Puan Farkı', m + colRankW + colNameW + colKulvarW + examsAreaW + colDiffW / 2, curY + thH / 2);
+            ctx.fillText('Geçilen Ders', m + colRankW + colNameW + colKulvarW + examsAreaW + colDiffW + colPassedW / 2, curY + thH / 2);
             curY += thH;
 
             const rowH = 20 * scale;
             chunk.forEach((st, i) => {
                 const gRank = offset + i + 1;
                 const isStar = !!st.lastTier?.isStars;
-                ctx.fillStyle = isStar ? '#fffdf2' : (i % 2 === 0 ? '#ffffff' : '#f8fafc');
+                const isFirst = !isStar && st.lastTier?.rank === 1 && st.lastTier?.total >= 2;
+                ctx.fillStyle = isStar ? '#fffdf2' : (isFirst ? '#fefce8' : (i % 2 === 0 ? '#ffffff' : '#f8fafc'));
                 ctx.fillRect(m, curY, contentW, rowH);
-                if (isStar) {
+                if (isStar || isFirst) {
                     ctx.fillStyle = '#f59e0b';
                     ctx.fillRect(m, curY, 2.5 * scale, rowH);
                 }
@@ -2043,29 +2069,73 @@
                 const midY = curY + rowH / 2;
                 ctx.textAlign = 'center';
                 ctx.fillStyle = '#475569';
-                ctx.font = `bold ${Math.round(7.8 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.font = `bold ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
                 ctx.fillText(String(gRank), m + colRankW / 2, midY);
 
                 ctx.textAlign = 'left';
                 ctx.fillStyle = '#0f172a';
-                ctx.fillText(st.studentName.slice(0, 25), m + colRankW + 5 * scale, midY);
+                ctx.font = `bold ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+                const nameTxt = st.crossedPass ? `${st.studentName.slice(0, 19)} 🎯` : st.studentName.slice(0, 21);
+                ctx.fillText(nameTxt, m + colRankW + 4 * scale, midY);
+
+                // Kulvar / Derece Rozeti (sembol + ilk 3 madalyası)
+                const kCenterX = m + colRankW + colNameW + colKulvarW / 2;
+                ctx.textAlign = 'center';
+                if (st.lastTier) {
+                    const t = st.lastTier;
+                    const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
+                    const sName = (t.tierShortName || t.tierLabel || 'Kulvar').slice(0, 11);
+                    let kTxt = `${icon} ${sName}`;
+                    let kBg = '#f1f5f9';
+                    let kFg = '#475569';
+                    if (t.isStars) {
+                        kTxt = '⭐ Yıldızlar';
+                        kBg = '#fef3c7';
+                        kFg = '#92400e';
+                    } else if (t.rank === 1 && t.total >= 2) {
+                        kTxt = `🥇 ${icon} ${sName} 1.`;
+                        kBg = '#fef3c7';
+                        kFg = '#92400e';
+                    } else if (t.rank === 2 && t.total >= 3) {
+                        kTxt = `🥈 ${icon} ${sName} 2.`;
+                        kBg = '#e0f2fe';
+                        kFg = '#0369a1';
+                    } else if (t.rank === 3 && t.total >= 3) {
+                        kTxt = `🥉 ${icon} ${sName} 3.`;
+                        kBg = '#ffedd5';
+                        kFg = '#9a3412';
+                    }
+                    const kpW = Math.min(colKulvarW - 6 * scale, Math.max(54 * scale, (kTxt.length * 4.6 + 10) * scale));
+                    const kpH = 13.5 * scale;
+                    drawRoundedRect(ctx, kCenterX - kpW / 2, midY - kpH / 2, kpW, kpH, kpH / 2);
+                    ctx.fillStyle = kBg;
+                    ctx.fill();
+                    ctx.fillStyle = kFg;
+                    ctx.font = `700 ${Math.round(6.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(kTxt, kCenterX, midY);
+                } else {
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = `600 ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText('—', kCenterX, midY);
+                }
 
                 ctx.textAlign = 'center';
+                ctx.font = `bold ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
                 examCols.forEach((_, i2) => {
                     const sc = st.scoresByExam[examOffset + i2];
-                    const cx = m + colRankW + colNameW + exStep * (i2 + 0.5);
+                    const cx = m + colRankW + colNameW + colKulvarW + exStep * (i2 + 0.5);
                     ctx.fillStyle = sc === null ? '#94a3b8' : (sc >= 50 ? '#047857' : '#dc2626');
                     ctx.fillText(sc === null ? '—' : String(sc), cx, midY);
                 });
 
                 // Puan Farkı renkli hap rozet
-                const diffX = m + colRankW + colNameW + examsAreaW + colDiffW / 2;
+                const diffX = m + colRankW + colNameW + colKulvarW + examsAreaW + colDiffW / 2;
                 if (st.diffLast === null) {
                     ctx.fillStyle = '#94a3b8';
-                    ctx.font = `600 ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.font = `600 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
                     ctx.fillText('—', diffX, midY);
                 } else {
-                    const pillW = 42 * scale;
+                    const pillW = 40 * scale;
                     const pillH = 13.5 * scale;
                     const pBg = st.diffLast > 0 ? '#dcfce7' : (st.diffLast < 0 ? '#ffe4e6' : '#f1f5f9');
                     const pFg = st.diffLast > 0 ? '#15803d' : (st.diffLast < 0 ? '#be123c' : '#475569');
@@ -2074,16 +2144,16 @@
                     ctx.fillStyle = pBg;
                     ctx.fill();
                     ctx.fillStyle = pFg;
-                    ctx.font = `800 ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.font = `800 ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
                     ctx.fillText(pTxt, diffX, midY);
                 }
 
-                const passX = m + colRankW + colNameW + examsAreaW + colDiffW + colPassedW / 2;
-                ctx.font = `700 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+                const passX = m + colRankW + colNameW + colKulvarW + examsAreaW + colDiffW + colPassedW / 2;
+                ctx.font = `700 ${Math.round(7.1 * scale)}px "Segoe UI", Arial, sans-serif`;
                 if (st.lastRec) {
                     const isAll = st.lastRec.totalCourses > 0 && st.lastRec.passedCount === st.lastRec.totalCourses;
                     const txt = st.prevRec
-                        ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses} → ${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`
+                        ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses}→${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`
                         : `${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`;
                     ctx.fillStyle = isAll ? '#b45309' : '#334155';
                     ctx.fillText(txt, passX, midY);
@@ -2139,34 +2209,271 @@
         if (model.students.length === 0) return;
         const rows = getFilteredSortedStudents(model);
         const dormTitle = (model.examStats.find(e => e.dormitoryName)?.dormitoryName || '').trim();
+        const lastEx = model.examStats[model.examStats.length - 1];
+        const reportDate = (lastEx && lastEx.fullDate) || new Date().toLocaleDateString('tr-TR');
+        const starsCount = model.students.filter(s => s.lastTier?.isStars).length;
+        const upPct = model.comparableCount > 0 ? Math.round((model.upCount / model.comparableCount) * 100) : 0;
+
+        // Kurumsal Excel Stil Paleti (xlsx-js-style)
+        const thinBorder = {
+            top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+        };
+        const stBanner = {
+            font: { name: 'Segoe UI', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: '0F2942' } },
+            alignment: { horizontal: 'left', vertical: 'center' }
+        };
+        const stSub = {
+            font: { name: 'Segoe UI', sz: 9.5, bold: true, color: { rgb: '92400E' } },
+            fill: { fgColor: { rgb: 'FEF3C7' } },
+            alignment: { horizontal: 'left', vertical: 'center' },
+            border: { bottom: { style: 'medium', color: { rgb: 'D4A238' } } }
+        };
+        const stHeader = {
+            font: { name: 'Segoe UI', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: '14304A' } },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+            border: thinBorder
+        };
 
         const wb = XLSX.utils.book_new();
-        const header = ['#', 'Öğrenci Adı Soyadı', ...model.examStats.map(e => e.fullDate ? `${e.shortName} (${e.fullDate})` : e.shortName), 'Son Puan Farkı', 'Geçilen Ders', 'Güncel Kulvar', 'Durum'];
-        const aoa = [header];
+
+        // ==================== SAYFA 1: GELİŞİM KIYASLAMA ====================
+        const header1 = [
+            '#',
+            'Öğrenci Adı Soyadı',
+            'Güncel Kulvar / Derece',
+            ...model.examStats.map(e => e.fullDate ? `${e.shortName}\n${e.fullDate}` : e.shortName),
+            'Puan Farkı',
+            'Geçilen Ders',
+            'Kazanılan Kredi',
+            'Durum'
+        ];
+        const colCount1 = header1.length;
+        const bannerTitle = `${dormTitle ? dormTitle + ' — ' : ''}SINIF GELİŞİM VE SINAV KIYASLAMA RAPORU`;
+        const subLine = `Tarih: ${reportDate}   •   ${model.examStats.length} Deneme   •   ${rows.length} Öğrenci   •   Sınıf Ort: ${fmtDec(model.firstExamAvg)} → ${fmtDec(model.lastExamAvg)}   •   Yükselen: ${model.upCount}/${model.comparableCount} (%${upPct})   •   ⭐ Yıldızlar: ${starsCount}`;
+
+        const aoa1 = [
+            [bannerTitle, ...new Array(colCount1 - 1).fill('')],
+            [subLine, ...new Array(colCount1 - 1).fill('')],
+            new Array(colCount1).fill(''),
+            header1
+        ];
+
         rows.forEach((st, i) => {
             const passedStr = st.lastRec
-                ? (st.prevRec ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses} -> ${st.lastRec.passedCount}/${st.lastRec.totalCourses}` : `${st.lastRec.passedCount}/${st.lastRec.totalCourses}`)
-                : '-';
-            aoa.push([
+                ? (st.prevRec ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses} → ${st.lastRec.passedCount}/${st.lastRec.totalCourses}` : `${st.lastRec.passedCount}/${st.lastRec.totalCourses}`)
+                : '—';
+            const creditStr = st.lastRec
+                ? `${st.lastRec.earnedCredits || 0} / ${st.lastRec.totalCredits || 0}`
+                : '—';
+            const statusStr = st.lastTier?.isStars
+                ? '⭐ Yıldızlar (%100)'
+                : (st.crossedPass
+                    ? '🎯 50+ Barajını Aştı'
+                    : (st.diffLast > 0 ? '▲ Yükselişte' : (st.diffLast < 0 ? '▼ Dalgalanma' : (st.diffLast === 0 ? '= Sabit' : 'İlk Sınav'))));
+            aoa1.push([
                 i + 1,
                 st.studentName,
-                ...st.scoresByExam.map(sc => sc === null ? '-' : sc),
-                st.diffLast === null ? '-' : st.diffLast,
-                passedStr,
                 formatTierShort(st.lastTier),
-                st.lastTier?.isStars ? 'Yıldızlar (%100)' : (st.crossedPass ? 'Barajı Yeni Aştı' : (st.diffLast > 0 ? 'Yükselişte' : (st.diffLast < 0 ? 'Düşüşte' : (st.diffLast === 0 ? 'Sabit' : 'Tek Sınav'))))
+                ...st.scoresByExam.map(sc => sc === null ? '—' : sc),
+                st.diffLast === null ? '—' : (st.diffLast > 0 ? `+${st.diffLast}` : st.diffLast),
+                passedStr,
+                creditStr,
+                statusStr
             ]);
         });
-        const ws1 = XLSX.utils.aoa_to_sheet(aoa);
-        ws1['!cols'] = [{ wch: 6 }, { wch: 26 }, ...model.examStats.map(() => ({ wch: 20 })), { wch: 14 }, { wch: 16 }, { wch: 22 }, { wch: 18 }];
+
+        const ws1 = XLSX.utils.aoa_to_sheet(aoa1);
+        ws1['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: colCount1 - 1 } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: colCount1 - 1 } }
+        ];
+        ws1['!rows'] = [
+            { hpt: 28 },
+            { hpt: 20 },
+            { hpt: 6 },
+            { hpt: 30 },
+            ...rows.map(() => ({ hpt: 21 }))
+        ];
+        ws1['!cols'] = [
+            { wch: 5 },
+            { wch: 26 },
+            { wch: 25 },
+            ...model.examStats.map(() => ({ wch: 14 })),
+            { wch: 12 },
+            { wch: 15 },
+            { wch: 14 },
+            { wch: 20 }
+        ];
+
+        // Stil uygula (Sayfa 1)
+        for (let c = 0; c < colCount1; c++) {
+            const bRef = XLSX.utils.encode_cell({ r: 0, c });
+            const sRef = XLSX.utils.encode_cell({ r: 1, c });
+            const hRef = XLSX.utils.encode_cell({ r: 3, c });
+            if (ws1[bRef]) ws1[bRef].s = stBanner;
+            if (ws1[sRef]) ws1[sRef].s = stSub;
+            if (ws1[hRef]) ws1[hRef].s = stHeader;
+        }
+
+        const examStartCol = 3;
+        const examEndCol = examStartCol + model.examStats.length - 1;
+        const diffCol = examEndCol + 1;
+        const passCol = diffCol + 1;
+        const credCol = passCol + 1;
+        const statCol = credCol + 1;
+
+        rows.forEach((st, idx) => {
+            const r = 4 + idx;
+            const isStar = !!st.lastTier?.isStars;
+            const isFirst = !isStar && st.lastTier?.rank === 1 && st.lastTier?.total >= 2;
+            const rowBg = isStar ? 'FFFBEB' : (isFirst ? 'FEFCE8' : (idx % 2 === 0 ? 'FFFFFF' : 'F8FAFC'));
+
+            for (let c = 0; c < colCount1; c++) {
+                const ref = XLSX.utils.encode_cell({ r, c });
+                if (!ws1[ref]) continue;
+                let style = {
+                    font: { name: 'Segoe UI', sz: 10, color: { rgb: '0F172A' } },
+                    fill: { fgColor: { rgb: rowBg } },
+                    alignment: { horizontal: c === 1 ? 'left' : 'center', vertical: 'center' },
+                    border: thinBorder
+                };
+                if (c === 0) {
+                    style.font = { name: 'Segoe UI', sz: 9.5, bold: true, color: { rgb: '475569' } };
+                } else if (c === 1) {
+                    style.font = { name: 'Segoe UI', sz: 10, bold: true, color: { rgb: '0F172A' } };
+                } else if (c === 2) {
+                    if (isStar || isFirst) {
+                        style.font = { name: 'Segoe UI', sz: 9.5, bold: true, color: { rgb: '92400E' } };
+                        style.fill = { fgColor: { rgb: 'FEF3C7' } };
+                    } else if (st.lastTier && st.lastTier.rank <= 3 && st.lastTier.total >= 3) {
+                        style.font = { name: 'Segoe UI', sz: 9.5, bold: true, color: { rgb: '0369A1' } };
+                        style.fill = { fgColor: { rgb: 'E0F2FE' } };
+                    } else {
+                        style.font = { name: 'Segoe UI', sz: 9.5, color: { rgb: '334155' } };
+                    }
+                } else if (c >= examStartCol && c <= examEndCol) {
+                    const sc = st.scoresByExam[c - examStartCol];
+                    if (sc === null) {
+                        style.font = { name: 'Segoe UI', sz: 10, color: { rgb: '94A3B8' } };
+                    } else {
+                        style.font = { name: 'Segoe UI', sz: 10, bold: true, color: { rgb: sc >= 50 ? '047857' : 'DC2626' } };
+                    }
+                } else if (c === diffCol) {
+                    if (st.diffLast !== null && st.diffLast > 0) {
+                        style.font = { name: 'Segoe UI', sz: 10, bold: true, color: { rgb: '15803D' } };
+                        style.fill = { fgColor: { rgb: 'DCFCE7' } };
+                    } else if (st.diffLast !== null && st.diffLast < 0) {
+                        style.font = { name: 'Segoe UI', sz: 10, bold: true, color: { rgb: 'BE123C' } };
+                        style.fill = { fgColor: { rgb: 'FFE4E6' } };
+                    } else {
+                        style.font = { name: 'Segoe UI', sz: 10, color: { rgb: '64748B' } };
+                    }
+                } else if (c === statCol) {
+                    if (isStar) {
+                        style.font = { name: 'Segoe UI', sz: 9.5, bold: true, color: { rgb: '92400E' } };
+                    } else if (st.crossedPass || (st.diffLast !== null && st.diffLast > 0)) {
+                        style.font = { name: 'Segoe UI', sz: 9.5, bold: true, color: { rgb: '047857' } };
+                    } else if (st.diffLast !== null && st.diffLast < 0) {
+                        style.font = { name: 'Segoe UI', sz: 9.5, bold: true, color: { rgb: 'C2410C' } };
+                    }
+                }
+                ws1[ref].s = style;
+            }
+        });
+        ws1['!autofilter'] = { ref: `A4:${XLSX.utils.encode_col(colCount1 - 1)}${4 + rows.length}` };
         XLSX.utils.book_append_sheet(wb, ws1, 'Gelisim_Kiyaslama');
 
-        const aoa2 = [['Deneme Adı', 'Tarih', 'Katılımcı', 'Sınıf Ortalaması', '50+ Başarı Oranı (%)']];
+        // ==================== SAYFA 2: KULVAR ÖZETİ (SON DENEME) ====================
+        const kulvarMap = new Map();
+        rows.forEach(st => {
+            if (!st.lastTier) return;
+            const t = st.lastTier;
+            const kKey = t.isStars ? 'stars' : `${t.tierLabel}|${t.creditRange}`;
+            if (!kulvarMap.has(kKey)) {
+                kulvarMap.set(kKey, {
+                    isStars: t.isStars,
+                    icon: t.badgeIcon || (t.isStars ? '⭐' : '🏆'),
+                    label: t.tierLabel,
+                    creditRange: t.creditRange || '',
+                    students: []
+                });
+            }
+            kulvarMap.get(kKey).students.push(st);
+        });
+        const kulvarList = Array.from(kulvarMap.values());
+        const aoaK = [
+            [`${dormTitle ? dormTitle + ' — ' : ''}KULVAR & DERECE ÖZETİ (${reportDate})`, '', '', '', ''],
+            ['', '', '', '', ''],
+            ['Kulvar Adı', 'Kredi Aralığı', 'Öğrenci Sayısı', 'Kulvar Ortalaması', 'İlk 3 / Öne Çıkanlar']
+        ];
+        kulvarList.forEach(k => {
+            const sortedSt = [...k.students].sort((a, b) => (a.lastTier?.rank || 999) - (b.lastTier?.rank || 999));
+            const avgK = sortedSt.length > 0 ? Number((sortedSt.reduce((s, x) => s + x.lastScore, 0) / sortedSt.length).toFixed(1)) : 0;
+            const top3 = k.isStars
+                ? sortedSt.slice(0, 5).map(x => `${x.studentName} (${x.lastScore})`).join(', ')
+                : sortedSt.slice(0, 3).map((x, idx) => `${idx === 0 ? '🥇' : (idx === 1 ? '🥈' : '🥉')} ${x.studentName} (${x.lastScore})`).join(' • ');
+            aoaK.push([`${k.icon} ${k.label}`, k.creditRange || '—', sortedSt.length, avgK, top3 || '—']);
+        });
+        const wsK = XLSX.utils.aoa_to_sheet(aoaK);
+        wsK['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
+        wsK['!rows'] = [{ hpt: 26 }, { hpt: 6 }, { hpt: 24 }, ...kulvarList.map(() => ({ hpt: 22 }))];
+        wsK['!cols'] = [{ wch: 24 }, { wch: 18 }, { wch: 15 }, { wch: 18 }, { wch: 56 }];
+        for (let c = 0; c < 5; c++) {
+            if (wsK[XLSX.utils.encode_cell({ r: 0, c })]) wsK[XLSX.utils.encode_cell({ r: 0, c })].s = stBanner;
+            if (wsK[XLSX.utils.encode_cell({ r: 2, c })]) wsK[XLSX.utils.encode_cell({ r: 2, c })].s = stHeader;
+        }
+        kulvarList.forEach((k, idx) => {
+            const r = 3 + idx;
+            const bg = k.isStars ? 'FFFBEB' : (idx % 2 === 0 ? 'FFFFFF' : 'F8FAFC');
+            for (let c = 0; c < 5; c++) {
+                const ref = XLSX.utils.encode_cell({ r, c });
+                if (!wsK[ref]) continue;
+                wsK[ref].s = {
+                    font: { name: 'Segoe UI', sz: 10, bold: c === 0 || c === 3, color: { rgb: k.isStars && c === 0 ? '92400E' : '0F172A' } },
+                    fill: { fgColor: { rgb: bg } },
+                    alignment: { horizontal: (c === 0 || c === 4) ? 'left' : 'center', vertical: 'center', wrapText: c === 4 },
+                    border: thinBorder
+                };
+            }
+        });
+        XLSX.utils.book_append_sheet(wb, wsK, 'Kulvar_Ozeti');
+
+        // ==================== SAYFA 3: SINAV ÖZETLERİ ====================
+        const aoa2 = [
+            [`${dormTitle ? dormTitle + ' — ' : ''}DENEME SINAVLARI GENEL ÖZETİ`, '', '', '', ''],
+            ['', '', '', '', ''],
+            ['Deneme Adı', 'Sınav Tarihi', 'Katılımcı', 'Sınıf Ortalaması', '50+ Başarı Oranı (%)']
+        ];
         model.examStats.forEach(e => {
-            aoa2.push([e.title, e.dateStr, e.count, Number(e.avg.toFixed(1)), Number(e.passRate.toFixed(1))]);
+            aoa2.push([e.shortName, e.fullDate || e.dateStr || '—', e.count, Number(e.avg.toFixed(1)), Number(e.passRate.toFixed(1))]);
         });
         const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
-        ws2['!cols'] = [{ wch: 28 }, { wch: 14 }, { wch: 12 }, { wch: 18 }, { wch: 20 }];
+        ws2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
+        ws2['!rows'] = [{ hpt: 26 }, { hpt: 6 }, { hpt: 24 }, ...model.examStats.map(() => ({ hpt: 21 }))];
+        ws2['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 13 }, { wch: 18 }, { wch: 22 }];
+        for (let c = 0; c < 5; c++) {
+            if (ws2[XLSX.utils.encode_cell({ r: 0, c })]) ws2[XLSX.utils.encode_cell({ r: 0, c })].s = stBanner;
+            if (ws2[XLSX.utils.encode_cell({ r: 2, c })]) ws2[XLSX.utils.encode_cell({ r: 2, c })].s = stHeader;
+        }
+        model.examStats.forEach((_, idx) => {
+            const r = 3 + idx;
+            const bg = idx % 2 === 0 ? 'FFFFFF' : 'F8FAFC';
+            for (let c = 0; c < 5; c++) {
+                const ref = XLSX.utils.encode_cell({ r, c });
+                if (!ws2[ref]) continue;
+                ws2[ref].s = {
+                    font: { name: 'Segoe UI', sz: 10, bold: c === 0 || c === 3, color: { rgb: '0F172A' } },
+                    fill: { fgColor: { rgb: bg } },
+                    alignment: { horizontal: c === 0 ? 'left' : 'center', vertical: 'center' },
+                    border: thinBorder
+                };
+            }
+        });
         XLSX.utils.book_append_sheet(wb, ws2, 'Sinav_Ozetleri');
 
         const outBuf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -2178,7 +2485,7 @@
             bridge.presentExportOutput({
                 title: `Sınıf Gelişim Excel Raporu (${rows.length} Öğrenci)`,
                 files: [{ name: outName, blob, mime: blob.type }],
-                toastMessage: 'Sınıf Gelişim Excel Raporu indirildi!'
+                toastMessage: 'Kurumsal tasarımlı Sınıf Gelişim Excel Raporu indirildi!'
             });
         } else {
             const url = URL.createObjectURL(blob);
