@@ -1892,9 +1892,9 @@
 
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2 shrink-0">
                 <button type="button" onclick="closeOmrManualQrModal()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold transition cursor-pointer">İptal</button>
-                <button type="button" onclick="submitOmrManualQrScan()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <button type="button" id="btn-manual-qr-submit" onclick="submitOmrManualQrScan()" disabled class="px-5 py-2 rounded-xl bg-slate-300 text-slate-500 text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-not-allowed">
                     <i data-lucide="scan-line" class="w-4 h-4"></i>
-                    <span>Bu Derslerle Formu Oku ve Puanla</span>
+                    <span id="btn-manual-qr-submit-label">Önce Tüm Dersleri Onaylayın (0/0)</span>
                 </button>
             </div>
         </div>
@@ -10722,17 +10722,20 @@
             const prev = manualQrState.slots[idx] || {};
             const headerPreviewUrl = opts.headerPreviewUrl !== undefined ? opts.headerPreviewUrl : (prev.headerPreviewUrl || '');
             const suggestions = opts.suggestions !== undefined ? opts.suggestions : (prev.suggestions || []);
+            const verified = name ? !!opts.verified : false;
             manualQrState.slots[idx] = {
                 name: name || '',
                 key: key || '',
                 ocrRaw: opts.ocrRaw || '',
                 ocrMatched: !!opts.ocrMatched,
+                verified,
                 headerPreviewUrl,
                 suggestions
             };
             const inp = document.getElementById(`manual-qr-input-${idx}`);
             const clr = document.getElementById(`manual-qr-clear-${idx}`);
             const badge = document.getElementById(`manual-qr-badge-${idx}`);
+            const verifyBtn = document.getElementById(`manual-qr-verify-${idx}`);
             const hint = document.getElementById(`manual-qr-hint-${idx}`);
             const chipsWrap = document.getElementById(`manual-qr-chips-${idx}`);
             const imgWrap = document.getElementById(`manual-qr-imgwrap-${idx}`);
@@ -10749,13 +10752,20 @@
                     imgWrap.classList.add('hidden');
                 }
             }
+            if (verifyBtn) {
+                if (name && !verified) {
+                    verifyBtn.classList.remove('hidden');
+                } else {
+                    verifyBtn.classList.add('hidden');
+                }
+            }
             if (badge) {
-                if (name && opts.ocrMatched) {
-                    badge.textContent = '✓ Oto';
+                if (name && verified) {
+                    badge.textContent = '✓ Onaylandı';
                     badge.className = 'text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700';
-                } else if (name) {
-                    badge.textContent = '✓';
-                    badge.className = 'text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700';
+                } else if (name && !verified) {
+                    badge.textContent = 'Kontrol Et';
+                    badge.className = 'text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800';
                 } else {
                     badge.textContent = '';
                     badge.className = 'hidden';
@@ -10787,14 +10797,27 @@
                 }
             }
             if (box) {
-                box.className = name
-                    ? 'relative bg-emerald-50/40 border border-emerald-200 rounded-xl p-2 flex flex-col gap-1 transition'
-                    : ((suggestions && suggestions.length > 0)
-                        ? 'relative bg-amber-50/50 border border-amber-300 rounded-xl p-2 flex flex-col gap-1 transition'
-                        : 'relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1 transition');
+                box.className = (name && verified)
+                    ? 'relative bg-emerald-50/45 border border-emerald-300 rounded-xl p-2 flex flex-col gap-1 transition'
+                    : (name
+                        ? 'relative bg-amber-50/60 border-2 border-amber-300 rounded-xl p-2 flex flex-col gap-1 transition'
+                        : ((suggestions && suggestions.length > 0)
+                            ? 'relative bg-amber-50/50 border border-amber-300 rounded-xl p-2 flex flex-col gap-1 transition'
+                            : 'relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1 transition'));
             }
             updateManualQrSelectedCount();
         }
+
+        window.confirmManualQrSlot = function(idx) {
+            const s = manualQrState.slots[idx];
+            if (!s || !s.name || !s.key) return;
+            setManualQrSlotValue(idx, s.name, s.key, {
+                ocrMatched: s.ocrMatched,
+                verified: true,
+                headerPreviewUrl: s.headerPreviewUrl,
+                suggestions: []
+            });
+        };
 
         function closeAllManualQrDropdowns(exceptIdx = -1) {
             for (let i = 0; i < 12; i++) {
@@ -10827,7 +10850,8 @@
         window.selectManualQrSuggestion = function(idx, encName, encKey, advanceFocus = false) {
             const name = decodeURIComponent(encName);
             const key = decodeURIComponent(encKey);
-            setManualQrSlotValue(idx, name, key, { ocrMatched: false });
+            // Kullanıcı bizzat seçtiği için doğrudan onaylı (verified: true) sayılır
+            setManualQrSlotValue(idx, name, key, { ocrMatched: false, verified: true, suggestions: [] });
             document.getElementById(`manual-qr-dd-${idx}`)?.classList.add('hidden');
             if (advanceFocus && idx < 11) {
                 const nextInp = document.getElementById(`manual-qr-input-${idx + 1}`);
@@ -10874,7 +10898,7 @@
                 if (inp && inp.value.trim() && !cur.key) {
                     const matches = filterManualQrPool(inp.value.trim());
                     if (matches.length === 1) {
-                        setManualQrSlotValue(idx, matches[0].name, matches[0].key, { ocrMatched: false });
+                        setManualQrSlotValue(idx, matches[0].name, matches[0].key, { ocrMatched: false, verified: true, suggestions: [] });
                     }
                 }
             }, 140);
@@ -10902,7 +10926,11 @@
                 <div id="manual-qr-card-${i}" class="relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1 transition">
                     <div class="flex items-center justify-between gap-1">
                         <label for="manual-qr-input-${i}" class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide">${i + 1}. Kutucuk</label>
-                        <span id="manual-qr-badge-${i}" class="hidden"></span>
+                        <div class="flex items-center gap-1">
+                            <span id="manual-qr-badge-${i}" class="hidden"></span>
+                            <button type="button" id="manual-qr-verify-${i}" onclick="confirmManualQrSlot(${i})"
+                                    class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition cursor-pointer">Onayla ✓</button>
+                        </div>
                     </div>
                     <div id="manual-qr-imgwrap-${i}" class="hidden bg-white border border-slate-200/80 rounded-md px-1 py-0.5 flex items-center justify-center overflow-hidden h-7">
                         <img id="manual-qr-img-${i}" alt="${i + 1}. kutucuk başlığı" class="max-h-6 w-auto object-contain">
@@ -10929,6 +10957,7 @@
                     setManualQrSlotValue(i, s.name, s.key, {
                         ocrRaw: s.ocrRaw,
                         ocrMatched: s.ocrMatched,
+                        verified: !!s.verified,
                         headerPreviewUrl: s.headerPreviewUrl,
                         suggestions: s.suggestions
                     });
@@ -10939,11 +10968,39 @@
 
         window.updateManualQrSelectedCount = function() {
             let cnt = 0;
+            let verifiedCnt = 0;
             for (let i = 0; i < 12; i++) {
-                if (manualQrState.slots[i] && manualQrState.slots[i].key) cnt++;
+                const s = manualQrState.slots[i];
+                if (s && s.key) {
+                    cnt++;
+                    if (s.verified) verifiedCnt++;
+                }
             }
             const lbl = document.getElementById('manual-qr-selected-count');
-            if (lbl) lbl.textContent = `${cnt} ders seçili`;
+            if (lbl) {
+                lbl.textContent = cnt > 0
+                    ? `${verifiedCnt}/${cnt} ders onaylandı`
+                    : '0 ders seçili';
+                lbl.className = (cnt > 0 && verifiedCnt === cnt)
+                    ? 'text-[11px] font-bold text-emerald-700'
+                    : 'text-[11px] font-bold text-amber-700';
+            }
+            const btn = document.getElementById('btn-manual-qr-submit');
+            const btnLbl = document.getElementById('btn-manual-qr-submit-label');
+            if (btn && btnLbl) {
+                const ready = cnt > 0 && verifiedCnt === cnt;
+                btn.disabled = !ready;
+                if (ready) {
+                    btn.className = 'px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer';
+                    btnLbl.textContent = `Bu Derslerle Formu Oku ve Puanla (${cnt} Ders)`;
+                } else if (cnt === 0) {
+                    btn.className = 'px-5 py-2 rounded-xl bg-slate-300 text-slate-500 text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-not-allowed';
+                    btnLbl.textContent = 'En Az 1 Ders Seçin';
+                } else {
+                    btn.className = 'px-5 py-2 rounded-xl bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-not-allowed';
+                    btnLbl.textContent = `Önce Tüm Dersleri Onaylayın (${verifiedCnt}/${cnt})`;
+                }
+            }
         };
 
         async function loadTesseractOcrWorker() {
@@ -11115,15 +11172,15 @@
             return Array.from(variants);
         }
 
-        function blurAndExtractInk(ctx, W, H) {
+        function extractBothSharpAndBlurInk(ctx, W, H) {
             const d = ctx.getImageData(0, 0, W, H).data;
-            const raw = new Float32Array(W * H);
+            const sharp = new Float32Array(W * H);
             for (let i = 0; i < W * H; i++) {
                 const p = i * 4;
                 const lum = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
-                raw[i] = Math.max(0, 255 - lum);
+                sharp[i] = Math.max(0, 255 - lum);
             }
-            const out = new Float32Array(W * H);
+            const blur = new Float32Array(W * H);
             for (let y = 0; y < H; y++) {
                 const y0 = Math.max(0, y - 1);
                 const y1 = Math.min(H - 1, y + 1);
@@ -11134,14 +11191,18 @@
                     for (let yy = y0; yy <= y1; yy++) {
                         const rowOff = yy * W;
                         for (let xx = x0; xx <= x1; xx++) {
-                            sum += raw[rowOff + xx];
+                            sum += sharp[rowOff + xx];
                             cnt++;
                         }
                     }
-                    out[y * W + x] = sum / cnt;
+                    blur[y * W + x] = sum / cnt;
                 }
             }
-            return out;
+            return { sharp, blur };
+        }
+
+        function getCourseFamilyKey(courseName) {
+            return foldTurkishSearch(courseName).replace(/\b\d+\b/g, '').replace(/\s+/g, ' ').trim();
         }
 
         function renderCourseHeaderTemplateInk(titleText, isV7, useCompact, TW, TH) {
@@ -11152,8 +11213,7 @@
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, TW, TH);
 
-            // Optik form başlık çizim oranını birebir taklit et
-            const refBoxPtW = isV7 ? 157 : 157;
+            const refBoxPtW = 157;
             const refTitlePtH = isV7 ? (useCompact ? 12 : 16.5) : (useCompact ? 20 : 24);
             const sx = TW / Math.max(1, refBoxPtW - 9);
             const sy = TH / Math.max(1, refTitlePtH - 4.5);
@@ -11164,10 +11224,22 @@
             ctx.textBaseline = 'middle';
             const maxTextW = TW - 6;
 
+            let digitBox = null;
+            const locateDigitInLine = (lineStr, centerY) => {
+                const m = lineStr.match(/^(.*?)(\d+)(\s*Cevap Formu)?$/i);
+                if (!m) return null;
+                const totalW = ctx.measureText(lineStr).width;
+                const startX = (TW - totalW) / 2;
+                const preW = ctx.measureText(m[1]).width;
+                const digW = ctx.measureText(m[2]).width;
+                return { cx: Math.round(startX + preW + digW / 2), cy: Math.round(centerY) };
+            };
+
             const baseTitleFont = isV7 ? (useCompact ? 7.6 : 8.2) : 8.2;
             ctx.font = `bold ${Math.max(6, Math.round(baseTitleFont * fScale))}px Inter, sans-serif`;
             if (ctx.measureText(titleText).width <= maxTextW) {
                 ctx.fillText(titleText, TW / 2, TH / 2);
+                digitBox = locateDigitInLine(titleText, TH / 2);
             } else {
                 const suffix = 'Cevap Formu';
                 let line1 = titleText.replace(/\s*Cevap Formu$/i, '').trim();
@@ -11179,13 +11251,16 @@
                 }
                 if (isV7 && useCompact) {
                     ctx.fillText(line1, TW / 2, TH / 2);
+                    digitBox = locateDigitInLine(line1, TH / 2);
                 } else {
                     ctx.fillText(line1, TW / 2, TH * 0.34);
+                    digitBox = locateDigitInLine(line1, TH * 0.34);
                     ctx.font = `bold ${Math.max(5, Math.round(6.6 * fScale))}px Inter, sans-serif`;
                     ctx.fillText(suffix, TW / 2, TH * 0.72);
                 }
             }
-            return blurAndExtractInk(ctx, TW, TH);
+            const { sharp, blur } = extractBothSharpAndBlurInk(ctx, TW, TH);
+            return { sharp, blur, digitBox };
         }
 
         function extractObservedStripInk(hdrCanvas, TW, TH) {
@@ -11195,18 +11270,17 @@
             const ctx = c.getContext('2d', { willReadFrequently: true });
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, TW, TH);
-            // prepareOcrStripCanvas içindeki 16px beyaz dış boşluğu çıkararak birebir başlık alanını ölçekle
             const pad = 16;
             const sw = Math.max(8, hdrCanvas.width - pad * 2);
             const sh = Math.max(8, hdrCanvas.height - pad * 2);
             ctx.drawImage(hdrCanvas, pad, pad, sw, sh, 0, 0, TW, TH);
-            return blurAndExtractInk(ctx, TW, TH);
+            return extractBothSharpAndBlurInk(ctx, TW, TH);
         }
 
-        function computePeakShiftedNCC(obs, tpl, TW, TH) {
+        function computePeakShiftedNCC(obsBlur, tplBlur, TW, TH) {
             const dxs = [-4, -2, 0, 2, 4];
             const dys = [-2, -1, 0, 1, 2];
-            let best = -1;
+            let best = -1, bestDx = 0, bestDy = 0;
             for (let di = 0; di < dys.length; di++) {
                 const dy = dys[di];
                 const yStart = Math.max(1, -dy);
@@ -11220,8 +11294,8 @@
                         const rA = y * TW;
                         const rB = (y + dy) * TW;
                         for (let x = xStart; x < xEnd; x += 2) {
-                            const a = obs[rA + x];
-                            const b = tpl[rB + x + dx];
+                            const a = obsBlur[rA + x];
+                            const b = tplBlur[rB + x + dx];
                             sumA += a;
                             sumB += b;
                             sumAA += a * a;
@@ -11237,10 +11311,82 @@
                     const varB = sumBB - n * meanB * meanB;
                     if (varA <= 1e-3 || varB <= 1e-3) continue;
                     const corr = (sumAB - n * meanA * meanB) / Math.sqrt(varA * varB);
+                    if (corr > best) {
+                        best = corr;
+                        bestDx = dx;
+                        bestDy = dy;
+                    }
+                }
+            }
+            return { score: best, dx: bestDx, dy: bestDy };
+        }
+
+        // 2. Aşama: Sadece ders rakamının bulunduğu 18x20 px minik kareye 1 piksel hassasiyetle yakınlaşıp keskin NCC hesapla
+        function computeDigitZoomNCC(obsSharp, tplSharp, digitBox, baseDx, baseDy, TW, TH) {
+            if (!digitBox) return 0;
+            const halfW = 9;
+            const halfH = 10;
+            let best = -1;
+            for (let ody = -2; ody <= 2; ody++) {
+                const dy = baseDy + ody;
+                for (let odx = -2; odx <= 2; odx++) {
+                    const dx = baseDx + odx;
+                    const x0 = Math.max(1, digitBox.cx - halfW);
+                    const x1 = Math.min(TW - 2, digitBox.cx + halfW);
+                    const y0 = Math.max(1, digitBox.cy - halfH);
+                    const y1 = Math.min(TH - 2, digitBox.cy + halfH);
+                    let sumA = 0, sumB = 0, sumAA = 0, sumBB = 0, sumAB = 0, n = 0;
+                    for (let y = y0; y <= y1; y++) {
+                        const ty = y + dy;
+                        if (ty < 0 || ty >= TH) continue;
+                        const rA = y * TW;
+                        const rB = ty * TW;
+                        for (let x = x0; x <= x1; x++) {
+                            const tx = x + dx;
+                            if (tx < 0 || tx >= TW) continue;
+                            const a = obsSharp[rA + x];
+                            const b = tplSharp[rB + tx];
+                            sumA += a;
+                            sumB += b;
+                            sumAA += a * a;
+                            sumBB += b * b;
+                            sumAB += a * b;
+                            n++;
+                        }
+                    }
+                    if (n < 25) continue;
+                    const meanA = sumA / n;
+                    const meanB = sumB / n;
+                    const varA = sumAA - n * meanA * meanA;
+                    const varB = sumBB - n * meanB * meanB;
+                    if (varA <= 1e-3 || varB <= 1e-3) continue;
+                    const corr = (sumAB - n * meanA * meanB) / Math.sqrt(varA * varB);
                     if (corr > best) best = corr;
                 }
             }
             return best;
+        }
+
+        function prepareBannerOcrCanvas(srcCanvas, x, y, w, h) {
+            const up = 2;
+            const pad = 12;
+            const c = document.createElement('canvas');
+            c.width = Math.max(24, Math.round(w * up + pad * 2));
+            c.height = Math.max(24, Math.round(h * up + pad * 2));
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(srcCanvas, Math.max(0, x), Math.max(0, y), w, h, pad, pad, Math.round(w * up), Math.round(h * up));
+            const imgD = ctx.getImageData(0, 0, c.width, c.height);
+            const d = imgD.data;
+            for (let i = 0; i < d.length; i += 4) {
+                let lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                lum = Math.max(0, Math.min(255, (lum - 128) * 1.42 + 135));
+                d[i] = d[i + 1] = d[i + 2] = lum;
+            }
+            ctx.putImageData(imgD, 0, 0);
+            return c;
         }
 
         window.runManualQrPaperOcr = async function(force = false) {
@@ -11257,11 +11403,10 @@
             };
 
             try {
-                setStatus('Ders başlıkları görsel şablonla eşleştiriliyor…', true);
+                setStatus('Ders başlıkları ve rakamlar 2 aşamalı şablonla eşleştiriliyor…', true);
                 const isV7 = manualQrState.formVersion >= 7;
                 const { warpCnv, outData, W, H, scale } = buildWarpedFormCanvasForOcr(isV7);
 
-                // 4. satırda kutucuk/mürekkep var mı kontrol ederek 10-12 dersli (compact) mi 1-9 dersli mi otomatik anla
                 const row4Dark = measureDarkRatioInRect(outData, W, H, 52 * scale, 565 * scale, 220 * scale, 690 * scale);
                 const useCompact = row4Dark > 0.018;
                 const maxBoxes = useCompact ? 12 : 9;
@@ -11281,14 +11426,14 @@
                 const pool = collectKnownExamLessons();
                 const TW = 160, TH = 28;
 
-                // 1. Havuzdaki her dersin kendi optik form yazı tipimizle şablonlarını hazırla (~5ms)
+                // 1. Havuzdaki her dersin kendi optik form yazı tipimizle şablonlarını + rakam konumunu hazırla
                 const templates = pool.map((course, cIdx) => {
                     const variants = getPrintedHeaderVariants(course.name);
-                    const inks = variants.map(v => renderCourseHeaderTemplateInk(v, isV7, useCompact, TW, TH));
-                    return { cIdx, course, inks };
+                    const rendered = variants.map(v => renderCourseHeaderTemplateInk(v, isV7, useCompact, TW, TH));
+                    return { cIdx, course, family: getCourseFamilyKey(course.name), rendered };
                 });
 
-                // 2. Kağıttaki her dolu kutucuğu kırp, minik önizlemesini çıkar ve tüm şablonlarla NCC kıyasla (~50ms)
+                // 2. Her kutucuğu 2 aşamalı (1: ders ailesi, 2: rakam yakınlaştırma) kıyasla
                 const activeBoxes = [];
                 for (let idx = 0; idx < maxBoxes; idx++) {
                     const row = Math.floor(idx / cols);
@@ -11312,17 +11457,32 @@
 
                     const hdrStrip = prepareOcrStripCanvas(warpCnv, cropX, cropY, cropW, cropH, { upscale: 3 });
                     const previewUrl = hdrStrip.toDataURL('image/jpeg', 0.84);
-                    const obsInk = extractObservedStripInk(hdrStrip, TW, TH);
+                    const obs = extractObservedStripInk(hdrStrip, TW, TH);
 
-                    const ranked = [];
+                    // Aşama 1: Tüm havuz üzerinde tam şerit NCC
+                    const stage1 = [];
                     for (const tpl of templates) {
-                        let bestVarScore = -1;
-                        for (const ink of tpl.inks) {
-                            const sc = computePeakShiftedNCC(obsInk, ink, TW, TH);
-                            if (sc > bestVarScore) bestVarScore = sc;
+                        let bestRes = { score: -1, dx: 0, dy: 0, tplObj: tpl.rendered[0] };
+                        for (const rObj of tpl.rendered) {
+                            const res = computePeakShiftedNCC(obs.blur, rObj.blur, TW, TH);
+                            if (res.score > bestRes.score) {
+                                bestRes = { ...res, tplObj: rObj };
+                            }
                         }
-                        ranked.push({ cIdx: tpl.cIdx, course: tpl.course, score: bestVarScore });
+                        stage1.push({ cIdx: tpl.cIdx, course: tpl.course, family: tpl.family, ...bestRes });
                     }
+                    stage1.sort((a, b) => b.score - a.score);
+
+                    // Aşama 2: En iyi ders ailesi (ve en yakın ilk 2 aile) içindeki adaylarda rakam karesine yakınlaş!
+                    const topFamilies = new Set(stage1.slice(0, 6).map(x => x.family));
+                    const ranked = stage1.map(item => {
+                        if (topFamilies.has(item.family) && item.tplObj && item.tplObj.digitBox) {
+                            const digScore = computeDigitZoomNCC(obs.sharp, item.tplObj.sharp, item.tplObj.digitBox, item.dx, item.dy, TW, TH);
+                            const combined = item.score * 0.42 + digScore * 0.58;
+                            return { ...item, score: combined, wholeScore: item.score, digScore };
+                        }
+                        return { ...item, wholeScore: item.score, digScore: item.score };
+                    });
                     ranked.sort((a, b) => b.score - a.score);
                     activeBoxes.push({ idx, previewUrl, ranked });
                 }
@@ -11346,30 +11506,21 @@
                         });
                     }
                 }
-                // Önce en net ve en yüksek skorlu eşleşmeleri kilitle
                 allPairs.sort((a, b) => (b.score + b.margin * 0.5) - (a.score + a.margin * 0.5));
 
                 for (const p of allPairs) {
                     if (assignedBox.has(p.box.idx) || assignedCourseIdx.has(p.cIdx)) continue;
-                    // Yüksek güven şartı: emin değilse yanlış seçmek yerine tek-tık 3 öneri sun
-                    if (p.score >= 0.44 && (p.margin >= 0.025 || p.score >= 0.62)) {
+                    if (p.score >= 0.42) {
                         assignedBox.set(p.box.idx, p.course);
                         assignedCourseIdx.add(p.cIdx);
                     }
                 }
-
-                // İkinci geçiş: ilk tercihi başka kutuya giden kutular için kalan en iyi benzersiz dersi kontrol et
                 for (const b of activeBoxes) {
                     if (assignedBox.has(b.idx)) continue;
                     const avail = b.ranked.filter(r => !assignedCourseIdx.has(r.cIdx));
-                    if (avail.length > 0) {
-                        const r1 = avail[0];
-                        const r2 = avail[1];
-                        const margin = r2 ? (r1.score - r2.score) : 0.2;
-                        if (r1.score >= 0.48 && (margin >= 0.03 || r1.score >= 0.64)) {
-                            assignedBox.set(b.idx, r1.course);
-                            assignedCourseIdx.add(r1.cIdx);
-                        }
+                    if (avail.length > 0 && avail[0].score >= 0.42) {
+                        assignedBox.set(b.idx, avail[0].course);
+                        assignedCourseIdx.add(avail[0].cIdx);
                     }
                 }
 
@@ -11377,8 +11528,10 @@
                 for (const b of activeBoxes) {
                     const chosen = assignedBox.get(b.idx);
                     if (chosen) {
+                        // ÖNEMLİ: Sistem önerileri verified: false (Kontrol Et / Onayla) olarak gelir!
                         setManualQrSlotValue(b.idx, chosen.name, chosen.key, {
                             ocrMatched: true,
+                            verified: false,
                             headerPreviewUrl: b.previewUrl,
                             suggestions: []
                         });
@@ -11387,6 +11540,7 @@
                         const top3 = b.ranked.filter(r => !assignedCourseIdx.has(r.cIdx)).slice(0, 3).map(r => r.course);
                         setManualQrSlotValue(b.idx, '', '', {
                             ocrMatched: false,
+                            verified: false,
                             headerPreviewUrl: b.previewUrl,
                             suggestions: top3,
                             ocrRaw: top3.length > 0 ? 'Tek tıkla seçin veya yazın:' : 'Havuzda eşleşen ders bulunamadı'
@@ -11397,18 +11551,18 @@
                 if (pool.length === 0) {
                     setStatus('Ders havuzu boş — önce başka öğrencilerin okunan kağıtlarını yükleyin.', false);
                 } else {
-                    setStatus(`✓ ${matchedCount}/${activeBoxes.length} ders anında eşleştirildi — öğrenci adı okunuyor…`, true);
+                    setStatus(`${matchedCount}/${activeBoxes.length} ders önerildi — lütfen tek tek kontrol edip "Onayla" deyin (öğrenci adı okunuyor…)`, true);
                 }
 
-                // 4. Sadece üst başlık şeridinden Öğrenci Adı Soyadı'nı arka planda oku (1 şerit)
+                // 4. Üst başlık şeridinden Öğrenci Adı Soyadı'nı yumuşak kontrastla arka planda oku
                 try {
                     const worker = await loadTesseractOcrWorker();
                     if (myGen !== manualQrOcrGen) return;
-                    const bannerStrip = prepareOcrStripCanvas(warpCnv, 72 * scale, 10 * scale, 355 * scale, 28 * scale, { upscale: 2.5 });
+                    const bannerStrip = prepareBannerOcrCanvas(warpCnv, 68 * scale, 8 * scale, 365 * scale, 30 * scale);
                     const bannerRes = await worker.recognize(bannerStrip);
                     if (myGen !== manualQrOcrGen) return;
                     const bannerTxt = (bannerRes?.data?.text || '').replace(/\s+/g, ' ').trim();
-                    const parenMatch = bannerTxt.match(/\(([^)]{3,48})\)/);
+                    const parenMatch = bannerTxt.match(/\(([^)]{3,48})\)/) || bannerTxt.match(/\(([^)]{3,48})$/);
                     if (parenMatch && parenMatch[1]) {
                         const extractedName = parenMatch[1]
                             .replace(/[|_~*!.,;:]+/g, ' ')
@@ -11420,16 +11574,12 @@
                         }
                     }
                 } catch (_) {
-                    // Çevrimdışıysa isim elle yazılır, ders eşleşmeleri zaten hazır!
+                    // Çevrimdışıysa isim elle yazılır
                 }
 
                 if (myGen !== manualQrOcrGen) return;
                 if (pool.length > 0) {
-                    if (matchedCount === activeBoxes.length) {
-                        setStatus(`✓ ${matchedCount}/${activeBoxes.length} ders otomatik eşleştirildi — kontrol edip okutabilirsiniz.`, false);
-                    } else {
-                        setStatus(`✓ ${matchedCount}/${activeBoxes.length} ders eşleştirildi — kalanlar için kutu altındaki öneriye tıklayın.`, false);
-                    }
+                    setStatus(`${matchedCount}/${activeBoxes.length} ders önerildi — her kutuyu üstteki görselle karşılaştırıp "Onayla ✓" tuşuna basın.`, false);
                 }
             } catch (err) {
                 if (myGen !== manualQrOcrGen) return;
@@ -11500,14 +11650,20 @@
             }
 
             const chosen = [];
+            let unverifiedCount = 0;
             for (let i = 0; i < 12; i++) {
                 const s = manualQrState.slots[i];
                 if (s && s.name && s.key) {
+                    if (!s.verified) unverifiedCount++;
                     chosen.push([s.name, s.key]);
                 }
             }
             if (chosen.length === 0) {
                 showToast('En az 1 ders seçmelisiniz.', 'warning');
+                return;
+            }
+            if (unverifiedCount > 0) {
+                showToast(`Lütfen önce onay bekleyen ${unverifiedCount} dersi tek tek kontrol edip "Onayla ✓" tuşuna basın.`, 'warning');
                 return;
             }
 
