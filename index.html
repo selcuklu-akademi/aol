@@ -63,27 +63,25 @@
             background-color: #f8fafc;
             color: #1e293b;
         }
-        /* QR'sız Onay Ekranı — Odak / Büyüteç Modu (Göz Kaymasını Önleme) */
+        /* QR'sız Onay Ekranı — Sabit Yükseklikli (Titremesiz) Odak / Büyüteç Modu */
         .manual-qr-slot-card {
-            transition: transform 180ms ease, opacity 180ms ease, filter 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+            transition: transform 160ms ease, opacity 160ms ease, filter 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+            will-change: transform, opacity;
         }
         .manual-qr-slot-focused {
-            transform: scale(1.055) translateY(-3px);
+            transform: scale(1.045);
             z-index: 30;
-            box-shadow: 0 14px 30px -8px rgba(79, 70, 229, 0.30), 0 0 0 2px rgba(99, 102, 241, 0.45);
+            box-shadow: 0 12px 26px -6px rgba(79, 70, 229, 0.30), 0 0 0 2px rgba(99, 102, 241, 0.50);
             opacity: 1 !important;
             filter: none !important;
         }
-        .manual-qr-slot-focused .manual-qr-imgwrap {
-            height: 2.75rem !important;
-        }
-        .manual-qr-slot-focused .manual-qr-imgwrap img {
-            max-height: 2.4rem !important;
-        }
         .manual-qr-slot-dimmed {
-            opacity: 0.46;
-            filter: blur(0.65px);
-            transform: scale(0.985);
+            opacity: 0.44;
+            filter: blur(0.6px);
+        }
+        .manual-qr-slot-verified-dim {
+            opacity: 0.76;
+            filter: none;
         }
         ::-webkit-scrollbar {
             width: 6px;
@@ -1894,9 +1892,14 @@
 
                 <!-- 12 Kutucuklu (3x4) Aranabilir / Otomatik Tamamlamalı Ders Izgarası -->
                 <div>
-                    <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Kağıttaki Ders Kutucukları (1–12 • Yazarak Hızlı Arayabilirsiniz)</span>
-                        <span id="manual-qr-selected-count" class="text-[11px] font-bold text-emerald-700">0 ders seçili</span>
+                        <div class="flex items-center gap-2 min-w-[180px]">
+                            <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden shadow-inner">
+                                <div id="manual-qr-progress-fill" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <span id="manual-qr-selected-count" class="text-[11px] font-extrabold text-amber-700 whitespace-nowrap">0 / 0</span>
+                        </div>
                     </div>
                     <div id="manual-qr-slots-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
                 </div>
@@ -10227,7 +10230,7 @@
                     theme: 'amber',
                     label: 'Yıldızlar (%100)',
                     fullTitle: '⭐ Yıldızlar Kulvarı — Tüm Derslerini Geçenler (%100 Başarı)',
-                    records: sortStarsRecords(stars)
+                    records: sortClassRecordsFair(stars)
                 });
             }
 
@@ -10847,9 +10850,9 @@
             }
             if (box) {
                 const baseCls = (name && verified)
-                    ? 'manual-qr-slot-card relative bg-emerald-50/45 border border-emerald-300 rounded-xl p-2 flex flex-col gap-1'
+                    ? 'manual-qr-slot-card relative bg-emerald-100/85 border-2 border-emerald-400 rounded-xl p-2 flex flex-col gap-1'
                     : (name
-                        ? 'manual-qr-slot-card relative bg-amber-50/60 border-2 border-amber-300 rounded-xl p-2 flex flex-col gap-1'
+                        ? 'manual-qr-slot-card relative bg-amber-50/70 border-2 border-amber-300 rounded-xl p-2 flex flex-col gap-1'
                         : ((suggestions && suggestions.length > 0)
                             ? 'manual-qr-slot-card relative bg-amber-50/50 border border-amber-300 rounded-xl p-2 flex flex-col gap-1'
                             : 'manual-qr-slot-card relative bg-slate-50 border border-slate-200 rounded-xl p-2 flex flex-col gap-1'));
@@ -10885,9 +10888,11 @@
             for (let i = 0; i < 12; i++) {
                 const card = document.getElementById(`manual-qr-card-${i}`);
                 if (!card) continue;
-                card.classList.remove('manual-qr-slot-focused', 'manual-qr-slot-dimmed');
+                const isVer = !!(manualQrState.slots[i] && manualQrState.slots[i].verified);
+                card.classList.remove('manual-qr-slot-focused', 'manual-qr-slot-dimmed', 'manual-qr-slot-verified-dim');
                 if (activeIdx !== -1) {
                     if (i === activeIdx) card.classList.add('manual-qr-slot-focused');
+                    else if (isVer) card.classList.add('manual-qr-slot-verified-dim');
                     else card.classList.add('manual-qr-slot-dimmed');
                 }
             }
@@ -11034,8 +11039,8 @@
                                     class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition cursor-pointer">Onayla ✓</button>
                         </div>
                     </div>
-                    <div id="manual-qr-imgwrap-${i}" class="manual-qr-imgwrap hidden bg-white border border-slate-200/80 rounded-md px-1 py-0.5 flex items-center justify-center overflow-hidden h-7 transition-all">
-                        <img id="manual-qr-img-${i}" alt="${i + 1}. kutucuk başlığı" class="max-h-6 w-auto object-contain transition-all">
+                    <div id="manual-qr-imgwrap-${i}" class="manual-qr-imgwrap hidden bg-white border border-slate-200/80 rounded-md px-1 py-0.5 flex items-center justify-center overflow-hidden h-9">
+                        <img id="manual-qr-img-${i}" alt="${i + 1}. kutucuk başlığı" class="max-h-8 w-auto object-contain">
                     </div>
                     <div class="relative">
                         <input id="manual-qr-input-${i}" type="text" autocomplete="off" placeholder="Ders yazın (örn: biy 3)…"
@@ -11079,13 +11084,21 @@
                 }
             }
             const lbl = document.getElementById('manual-qr-selected-count');
+            const bar = document.getElementById('manual-qr-progress-fill');
+            const pct = cnt > 0 ? Math.round((verifiedCnt / cnt) * 100) : 0;
+            if (bar) {
+                bar.style.width = `${pct}%`;
+                bar.className = (cnt > 0 && verifiedCnt === cnt)
+                    ? 'h-full bg-emerald-500 rounded-full transition-all duration-300'
+                    : 'h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-300';
+            }
             if (lbl) {
                 lbl.textContent = cnt > 0
-                    ? `${verifiedCnt}/${cnt} ders onaylandı`
-                    : '0 ders seçili';
+                    ? (verifiedCnt === cnt ? `✓ ${verifiedCnt}/${cnt}` : `${verifiedCnt}/${cnt}`)
+                    : '0/0';
                 lbl.className = (cnt > 0 && verifiedCnt === cnt)
-                    ? 'text-[11px] font-bold text-emerald-700'
-                    : 'text-[11px] font-bold text-amber-700';
+                    ? 'text-[11px] font-extrabold text-emerald-700 whitespace-nowrap'
+                    : 'text-[11px] font-extrabold text-amber-700 whitespace-nowrap';
             }
             const btn = document.getElementById('btn-manual-qr-submit');
             const btnLbl = document.getElementById('btn-manual-qr-submit-label');
@@ -13454,14 +13467,23 @@
                                 ctx.font = `bold ${Math.round((isDense ? 5.8 : 6.8) * scale)}px Inter, sans-serif`;
                                 const hdrLbl = t.isStars ? `YILDIZLAR (%100 • ${t.records.length})` : `${t.label.toUpperCase()} (${t.records.length} kişi)`;
                                 ctx.fillText(hdrLbl, tx + colW / 2, curY + 5 * scale);
-                                ctx.fillStyle = '#0f172a';
-                                ctx.font = `800 ${Math.round((isDense ? 7.2 : 8.2) * scale)}px Inter, sans-serif`;
-                                const maxCh = isDense ? 17 : 22;
-                                const cName = champ.studentName.length > maxCh ? champ.studentName.slice(0, maxCh - 1) + '…' : champ.studentName;
-                                ctx.fillText(cName, tx + colW / 2, curY + 16 * scale);
-                                ctx.fillStyle = '#047857';
-                                ctx.font = `700 ${Math.round((isDense ? 6.0 : 6.8) * scale)}px Inter, sans-serif`;
-                                ctx.fillText(`${champ.earnedCredits}/${champ.totalCredits} Kr • Ort: ${champ.avgScore}`, tx + colW / 2, curY + 27 * scale);
+                                if (t.isStars) {
+                                    ctx.fillStyle = '#92400e';
+                                    ctx.font = `800 ${Math.round((isDense ? 7.0 : 8.0) * scale)}px Inter, sans-serif`;
+                                    ctx.fillText('★ Onur Listesi', tx + colW / 2, curY + 16 * scale);
+                                    ctx.fillStyle = '#047857';
+                                    ctx.font = `700 ${Math.round((isDense ? 6.0 : 6.8) * scale)}px Inter, sans-serif`;
+                                    ctx.fillText('Tüm Derslerden %100', tx + colW / 2, curY + 27 * scale);
+                                } else {
+                                    ctx.fillStyle = '#0f172a';
+                                    ctx.font = `800 ${Math.round((isDense ? 7.2 : 8.2) * scale)}px Inter, sans-serif`;
+                                    const maxCh = isDense ? 17 : 22;
+                                    const cName = champ.studentName.length > maxCh ? champ.studentName.slice(0, maxCh - 1) + '…' : champ.studentName;
+                                    ctx.fillText(cName, tx + colW / 2, curY + 16 * scale);
+                                    ctx.fillStyle = '#047857';
+                                    ctx.font = `700 ${Math.round((isDense ? 6.0 : 6.8) * scale)}px Inter, sans-serif`;
+                                    ctx.fillText(`${champ.earnedCredits}/${champ.totalCredits} Kr • Ort: ${champ.avgScore}`, tx + colW / 2, curY + 27 * scale);
+                                }
                             });
                             curY += bandH + 10 * scale;
                         } else {
@@ -13486,7 +13508,8 @@
                     ctx.textBaseline = 'middle';
                     ctx.font = `bold ${Math.round(7.6 * scale)}px Inter, sans-serif`;
                     ctx.textAlign = 'center';
-                    ctx.fillText('Sıra', colSira, curY + thH / 2);
+                    const isStarsPdf = !!(activeTier && activeTier.isStars);
+                    ctx.fillText(isStarsPdf ? 'Onur' : 'Sıra', colSira, curY + thH / 2);
                     ctx.textAlign = 'left';
                     ctx.fillText('Öğrenci Adı Soyadı', colName, curY + thH / 2);
                     ctx.textAlign = 'center';
@@ -13509,9 +13532,15 @@
                         const midY = curY + rowH / 2;
                         ctx.textBaseline = 'middle';
                         ctx.textAlign = 'center';
-                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
-                        ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
-                        ctx.fillText(String(globalRank), colSira, midY);
+                        if (isStarsPdf) {
+                            ctx.fillStyle = '#d97706';
+                            ctx.font = `bold ${Math.round(10 * scale)}px Inter, sans-serif`;
+                            ctx.fillText('★', colSira, midY);
+                        } else {
+                            ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                            ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(String(globalRank), colSira, midY);
+                        }
 
                         ctx.textAlign = 'left';
                         ctx.fillStyle = '#0f172a';
@@ -13677,9 +13706,15 @@
                         const midY = curY + rowH / 2;
                         ctx.textBaseline = 'middle';
                         ctx.textAlign = 'center';
-                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
-                        ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
-                        ctx.fillText(String(globalRank), colSira, midY);
+                        if (isStarsPdf) {
+                            ctx.fillStyle = '#d97706';
+                            ctx.font = `bold ${Math.round(10 * scale)}px Inter, sans-serif`;
+                            ctx.fillText('★', colSira, midY);
+                        } else {
+                            ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                            ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(String(globalRank), colSira, midY);
+                        }
 
                         ctx.textAlign = 'left';
                         ctx.fillStyle = '#0f172a';
