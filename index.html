@@ -7745,6 +7745,18 @@
                 }
             }
 
+            // Sınav tarihini (dd.mm.20yy) 4 baytlık opsiyonel kuyruk olarak ekle (eski formlarla %100 geriye uyumlu)
+            const examDateFmt = getFormattedExamDate();
+            const dm = String(examDateFmt || '').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+            if (dm) {
+                const dd = parseInt(dm[1], 10);
+                const mm = parseInt(dm[2], 10);
+                const yy = Math.max(0, Math.min(255, parseInt(dm[3], 10) - 2000));
+                if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+                    raw.push(0xFD, dd, mm, yy);
+                }
+            }
+
             const encrypted = xorCipherBytes(new Uint8Array(raw));
             return 'SA2:' + b45Encode(encrypted);
         }
@@ -7816,7 +7828,16 @@
                 }
 
                 if (courses.length === 0) return null;
-                return { v: ver >= 7 ? 7 : 3, s: studentName, dorm: dormName, k: useCompact, d: courses };
+                let examDate = '';
+                if (pos + 4 <= buf.length && buf[pos] === 0xFD) {
+                    const dd = buf[pos + 1];
+                    const mm = buf[pos + 2];
+                    const yy = 2000 + buf[pos + 3];
+                    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 2020 && yy <= 2099) {
+                        examDate = `${String(dd).padStart(2, '0')}.${String(mm).padStart(2, '0')}.${yy}`;
+                    }
+                }
+                return { v: ver >= 7 ? 7 : 3, s: studentName, dorm: dormName, k: useCompact, d: courses, examDate };
             } catch (e) {
                 console.warn('SA2 QR çözülemedi:', e);
                 return null;
@@ -10130,7 +10151,9 @@
                 studentName = `Öğrenci #${omrState.classRecords.length + 1}`;
             }
             const now = new Date();
-            const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const dateStr = (omrState.qrData && omrState.qrData.examDate)
+                ? omrState.qrData.examDate
+                : now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const pageSig = getOmrPageSignature(results);
 
             return recalcStudentRecordStats({
@@ -10245,6 +10268,29 @@
             return ranges.map(([s, e]) => creditGroupsDesc.slice(s, e));
         }
 
+        const DYNAMIC_KULVAR_CATALOG = [
+            { key: 'yildirimlar', name: 'Yıldırımlar Kulvarı', shortName: 'Yıldırımlar', icon: '⚡', motto: 'Yüksek kredi yüküyle hızla ilerleyenler', theme: 'indigo' },
+            { key: 'fetih',       name: 'Fetih Kulvarı',       shortName: 'Fetih',       icon: '🚀', motto: 'Engelleri aşarak büyük mesafe kat edenler', theme: 'violet' },
+            { key: 'gayret',      name: 'Gayret Kulvarı',      shortName: 'Gayret',      icon: '🧭', motto: 'Azimle çalışıp kredisini yükseltenler', theme: 'sky' },
+            { key: 'fecir',       name: 'Fecir Kulvarı',       shortName: 'Fecir',       icon: '🌅', motto: 'Yeni hedeflere taze enerjiyle yürüyenler', theme: 'emerald' },
+            { key: 'ziya',        name: 'Ziya Kulvarı',        shortName: 'Ziya',        icon: '✨', motto: 'İstikrarlı ışıkla yolunu aydınlatanlar', theme: 'amber' },
+            { key: 'istikamet',   name: 'İstikamet Kulvarı',   shortName: 'İstikamet',   icon: '🌱', motto: 'Doğru yolda sağlam adımlar atanlar', theme: 'rose' }
+        ];
+
+        function pickKulvarMetas(count) {
+            if (count <= 1) return [DYNAMIC_KULVAR_CATALOG[2]]; // Gayret
+            if (count === 2) return [DYNAMIC_KULVAR_CATALOG[0], DYNAMIC_KULVAR_CATALOG[5]]; // Yıldırımlar, İstikamet
+            if (count === 3) return [DYNAMIC_KULVAR_CATALOG[0], DYNAMIC_KULVAR_CATALOG[2], DYNAMIC_KULVAR_CATALOG[5]]; // Yıldırımlar, Gayret, İstikamet
+            if (count === 4) return [DYNAMIC_KULVAR_CATALOG[0], DYNAMIC_KULVAR_CATALOG[1], DYNAMIC_KULVAR_CATALOG[2], DYNAMIC_KULVAR_CATALOG[5]]; // Yıldırımlar, Fetih, Gayret, İstikamet
+            if (count === 5) return [DYNAMIC_KULVAR_CATALOG[0], DYNAMIC_KULVAR_CATALOG[1], DYNAMIC_KULVAR_CATALOG[2], DYNAMIC_KULVAR_CATALOG[3], DYNAMIC_KULVAR_CATALOG[5]];
+            if (count === 6) return [...DYNAMIC_KULVAR_CATALOG];
+            const out = [...DYNAMIC_KULVAR_CATALOG];
+            for (let i = 6; i < count; i++) {
+                out.push({ key: `kulvar_${i + 1}`, name: `${i + 1}. Kulvar`, shortName: `${i + 1}. Kulvar`, icon: '🏆', motto: 'İstikrarlı gelişim grubu', theme: TIER_THEMES[i % TIER_THEMES.length] });
+            }
+            return out;
+        }
+
         function getCreditTiers(recs) {
             const list = recs || [];
             if (list.length === 0) return [];
@@ -10260,7 +10306,10 @@
                     isStars: true,
                     badgeIcon: '⭐',
                     theme: 'amber',
-                    label: 'Yıldızlar (%100)',
+                    label: 'Yıldızlar Kulvarı',
+                    shortName: 'Yıldızlar',
+                    creditRange: 'Tüm Dersler • %100',
+                    motto: 'Girdiği tüm dersleri geçenler',
                     fullTitle: '⭐ Yıldızlar Kulvarı — Tüm Derslerini Geçenler (%100 Başarı)',
                     records: sortClassRecordsFair(stars)
                 });
@@ -10268,7 +10317,7 @@
 
             if (rest.length === 0) return out;
 
-            // 2. Kalan öğrenciler için öğrenci sayısına ve kredi dağılımına göre dinamik dengeli kulvarlar (1–5 kulvar)
+            // 2. Kalan öğrenciler için öğrenci sayısına ve kredi dağılımına göre dinamik dengeli kulvarlar (1–6 kulvar)
             const byCredit = new Map();
             for (const r of rest) {
                 const tc = Number(r.totalCredits) || 0;
@@ -10284,7 +10333,8 @@
 
             let targetK = 1;
             if (maxCr - minCr > 3) {
-                if (rest.length >= 85) targetK = 5;
+                if (rest.length >= 115) targetK = 6;
+                else if (rest.length >= 80) targetK = 5;
                 else if (rest.length >= 48) targetK = 4;
                 else if (rest.length >= 26) targetK = 3;
                 else if (rest.length >= 12) targetK = 2;
@@ -10292,27 +10342,32 @@
             targetK = Math.min(targetK, creditGroupsDesc.length);
 
             const buckets = partitionCreditsBalanced(creditGroupsDesc, targetK);
+            const metas = pickKulvarMetas(buckets.length);
             buckets.forEach((bGroups, idx) => {
                 const hi = bGroups[0].credit;
                 const lo = bGroups[bGroups.length - 1].credit;
                 const matched = bGroups.flatMap(g => g.records);
-                let label = '';
+                let creditRange = '';
                 if (buckets.length === 1) {
-                    label = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
+                    creditRange = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
                 } else if (idx === 0) {
-                    label = `${lo}+ Kredi`;
+                    creditRange = `${lo}+ Kredi`;
                 } else if (idx === buckets.length - 1) {
-                    label = `${hi} ve Altı`;
+                    creditRange = `${hi} Kredi ve Altı`;
                 } else {
-                    label = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
+                    creditRange = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
                 }
+                const meta = metas[idx] || DYNAMIC_KULVAR_CATALOG[DYNAMIC_KULVAR_CATALOG.length - 1];
                 out.push({
                     key: `tier_dyn_${idx + 1}`,
                     isStars: false,
-                    badgeIcon: '🏆',
-                    theme: TIER_THEMES[idx % TIER_THEMES.length],
-                    label,
-                    fullTitle: `${idx + 1}. Kulvar — ${label}`,
+                    badgeIcon: meta.icon,
+                    theme: meta.theme,
+                    label: meta.name,
+                    shortName: meta.shortName,
+                    creditRange,
+                    motto: meta.motto,
+                    fullTitle: `${meta.icon} ${meta.name} (${creditRange}) — ${meta.motto}`,
                     min: lo,
                     max: hi,
                     records: sortClassRecordsFair(matched)
@@ -10429,6 +10484,8 @@
                         return {
                             isStars: !!t.isStars,
                             tierLabel: t.label,
+                            tierShortName: t.shortName || t.label,
+                            creditRange: t.creditRange || '',
                             rank: idxInTier + 1,
                             total: t.records.length,
                             overallRank,
@@ -12695,7 +12752,7 @@
                 const badgeText = rankInfo.isStars
                     ? '★ YILDIZLAR ONUR LİSTESİ (%100)'
                     : (rankInfo.tierLabel
-                        ? `${rankInfo.tierLabel} Kulvarı: ${rankInfo.rank} / ${rankInfo.total}`
+                        ? `${rankInfo.rank === 1 ? '🥇 ' : ''}${rankInfo.tierLabel}: ${rankInfo.rank} / ${rankInfo.total}`
                         : `Sınıf Sıralaması: ${rankInfo.rank} / ${rankInfo.total}`);
                 ctx.font = `bold ${Math.round(9.2 * scale)}px Inter, sans-serif`;
                 const bw = ctx.measureText(badgeText).width + 20 * scale;
@@ -15358,6 +15415,6 @@
 
     </script>
     <script src="./quiz.js?v=8"></script>
-    <script src="./progress.js?v=2"></script>
+    <script src="./progress.js?v=3"></script>
 </body>
 </html>

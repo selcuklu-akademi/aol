@@ -92,6 +92,10 @@
                     tierMap.set(rec.key, {
                         isStars: !!t.isStars,
                         tierLabel: t.label || '',
+                        tierShortName: t.shortName || t.label || '',
+                        creditRange: t.creditRange || '',
+                        badgeIcon: t.badgeIcon || (t.isStars ? '⭐' : '🏆'),
+                        motto: t.motto || '',
                         tierFullTitle: t.fullTitle || t.label || '',
                         rank: idx + 1,
                         total: list.length
@@ -105,8 +109,12 @@
             const isStars = (rec.totalCourses || 0) > 0 && (rec.passedCount || 0) === (rec.totalCourses || 0);
             tierMap.set(rec.key, {
                 isStars,
-                tierLabel: isStars ? 'Yıldızlar (%100)' : 'Genel Kulvar',
-                tierFullTitle: isStars ? '⭐ Yıldızlar Kulvarı (%100)' : 'Genel Kulvar',
+                tierLabel: isStars ? 'Yıldızlar Kulvarı' : 'Gayret Kulvarı',
+                tierShortName: isStars ? 'Yıldızlar' : 'Gayret',
+                creditRange: isStars ? 'Tüm Dersler • %100' : 'Genel',
+                badgeIcon: isStars ? '⭐' : '🧭',
+                motto: '',
+                tierFullTitle: isStars ? '⭐ Yıldızlar Kulvarı (%100)' : 'Gayret Kulvarı',
                 rank: idx + 1,
                 total: sortedRecords.length
             });
@@ -535,12 +543,27 @@
             ctx.fillText(String(val), padL - 7, y);
         });
 
-        // 50 baraj etiketi
+        // 50 baraj etiketi (sağdaki nokta 50 civarındaysa çakışmayı önlemek için güvenli tarafa yerleştir)
         const passY = padT + plotH * 0.5;
+        const lastValidVal = Array.isArray(values) ? [...values].reverse().find(v => v !== null && v !== undefined) : null;
+        const firstValidVal = Array.isArray(values) ? values.find(v => v !== null && v !== undefined) : null;
+        const rightNear50 = lastValidVal !== null && lastValidVal >= 42 && lastValidVal <= 66;
+        const leftNear50 = firstValidVal !== null && firstValidVal >= 42 && firstValidVal <= 66;
         ctx.fillStyle = '#b45309';
-        ctx.textAlign = 'right';
-        ctx.font = 'bold 9px "Segoe UI", Arial, sans-serif';
-        ctx.fillText('Geçme Barajı (50)', W - padR, passY - 7);
+        ctx.font = 'bold 8.8px "Segoe UI", Arial, sans-serif';
+        if (!rightNear50) {
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('Geçme Barajı (50)', W - padR, passY - 4);
+        } else if (!leftNear50) {
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('Geçme Barajı (50)', padL + 6, passY - 4);
+        } else {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText('Geçme Barajı (50)', padL + plotW / 2, passY + 5);
+        }
 
         if (!values || values.length === 0) return;
 
@@ -870,7 +893,9 @@
     function formatTierShort(tier) {
         if (!tier) return '—';
         if (tier.isStars) return '★ Yıldızlar (%100)';
-        return `${tier.tierLabel} (${tier.rank}./${tier.total})`;
+        const name = tier.tierLabel || tier.tierShortName || 'Kulvar';
+        const medal = tier.rank === 1 ? '🥇 ' : (tier.rank === 2 ? '🥈 ' : (tier.rank === 3 ? '🥉 ' : ''));
+        return `${medal}${name} (${tier.rank}./${tier.total})`;
     }
 
     function buildStudentMotivation(st, activeExams, courseProg) {
@@ -943,13 +968,26 @@
             headline = `★ Yıldızlar Onur Listesi'ne Hoş Geldin!`;
             const fromTxt = prevTier ? `Önceki denemede ${prevTier.tierLabel} kulvarında (${prevTier.rank}. sıra) yer alıyordun; ` : '';
             body = `Tebrikler ${firstName}! ${fromTxt}bu denemede puanını ${st.prevScore} → ${st.lastScore} (+${st.diffLast}) yükselterek tüm derslerini geçtin ve ⭐ Yıldızlar Onur Listesi'ne adını yazdırdın!`;
+        } else if (lastTier && !lastTier.isStars && lastTier.rank === 1 && lastTier.total >= 2) {
+            // Kulvar Birincisi — puanı düşmüş olsa bile ÖNCE birinciliğini kutla!
+            tone = 'gold';
+            const rangeBit = lastTier.creditRange ? ` (${lastTier.creditRange})` : '';
+            headline = `🥇 ${lastTier.tierLabel} Birincisi!`;
+            if (st.diffLast > 0) {
+                body = `Harikasın ${firstName}! Puanını +${st.diffLast} artırarak (${st.prevScore} → ${st.lastScore}) ${lastTier.tierLabel}${rangeBit} 1.'si oldun! Bir sonraki hedefin: tüm derslerini geçip ⭐ Yıldızlar Kulvarı'na yükselmek.`;
+            } else if (st.diffLast === 0) {
+                body = `Tebrikler ${firstName}! ${st.lastScore} puanlık istikrarlı performansınla ${lastTier.tierLabel}${rangeBit} 1. sırasındasın! Küçük bir dokunuşla ⭐ Yıldızlar Kulvarı çok yakın.`;
+            } else {
+                const pastBit = pastStarExam ? `${pastStarExam.examName} denemesinde ⭐ Yıldızlar Kulvarı'ndaydın ve ` : '';
+                body = `Tebrikler ${firstName}! ${pastBit}bu denemede ${lastTier.tierLabel}${rangeBit} 1.'si oldun! Puanında küçük bir dalgalanma olsa da (${st.prevScore} → ${st.lastScore}) liderliğini korudun — çok yakında yeniden ⭐ Yıldızlar Kulvarı'ndasın!`;
+            }
         } else if (st.diffLast > 0) {
             tone = 'emerald';
             headline = st.crossedPass
                 ? `🎯 50 Barajını Aştın — Kendi Rekorunu Kırdın!`
                 : (isPersonalBest ? `📈 Kendi Rekorunu Tazeledin (+${st.diffLast} Puan)!` : `📈 Harika Yükseliş (+${st.diffLast} Puan)!`);
             const kulvarBit = (lastTier && lastTier.rank <= 3 && lastTier.total >= 3)
-                ? ` Bu performansla ${lastTier.tierLabel} kulvarında ${lastTier.rank}. sıraya yerleştin.`
+                ? ` Bu performansla ${lastTier.tierLabel} içinde ${lastTier.rank}. sıraya yerleştin.`
                 : '';
             const courseBit = topCourse ? ` Özellikle ${topCourse.courseName} dersindeki +${topCourse.delta} puanlık sıçraman dikkat çekiyor.` : '';
             body = `Tebrikler ${firstName}! Önceki denemeye göre puanını +${st.diffLast} artırarak ${st.prevScore} → ${st.lastScore} yaptın.${kulvarBit}${courseBit} Bu ivmeyle hedefine adım adım yaklaşıyorsun!`;
@@ -957,18 +995,22 @@
             tone = 'blue';
             headline = `⚖️ Puanını Korudun (${st.lastScore} Puan) — Sıçramaya Hazırsın!`;
             const pastBit = pastStarExam
-                ? `${pastStarExam.examName} denemesinde ⭐ Yıldızlar Onur Listesi'ndeydin; `
-                : (pastTopRankExam ? `${pastTopRankExam.examName} denemesinde ${pastTopRankExam.tier.tierLabel} kulvarının ${pastTopRankExam.tier.rank}.'siydin; ` : '');
+                ? `${pastStarExam.examName} denemesinde ⭐ Yıldızlar Kulvarı'ndaydın; `
+                : (pastTopRankExam ? `${pastTopRankExam.examName} denemesinde ${pastTopRankExam.tier.tierLabel} ${pastTopRankExam.tier.rank}.'siydin; ` : '');
             body = `${firstName}, ${pastBit}ortalamanı (${st.lastScore}) korudun. Yanlış yapılan 1-2 konunun kısa bir tekrarıyla bir sonraki denemede kolayca yukarı sıçrayabilirsin.`;
         } else {
-            // Düşüş yaşayan öğrenciyi kırmadan, geçmiş başarısını hatırlatarak motive et!
+            // Düşüş yaşayan öğrenciyi kırmadan, kulvar derecesini veya geçmiş başarısını hatırlatarak motive et!
             tone = 'amber';
-            if (pastStarExam) {
+            if (lastTier && !lastTier.isStars && lastTier.rank <= 3 && lastTier.total >= 3) {
+                const medal = lastTier.rank === 2 ? '🥈' : '🥉';
+                headline = `${medal} ${lastTier.tierLabel} ${lastTier.rank}.'si — Gücün Yerinde!`;
+                body = `Tebrikler ${firstName}! Puanında küçük bir dalgalanma olsa da (${st.prevScore} → ${st.lastScore}) ${lastTier.tierLabel} içinde ${lastTier.rank}. sırada yer aldın. Eksik 1-2 konuya göz atıp bir sonraki denemede rekorunu yeniden kırabilirsin!`;
+            } else if (pastStarExam) {
                 headline = `💪 Potansiyelini Kanıtladın — Yeniden Yıldızlar'a!`;
-                body = `Unutma ${firstName}: ${pastStarExam.examName} denemesinde ⭐ Yıldızlar Onur Listesi'ndeydin! Bu denemede puanın biraz gerilese de (${st.prevScore} → ${st.lastScore}) o güce sahip olduğunu zaten gösterdin. Küçük bir tekrarla yeniden zirveye dönebilirsin.`;
+                body = `Unutma ${firstName}: ${pastStarExam.examName} denemesinde ⭐ Yıldızlar Kulvarı'ndaydın! Bu denemede puanın biraz gerilese de (${st.prevScore} → ${st.lastScore}) o güce sahip olduğunu zaten gösterdin. Küçük bir tekrarla yeniden zirveye dönebilirsin.`;
             } else if (pastTopRankExam) {
                 headline = `💪 Zirve Gücün Sende — Kısa Bir Tekrarla Geri Dön!`;
-                body = `Unutma ${firstName}: ${pastTopRankExam.examName} denemesinde ${pastTopRankExam.tier.tierLabel} kulvarının ${pastTopRankExam.tier.rank}.'siydin! Bu denemede birkaç derste küçük bir aksama olmuş (${st.prevScore} → ${st.lastScore}). Eksik başlıklara göz atıp bir sonraki denemede kendi rekorunu yeniden geçelim!`;
+                body = `Unutma ${firstName}: ${pastTopRankExam.examName} denemesinde ${pastTopRankExam.tier.tierLabel} ${pastTopRankExam.tier.rank}.'siydin! Bu denemede birkaç derste küçük bir aksama olmuş (${st.prevScore} → ${st.lastScore}). Eksik başlıklara göz atıp bir sonraki denemede kendi rekorunu yeniden geçelim!`;
             } else {
                 headline = `💪 Bir Aksama Yolculuğu Durdurmaz — Toparlanma Zamanı!`;
                 const courseBit = topCourse ? ` Buna rağmen ${topCourse.courseName} dersinde +${topCourse.delta} puan yükselmen harika.` : '';
@@ -1178,12 +1220,16 @@
 
         // Sağ tarafta yan yana rozetler: Kulvar / Yıldızlar + Puan Değişimi
         let rightCursor = W - m - 10 * scale;
+        const isTop3Kulvar = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 2);
         if (st.diffLast !== null) {
-            const diffLbl = st.diffLast > 0 ? `▲ +${st.diffLast} PUAN` : (st.diffLast < 0 ? `▼ ${st.diffLast} PUAN` : '= SABİT');
-            const bg = st.diffLast > 0 ? '#dcfce7' : (st.diffLast < 0 ? '#ffe4e6' : '#f1f5f9');
-            const br = st.diffLast > 0 ? '#86efac' : (st.diffLast < 0 ? '#fda4af' : '#cbd5e1');
-            const fg = st.diffLast > 0 ? '#15803d' : (st.diffLast < 0 ? '#be123c' : '#475569');
-            ctx.font = `800 ${Math.round(8.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+            const softDip = st.diffLast < 0 && (st.lastTier?.isStars || isTop3Kulvar);
+            const diffLbl = st.diffLast > 0
+                ? `▲ +${st.diffLast} PUAN`
+                : (st.diffLast < 0 ? (softDip ? `${st.prevScore} → ${st.lastScore} (${st.diffLast})` : `▼ ${st.diffLast} PUAN`) : '= SABİT');
+            const bg = st.diffLast > 0 ? '#dcfce7' : (st.diffLast < 0 ? (softDip ? '#fff7ed' : '#ffe4e6') : '#f1f5f9');
+            const br = st.diffLast > 0 ? '#86efac' : (st.diffLast < 0 ? (softDip ? '#fdba74' : '#fda4af') : '#cbd5e1');
+            const fg = st.diffLast > 0 ? '#15803d' : (st.diffLast < 0 ? (softDip ? '#c2410c' : '#be123c') : '#475569');
+            ctx.font = `800 ${Math.round(8.4 * scale)}px "Segoe UI", Arial, sans-serif`;
             const bw = ctx.measureText(diffLbl).width + 18 * scale;
             const bx = rightCursor - bw;
             drawRoundedRect(ctx, bx, curY + 10 * scale, bw, 22 * scale, 11 * scale);
@@ -1199,19 +1245,26 @@
         }
 
         if (st.lastTier) {
+            const isFirst = !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2;
+            const isPodium = !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 3;
             const tLbl = st.lastTier.isStars
                 ? '★ YILDIZLAR ONUR LİSTESİ (%100)'
-                : `${st.lastTier.tierLabel} • ${st.lastTier.rank}./${st.lastTier.total}`;
+                : (isFirst
+                    ? `🥇 ${st.lastTier.tierLabel} 1.'si`
+                    : (isPodium
+                        ? `${st.lastTier.rank === 2 ? '🥈' : '🥉'} ${st.lastTier.tierLabel} ${st.lastTier.rank}.'si`
+                        : `${st.lastTier.tierLabel} • ${st.lastTier.rank}./${st.lastTier.total}`));
             ctx.font = `800 ${Math.round(8.2 * scale)}px "Segoe UI", Arial, sans-serif`;
             const tw = ctx.measureText(tLbl).width + 18 * scale;
             const tx = rightCursor - tw;
             drawRoundedRect(ctx, tx, curY + 10 * scale, tw, 22 * scale, 11 * scale);
-            ctx.fillStyle = st.lastTier.isStars ? '#fef3c7' : '#dbeafe';
+            const goldStyle = st.lastTier.isStars || isFirst;
+            ctx.fillStyle = goldStyle ? '#fef3c7' : (isPodium ? '#e0f2fe' : '#dbeafe');
             ctx.fill();
-            ctx.strokeStyle = st.lastTier.isStars ? '#f59e0b' : '#93c5fd';
+            ctx.strokeStyle = goldStyle ? '#f59e0b' : (isPodium ? '#38bdf8' : '#93c5fd');
             ctx.lineWidth = 1 * scale;
             ctx.stroke();
-            ctx.fillStyle = st.lastTier.isStars ? '#92400e' : '#1d4ed8';
+            ctx.fillStyle = goldStyle ? '#92400e' : (isPodium ? '#0369a1' : '#1d4ed8');
             ctx.textAlign = 'center';
             ctx.fillText(tLbl, tx + tw / 2, curY + 21 * scale);
         }
@@ -1225,6 +1278,10 @@
         const tcNow = lastRec ? (lastRec.totalCredits || 0) : 0;
         const ecPrev = prevRec ? (prevRec.earnedCredits || 0) : null;
         const ecDelta = ecPrev !== null ? (ecNow - ecPrev) : null;
+        const isFirstPlace = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2);
+        const kulvarSub = st.lastTier?.isStars
+            ? 'Tüm dersler geçildi'
+            : [st.lastTier?.tierShortName || st.lastTier?.tierLabel, st.lastTier?.creditRange].filter(Boolean).join(' • ') || 'Kredi kulvarı';
 
         const kpis = [
             {
@@ -1246,12 +1303,12 @@
                 bg: '#eef2ff', border: '#c7d2fe', color: '#3730a3'
             },
             {
-                label: 'GÜNCEL KULVAR',
-                val: st.lastTier?.isStars ? '★ Yıldızlar' : (st.lastTier ? `${st.lastTier.rank}. / ${st.lastTier.total}` : '—'),
-                sub: st.lastTier?.isStars ? 'Tüm dersler geçildi' : (st.lastTier?.tierLabel || 'Kredi kulvarı'),
-                bg: st.lastTier?.isStars ? '#fffbeb' : '#f8fafc',
-                border: st.lastTier?.isStars ? '#fcd34d' : '#cbd5e1',
-                color: st.lastTier?.isStars ? '#b45309' : '#0f172a'
+                label: isFirstPlace ? 'KULVAR BİRİNCİSİ' : 'GÜNCEL KULVAR',
+                val: st.lastTier?.isStars ? '★ Yıldızlar' : (st.lastTier ? `${isFirstPlace ? '🥇 ' : ''}${st.lastTier.rank}. / ${st.lastTier.total}` : '—'),
+                sub: kulvarSub,
+                bg: (st.lastTier?.isStars || isFirstPlace) ? '#fffbeb' : '#f8fafc',
+                border: (st.lastTier?.isStars || isFirstPlace) ? '#fcd34d' : '#cbd5e1',
+                color: (st.lastTier?.isStars || isFirstPlace) ? '#b45309' : '#0f172a'
             }
         ];
 
@@ -1338,15 +1395,15 @@
         }
 
         // 5. DENEMELERE GÖRE PUAN SEYRİ GRAFİĞİ
-        curY += motBoxH + 12 * scale;
+        curY += motBoxH + 10 * scale;
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#0f172a';
         ctx.textAlign = 'left';
-        ctx.font = `800 ${Math.round(9.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.font = `800 ${Math.round(9.2 * scale)}px "Segoe UI", Arial, sans-serif`;
         ctx.fillText('DENEMELERE GÖRE PUAN SEYRİ', m, curY);
-        curY += 8 * scale;
+        curY += 7 * scale;
 
-        const chartH = 148;
+        const chartH = 128;
         const chartCnv = document.createElement('canvas');
         drawTrendChartOnCanvas(chartCnv, activeExams.map(e => splitExamTitleAndDate(e)), st.scoresByExam, {
             width: 535,
@@ -1359,32 +1416,32 @@
         ctx.lineWidth = 1 * scale;
         ctx.strokeRect(m, curY, contentW, chartH * scale);
 
-        // 6. DENEME GEÇMİŞİ VE KULVAR ÖZETİ TABLOSU (Son 5 deneme sığar)
-        curY += chartH * scale + 14 * scale;
+        // 6. DENEME GEÇMİŞİ VE KULVAR ÖZETİ TABLOSU (Son 4 deneme sığar)
+        curY += chartH * scale + 11 * scale;
         ctx.fillStyle = '#0f172a';
         ctx.textAlign = 'left';
-        ctx.font = `800 ${Math.round(9.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.font = `800 ${Math.round(9.2 * scale)}px "Segoe UI", Arial, sans-serif`;
         ctx.fillText('DENEME GEÇMİŞİ VE KULVAR DURUMU', m, curY);
-        curY += 8 * scale;
+        curY += 7 * scale;
 
-        const shownExams = activeExams.slice(-5);
+        const shownExams = activeExams.slice(-4);
         const shownOffset = Math.max(0, activeExams.length - shownExams.length);
 
-        const thH = 20 * scale;
+        const thH = 18 * scale;
         ctx.fillStyle = '#14304a';
         ctx.fillRect(m, curY, contentW, thH);
         ctx.fillStyle = '#ffffff';
-        ctx.font = `700 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+        ctx.font = `700 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
         ctx.textAlign = 'left';
         ctx.fillText('Deneme & Tarih', m + 8 * scale, curY + thH / 2);
         ctx.textAlign = 'center';
-        ctx.fillText('Geçilen Ders', m + 210 * scale, curY + thH / 2);
-        ctx.fillText('Kredi', m + 282 * scale, curY + thH / 2);
-        ctx.fillText('Kulvar / Onur', m + 388 * scale, curY + thH / 2);
-        ctx.fillText('Ortalama', m + 496 * scale, curY + thH / 2);
+        ctx.fillText('Geçilen Ders', m + 198 * scale, curY + thH / 2);
+        ctx.fillText('Kredi', m + 266 * scale, curY + thH / 2);
+        ctx.fillText('Kulvar / Derece', m + 384 * scale, curY + thH / 2);
+        ctx.fillText('Ortalama', m + 498 * scale, curY + thH / 2);
         curY += thH;
 
-        const exRowH = 19 * scale;
+        const exRowH = 17.5 * scale;
         shownExams.forEach((ex, i) => {
             const realIdx = shownOffset + i;
             const rec = st.recordsByExam[realIdx];
@@ -1398,86 +1455,237 @@
             const midY = curY + exRowH / 2;
             ctx.textAlign = 'left';
             ctx.fillStyle = '#0f172a';
-            ctx.font = `700 ${Math.round(7.9 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.font = `700 ${Math.round(7.7 * scale)}px "Segoe UI", Arial, sans-serif`;
             const lbl = parts.date ? `${parts.name} (${parts.date})` : parts.name;
-            ctx.fillText(lbl.slice(0, 34), m + 8 * scale, midY);
+            ctx.fillText(lbl.slice(0, 32), m + 8 * scale, midY);
 
             ctx.textAlign = 'center';
             if (rec) {
                 ctx.fillStyle = '#334155';
-                ctx.font = `700 ${Math.round(7.8 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText(`${rec.passedCount} / ${rec.totalCourses}`, m + 210 * scale, midY);
-                ctx.fillText(`${rec.earnedCredits || 0} / ${rec.totalCredits || 0}`, m + 282 * scale, midY);
+                ctx.font = `700 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(`${rec.passedCount} / ${rec.totalCourses}`, m + 198 * scale, midY);
+                ctx.fillText(`${rec.earnedCredits || 0} / ${rec.totalCredits || 0}`, m + 266 * scale, midY);
 
-                ctx.fillStyle = tier?.isStars ? '#b45309' : '#1d4ed8';
-                ctx.font = `700 ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText(formatTierShort(tier), m + 388 * scale, midY);
+                const tierTxt = tier?.isStars
+                    ? '★ Yıldızlar (%100)'
+                    : (tier ? `${tier.rank === 1 ? '🥇 ' : ''}${tier.tierLabel} (${tier.rank}./${tier.total})` : '—');
+                ctx.fillStyle = (tier?.isStars || tier?.rank === 1) ? '#b45309' : '#1d4ed8';
+                ctx.font = `700 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(tierTxt.slice(0, 32), m + 384 * scale, midY);
 
                 ctx.fillStyle = rec.avgScore >= 50 ? '#047857' : '#be123c';
-                ctx.font = `800 ${Math.round(8.8 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText(String(rec.avgScore), m + 496 * scale, midY);
+                ctx.font = `800 ${Math.round(8.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(String(rec.avgScore), m + 498 * scale, midY);
             } else {
                 ctx.fillStyle = '#94a3b8';
-                ctx.font = `600 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText('Katılmadı', m + 210 * scale, midY);
-                ctx.fillText('—', m + 282 * scale, midY);
-                ctx.fillText('—', m + 388 * scale, midY);
-                ctx.fillText('—', m + 496 * scale, midY);
+                ctx.font = `600 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText('Katılmadı', m + 198 * scale, midY);
+                ctx.fillText('—', m + 266 * scale, midY);
+                ctx.fillText('—', m + 384 * scale, midY);
+                ctx.fillText('—', m + 498 * scale, midY);
             }
             curY += exRowH;
         });
 
-        // 7. DERS BAZLI GELİŞİM TABLOSU (TÜM DERSLER — Dinamik satır yüksekliği ile eksiksiz sığar!)
-        const footerTopY = H - 34 * scale;
-        if (courseProg.length > 0 && curY < footerTopY - 40 * scale) {
-            curY += 14 * scale;
+        // 7. DERS BAZLI GELİŞİM TABLOSU (Sütun başlıklı, net, okunaklı, tüm dersler eksiksiz!)
+        const footerTopY = H - 32 * scale;
+        if (courseProg.length > 0 && curY < footerTopY - 45 * scale) {
+            curY += 12 * scale;
             ctx.textAlign = 'left';
             ctx.fillStyle = '#0f172a';
-            ctx.font = `800 ${Math.round(9.4 * scale)}px "Segoe UI", Arial, sans-serif`;
-            ctx.fillText(`DERS BAZLI PUAN SEYRİ (${courseProg.length} DERS)`, m, curY);
-            curY += 9 * scale;
+            ctx.font = `800 ${Math.round(9.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+            ctx.fillText(`DERS BAZLI GELİŞİM TABLOSU (${courseProg.length} DERS)`, m, curY);
+            curY += 7 * scale;
 
-            const availH = footerTopY - curY - 6 * scale;
-            const totalRows = Math.ceil(courseProg.length / 2);
-            const cRowStep = Math.max(15 * scale, Math.min(20 * scale, availH / Math.max(1, totalRows)));
-            const cCardH = Math.max(13 * scale, cRowStep - 3 * scale);
-            const halfW = (contentW - 10 * scale) / 2;
+            const tblExams = activeExams.slice(-4);
+            const tblExamOffset = Math.max(0, activeExams.length - tblExams.length);
 
-            courseProg.forEach((cp, idx) => {
-                const col = idx % 2;
-                const row = Math.floor(idx / 2);
-                const x = m + col * (halfW + 10 * scale);
-                const y = curY + row * cRowStep;
-                if (y + cCardH > footerTopY) return;
+            if (courseProg.length <= 13) {
+                // TAM GENİŞLİK FERAH TABLO (1–13 ders için ideal)
+                const cThH = 23 * scale;
+                ctx.fillStyle = '#14304a';
+                ctx.fillRect(m, curY, contentW, cThH);
 
-                const isNear = cp.lastScore === 40;
-                const isPass = cp.lastScore >= 50;
-                drawRoundedRect(ctx, x, y, halfW, cCardH, 4 * scale);
-                ctx.fillStyle = isNear ? '#fffbeb' : '#f8fafc';
-                ctx.fill();
-                ctx.strokeStyle = isNear ? '#fcd34d' : '#e2e8f0';
-                ctx.lineWidth = 0.8 * scale;
-                ctx.stroke();
+                const colNameW = 175 * scale;
+                const colDeltaW = 68 * scale;
+                const colStatusW = 76 * scale;
+                const exColsW = contentW - colNameW - colDeltaW - colStatusW;
+                const exColW = tblExams.length > 0 ? exColsW / tblExams.length : 0;
 
-                // Sol durum noktası / çubuğu
-                ctx.fillStyle = isPass ? '#10b981' : (isNear ? '#f59e0b' : '#f43f5e');
-                ctx.fillRect(x, y + 1.5 * scale, 2.8 * scale, cCardH - 3 * scale);
-
-                const cy = y + cCardH / 2;
+                ctx.fillStyle = '#ffffff';
+                ctx.textBaseline = 'middle';
                 ctx.textAlign = 'left';
-                ctx.fillStyle = '#1e293b';
-                ctx.font = `700 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText(cp.courseName.slice(0, 23), x + 7 * scale, cy);
+                ctx.font = `700 ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText('Ders Adı', m + 8 * scale, curY + cThH / 2);
 
-                ctx.textAlign = 'right';
-                const hist = cp.entries.slice(-3).map(e => e.score).join(' → ');
-                const deltaStr = cp.delta === null
-                    ? (isNear ? ' (1 soru!)' : '')
-                    : (cp.delta > 0 ? ` ▲+${cp.delta}` : (cp.delta < 0 ? ` ▼${cp.delta}` : ' (=)'));
-                ctx.fillStyle = cp.delta > 0 ? '#047857' : (cp.delta < 0 ? '#be123c' : (isPass ? '#334155' : '#b45309'));
-                ctx.font = `800 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
-                ctx.fillText(`${hist}${deltaStr}`, x + halfW - 6 * scale, cy);
-            });
+                ctx.textAlign = 'center';
+                tblExams.forEach((ex, i) => {
+                    const p = splitExamTitleAndDate(ex);
+                    const cx = m + colNameW + exColW * (i + 0.5);
+                    if (p.date) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = `700 ${Math.round(7.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText(p.name.slice(0, 13), cx, curY + 8 * scale);
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.font = `600 ${Math.round(6.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText(p.date, cx, curY + 16.5 * scale);
+                    } else {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = `700 ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText(p.name.slice(0, 13), cx, curY + cThH / 2);
+                    }
+                });
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `700 ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText('Değişim', m + colNameW + exColsW + colDeltaW / 2, curY + cThH / 2);
+                ctx.fillText('Son Durum', m + colNameW + exColsW + colDeltaW + colStatusW / 2, curY + cThH / 2);
+                curY += cThH;
+
+                const availH = footerTopY - curY - 4 * scale;
+                const cRowH = Math.max(14.5 * scale, Math.min(18.5 * scale, availH / Math.max(1, courseProg.length)));
+
+                courseProg.forEach((cp, idx) => {
+                    if (curY + cRowH > footerTopY) return;
+                    const isNear = cp.lastScore === 40;
+                    const isPass = cp.lastScore >= 50;
+                    ctx.fillStyle = isNear ? '#fffbeb' : (idx % 2 === 0 ? '#ffffff' : '#f8fafc');
+                    ctx.fillRect(m, curY, contentW, cRowH);
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.lineWidth = 0.7 * scale;
+                    ctx.beginPath();
+                    ctx.moveTo(m, curY + cRowH);
+                    ctx.lineTo(W - m, curY + cRowH);
+                    ctx.stroke();
+
+                    // Sol durum şeridi
+                    ctx.fillStyle = isPass ? '#10b981' : (isNear ? '#f59e0b' : '#f43f5e');
+                    ctx.fillRect(m, curY, 2.8 * scale, cRowH);
+
+                    const midY = curY + cRowH / 2;
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `700 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(cp.courseName.slice(0, 28), m + 8 * scale, midY);
+
+                    // Deneme puan sütunları
+                    ctx.textAlign = 'center';
+                    tblExams.forEach((_, i) => {
+                        const realIdx = tblExamOffset + i;
+                        const entry = cp.entries.find(e => e.examIdx === realIdx);
+                        const cx = m + colNameW + exColW * (i + 0.5);
+                        if (!entry) {
+                            ctx.fillStyle = '#cbd5e1';
+                            ctx.font = `600 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+                            ctx.fillText('—', cx, midY);
+                        } else {
+                            ctx.fillStyle = entry.score >= 50 ? '#047857' : (entry.score === 40 ? '#b45309' : '#dc2626');
+                            ctx.font = `800 ${Math.round(8 * scale)}px "Segoe UI", Arial, sans-serif`;
+                            ctx.fillText(String(entry.score), cx, midY);
+                        }
+                    });
+
+                    // Değişim hap rozeti
+                    const dx = m + colNameW + exColsW + colDeltaW / 2;
+                    const pillW = 46 * scale;
+                    const pillH = Math.min(13 * scale, cRowH - 3.5 * scale);
+                    if (cp.delta === null) {
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.font = `600 ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText('İlk', dx, midY);
+                    } else {
+                        const pBg = cp.delta > 0 ? '#dcfce7' : (cp.delta < 0 ? '#ffe4e6' : '#f1f5f9');
+                        const pFg = cp.delta > 0 ? '#15803d' : (cp.delta < 0 ? '#be123c' : '#475569');
+                        const pTxt = cp.delta > 0 ? `▲ +${cp.delta}` : (cp.delta < 0 ? `▼ ${cp.delta}` : '= 0');
+                        drawRoundedRect(ctx, dx - pillW / 2, midY - pillH / 2, pillW, pillH, pillH / 2);
+                        ctx.fillStyle = pBg;
+                        ctx.fill();
+                        ctx.fillStyle = pFg;
+                        ctx.font = `800 ${Math.round(7.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText(pTxt, dx, midY);
+                    }
+
+                    // Son Durum
+                    const sx = m + colNameW + exColsW + colDeltaW + colStatusW / 2;
+                    if (isPass) {
+                        ctx.fillStyle = '#047857';
+                        ctx.font = `700 ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText('✓ Geçti', sx, midY);
+                    } else if (isNear) {
+                        ctx.fillStyle = '#b45309';
+                        ctx.font = `800 ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText('🎯 1 soru!', sx, midY);
+                    } else {
+                        ctx.fillStyle = '#be123c';
+                        ctx.font = `700 ${Math.round(7.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+                        ctx.fillText('Tekrar', sx, midY);
+                    }
+
+                    curY += cRowH;
+                });
+            } else {
+                // 14+ DERS İÇİN 2 SÜTUNLU BAŞLIKLI KOMPAKT TABLO
+                const halfW = (contentW - 10 * scale) / 2;
+                const cThH = 18 * scale;
+                const prevLbl = tblExams.length >= 2 ? splitExamTitleAndDate(tblExams[tblExams.length - 2]).name.slice(0, 9) : 'Önceki';
+                const lastLbl = tblExams.length >= 1 ? splitExamTitleAndDate(tblExams[tblExams.length - 1]).name.slice(0, 9) : 'Son';
+
+                for (let col = 0; col < 2; col++) {
+                    const hx = m + col * (halfW + 10 * scale);
+                    ctx.fillStyle = '#14304a';
+                    ctx.fillRect(hx, curY, halfW, cThH);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `700 ${Math.round(6.8 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Ders Adı', hx + 6 * scale, curY + cThH / 2);
+                    ctx.textAlign = 'center';
+                    ctx.fillText(prevLbl, hx + halfW - 96 * scale, curY + cThH / 2);
+                    ctx.fillText(lastLbl, hx + halfW - 60 * scale, curY + cThH / 2);
+                    ctx.fillText('Fark', hx + halfW - 22 * scale, curY + cThH / 2);
+                }
+                curY += cThH;
+
+                const availH = footerTopY - curY - 4 * scale;
+                const totalRows = Math.ceil(courseProg.length / 2);
+                const cRowH = Math.max(13.5 * scale, Math.min(17 * scale, availH / Math.max(1, totalRows)));
+
+                courseProg.forEach((cp, idx) => {
+                    const col = idx % 2;
+                    const row = Math.floor(idx / 2);
+                    const x = m + col * (halfW + 10 * scale);
+                    const y = curY + row * cRowH;
+                    if (y + cRowH > footerTopY) return;
+
+                    const isNear = cp.lastScore === 40;
+                    const isPass = cp.lastScore >= 50;
+                    ctx.fillStyle = isNear ? '#fffbeb' : (row % 2 === 0 ? '#ffffff' : '#f8fafc');
+                    ctx.fillRect(x, y, halfW, cRowH);
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.strokeRect(x, y, halfW, cRowH);
+                    ctx.fillStyle = isPass ? '#10b981' : (isNear ? '#f59e0b' : '#f43f5e');
+                    ctx.fillRect(x, y, 2.5 * scale, cRowH);
+
+                    const cy = y + cRowH / 2;
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `700 ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(cp.courseName.slice(0, 20), x + 6 * scale, cy);
+
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = cp.prevScore === null ? '#cbd5e1' : (cp.prevScore >= 50 ? '#047857' : '#dc2626');
+                    ctx.font = `700 ${Math.round(7.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(cp.prevScore === null ? '—' : String(cp.prevScore), x + halfW - 96 * scale, cy);
+
+                    ctx.fillStyle = isPass ? '#047857' : (isNear ? '#b45309' : '#dc2626');
+                    ctx.font = `800 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(String(cp.lastScore), x + halfW - 60 * scale, cy);
+
+                    const dTxt = cp.delta === null ? 'İlk' : (cp.delta > 0 ? `+${cp.delta}` : String(cp.delta));
+                    ctx.fillStyle = cp.delta > 0 ? '#15803d' : (cp.delta < 0 ? '#be123c' : '#64748b');
+                    ctx.font = `800 ${Math.round(7 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(dTxt, x + halfW - 22 * scale, cy);
+                });
+            }
         }
 
         // 8. ALT BİLGİ BANDI
@@ -1607,6 +1815,7 @@
         const model = computeComparisonModel();
         if (model.students.length === 0 || typeof window.jspdf === 'undefined') return;
         const { jsPDF } = window.jspdf;
+        const bridge = getBridge();
         const scale = 2.4;
         const ptW = 595;
         const ptH = 842;
@@ -1618,11 +1827,15 @@
         const dormTitle = (model.examStats.find(e => e.dormitoryName)?.dormitoryName || '').trim();
         const examCols = model.examStats.slice(-5); // PDF'te en son 5 deneme sığar
         const examOffset = Math.max(0, model.examStats.length - examCols.length);
+        const lastEx = model.examStats[model.examStats.length - 1];
+        const reportDate = (lastEx && lastEx.fullDate) || new Date().toLocaleDateString('tr-TR');
+        const starsCount = model.students.filter(s => s.lastTier?.isStars).length;
+        const upPct = model.comparableCount > 0 ? Math.round((model.upCount / model.comparableCount) * 100) : 0;
 
         const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: [ptW, ptH] });
         let firstCanvas = null;
 
-        const maxFirst = 19;
+        const maxFirst = 17;
         const maxCont = 32;
         let offset = 0;
         let page = 1;
@@ -1636,43 +1849,149 @@
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, W, H);
 
-            ctx.fillStyle = '#14304a';
-            ctx.fillRect(m, 18 * scale, contentW, 4 * scale);
-
-            ctx.fillStyle = '#9a7b3e';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.font = `bold ${Math.round(8 * scale)}px "Segoe UI", Arial, sans-serif`;
-            ctx.fillText(dormTitle ? `${dormTitle} • AÇIK LİSE GELİŞİM ANALİZİ` : 'AÇIK LİSE GELİŞİM ANALİZİ', m, 28 * scale);
-
-            ctx.fillStyle = '#0f2942';
-            ctx.font = `800 ${Math.round(14.5 * scale)}px Georgia, serif`;
-            ctx.fillText(`Sınıf Gelişim & Sınav Kıyaslama Raporu${page > 1 ? ' (Devam)' : ''}`, m, 40 * scale);
-
-            let curY = 66 * scale;
+            let curY = 20 * scale;
             if (page === 1) {
+                // 1. SAYFA: Selçuklu Lacivert + Altın Kurumsal Başlık Bandı + Logo
+                const hdrH = 56 * scale;
+                drawRoundedRect(ctx, m, curY, contentW, hdrH, 8 * scale);
+                ctx.fillStyle = '#0f2942';
+                ctx.fill();
+                ctx.fillStyle = '#d4a238';
+                ctx.fillRect(m, curY + hdrH - 3.5 * scale, contentW, 3.5 * scale);
+
+                if (bridge?.drawEmblem) {
+                    bridge.drawEmblem(ctx, m + 12 * scale, curY + 7 * scale, 38 * scale);
+                }
+
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.font = `800 ${Math.round(13.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText('SINIF GELİŞİM VE SINAV KIYASLAMA RAPORU', m + 60 * scale, curY + 20 * scale);
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = `600 ${Math.round(8.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(
+                    dormTitle ? `${dormTitle}  •  Açık Lise Deneme Gelişim Analizi` : 'Açık Lise Deneme Gelişim Analizi',
+                    m + 60 * scale,
+                    curY + 38 * scale
+                );
+
+                ctx.fillStyle = '#fde68a';
+                ctx.textAlign = 'right';
+                ctx.font = `700 ${Math.round(8.1 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(`Tarih: ${reportDate}`, W - m - 14 * scale, curY + 20 * scale);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = `600 ${Math.round(7.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(`${model.examStats.length} Deneme • ${rows.length} Öğrenci`, W - m - 14 * scale, curY + 36 * scale);
+
+                curY += hdrH + 10 * scale;
+
+                // 4'lü Sınıf Özet KPI Şeridi
+                const kpiH = 42 * scale;
+                const kpiGap = 8 * scale;
+                const kpiW = (contentW - kpiGap * 3) / 4;
+                const deltaTxt = model.classAvgDelta !== null
+                    ? `${model.classAvgDelta > 0 ? '▲ +' : (model.classAvgDelta < 0 ? '▼ ' : '= ')}${fmtDec(Math.abs(model.classAvgDelta))} puan değişim`
+                    : 'Tek sınav ortalaması';
+                const kpis = [
+                    {
+                        label: 'SINIF ORTALAMASI',
+                        val: model.examStats.length >= 2 ? `${fmtDec(model.firstExamAvg)} → ${fmtDec(model.lastExamAvg)}` : fmtDec(model.lastExamAvg),
+                        sub: deltaTxt,
+                        bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8'
+                    },
+                    {
+                        label: 'YÜKSELEN ÖĞRENCİ',
+                        val: model.comparableCount > 0 ? `${model.upCount} / ${model.comparableCount}` : '—',
+                        sub: model.comparableCount > 0 ? `%${upPct} puanını yükseltti` : 'Kıyaslama bekleniyor',
+                        bg: '#ecfdf5', border: '#a7f3d0', color: '#047857'
+                    },
+                    {
+                        label: '★ YILDIZLAR (%100)',
+                        val: `${starsCount} Öğrenci`,
+                        sub: 'Tüm derslerini geçenler',
+                        bg: '#fffbeb', border: '#fcd34d', color: '#b45309'
+                    },
+                    {
+                        label: 'BARAJI YENİ AŞAN',
+                        val: `${model.crossedCount} Öğrenci`,
+                        sub: '50 puan üstüne çıkanlar',
+                        bg: '#eef2ff', border: '#c7d2fe', color: '#3730a3'
+                    }
+                ];
+
+                kpis.forEach((k, idx) => {
+                    const kx = m + idx * (kpiW + kpiGap);
+                    drawRoundedRect(ctx, kx, curY, kpiW, kpiH, 6 * scale);
+                    ctx.fillStyle = k.bg;
+                    ctx.fill();
+                    ctx.strokeStyle = k.border;
+                    ctx.lineWidth = 1 * scale;
+                    ctx.stroke();
+
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#475569';
+                    ctx.font = `700 ${Math.round(6.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(k.label, kx + kpiW / 2, curY + 10 * scale);
+
+                    ctx.fillStyle = k.color;
+                    ctx.font = `800 ${Math.round(11.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(k.val, kx + kpiW / 2, curY + 23.5 * scale);
+
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = `600 ${Math.round(6.4 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(k.sub, kx + kpiW / 2, curY + 35 * scale);
+                });
+
+                curY += kpiH + 10 * scale;
+
+                // Grafik
                 const chartCnv = document.createElement('canvas');
                 drawTrendChartOnCanvas(chartCnv, model.examStats.map(e => ({ name: e.shortName, date: e.fullDate })), model.examStats.map(e => Number(e.avg.toFixed(1))), {
                     width: 539,
-                    height: 156,
+                    height: 142,
                     scale,
                     accent: '#2563eb'
                 });
-                ctx.drawImage(chartCnv, m, curY, contentW, 156 * scale);
+                ctx.drawImage(chartCnv, m, curY, contentW, 142 * scale);
                 ctx.strokeStyle = '#e2e8f0';
-                ctx.strokeRect(m, curY, contentW, 156 * scale);
-                curY += 168 * scale;
+                ctx.strokeRect(m, curY, contentW, 142 * scale);
+                curY += 152 * scale;
+            } else {
+                // 2+ SAYFA: Kompakt Şık Devam Başlığı + Logo
+                const chH = 34 * scale;
+                drawRoundedRect(ctx, m, curY, contentW, chH, 6 * scale);
+                ctx.fillStyle = '#0f2942';
+                ctx.fill();
+                ctx.fillStyle = '#d4a238';
+                ctx.fillRect(m, curY + chH - 2.5 * scale, contentW, 2.5 * scale);
+
+                if (bridge?.drawEmblem) {
+                    bridge.drawEmblem(ctx, m + 8 * scale, curY + 5 * scale, 22 * scale);
+                }
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.font = `800 ${Math.round(10 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(`SINIF GELİŞİM RAPORU (Devam)${dormTitle ? ' • ' + dormTitle : ''}`, m + 38 * scale, curY + chH / 2 - 1 * scale);
+                ctx.fillStyle = '#fde68a';
+                ctx.textAlign = 'right';
+                ctx.font = `700 ${Math.round(7.6 * scale)}px "Segoe UI", Arial, sans-serif`;
+                ctx.fillText(`Sayfa ${page} • ${reportDate}`, W - m - 10 * scale, curY + chH / 2 - 1 * scale);
+
+                curY += chH + 10 * scale;
             }
 
             // Tablo Başlığı (2 satırlı tam tarihli sütunlar, Sıra Farkı yerine Geçilen Ders)
-            const thH = 28 * scale;
+            const thH = 26 * scale;
             ctx.fillStyle = '#14304a';
             ctx.fillRect(m, curY, contentW, thH);
 
             const colRankW = 26 * scale;
-            const colNameW = 165 * scale;
-            const colDiffW = 56 * scale;
-            const colPassedW = 76 * scale;
+            const colNameW = 168 * scale;
+            const colDiffW = 60 * scale;
+            const colPassedW = 78 * scale;
             const examsAreaW = contentW - colRankW - colNameW - colDiffW - colPassedW;
             const exStep = examCols.length > 0 ? examsAreaW / examCols.length : 0;
 
@@ -1689,10 +2008,10 @@
                 if (ex.fullDate) {
                     ctx.fillStyle = '#ffffff';
                     ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
-                    ctx.fillText(ex.shortName.slice(0, 14), cx, curY + 9.5 * scale);
+                    ctx.fillText(ex.shortName.slice(0, 14), cx, curY + 9 * scale);
                     ctx.fillStyle = '#cbd5e1';
                     ctx.font = `600 ${Math.round(6.3 * scale)}px "Segoe UI", Arial, sans-serif`;
-                    ctx.fillText(ex.fullDate, cx, curY + 20 * scale);
+                    ctx.fillText(ex.fullDate, cx, curY + 19 * scale);
                 } else {
                     ctx.fillStyle = '#ffffff';
                     ctx.font = `bold ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
@@ -1708,8 +2027,13 @@
             const rowH = 20 * scale;
             chunk.forEach((st, i) => {
                 const gRank = offset + i + 1;
-                ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+                const isStar = !!st.lastTier?.isStars;
+                ctx.fillStyle = isStar ? '#fffdf2' : (i % 2 === 0 ? '#ffffff' : '#f8fafc');
                 ctx.fillRect(m, curY, contentW, rowH);
+                if (isStar) {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(m, curY, 2.5 * scale, rowH);
+                }
                 ctx.strokeStyle = '#e2e8f0';
                 ctx.beginPath();
                 ctx.moveTo(m, curY + rowH);
@@ -1724,7 +2048,7 @@
 
                 ctx.textAlign = 'left';
                 ctx.fillStyle = '#0f172a';
-                ctx.fillText(st.studentName.slice(0, 25), m + colRankW + 4 * scale, midY);
+                ctx.fillText(st.studentName.slice(0, 25), m + colRankW + 5 * scale, midY);
 
                 ctx.textAlign = 'center';
                 examCols.forEach((_, i2) => {
@@ -1734,14 +2058,24 @@
                     ctx.fillText(sc === null ? '—' : String(sc), cx, midY);
                 });
 
+                // Puan Farkı renkli hap rozet
                 const diffX = m + colRankW + colNameW + examsAreaW + colDiffW / 2;
                 if (st.diffLast === null) {
                     ctx.fillStyle = '#94a3b8';
+                    ctx.font = `600 ${Math.round(7.5 * scale)}px "Segoe UI", Arial, sans-serif`;
                     ctx.fillText('—', diffX, midY);
                 } else {
-                    ctx.fillStyle = st.diffLast > 0 ? '#047857' : (st.diffLast < 0 ? '#dc2626' : '#475569');
-                    ctx.font = `800 ${Math.round(8 * scale)}px "Segoe UI", Arial, sans-serif`;
-                    ctx.fillText(st.diffLast > 0 ? `+${st.diffLast}` : String(st.diffLast), diffX, midY);
+                    const pillW = 42 * scale;
+                    const pillH = 13.5 * scale;
+                    const pBg = st.diffLast > 0 ? '#dcfce7' : (st.diffLast < 0 ? '#ffe4e6' : '#f1f5f9');
+                    const pFg = st.diffLast > 0 ? '#15803d' : (st.diffLast < 0 ? '#be123c' : '#475569');
+                    const pTxt = st.diffLast > 0 ? `▲ +${st.diffLast}` : (st.diffLast < 0 ? `▼ ${st.diffLast}` : '= 0');
+                    drawRoundedRect(ctx, diffX - pillW / 2, midY - pillH / 2, pillW, pillH, pillH / 2);
+                    ctx.fillStyle = pBg;
+                    ctx.fill();
+                    ctx.fillStyle = pFg;
+                    ctx.font = `800 ${Math.round(7.2 * scale)}px "Segoe UI", Arial, sans-serif`;
+                    ctx.fillText(pTxt, diffX, midY);
                 }
 
                 const passX = m + colRankW + colNameW + examsAreaW + colDiffW + colPassedW / 2;
@@ -1749,7 +2083,7 @@
                 if (st.lastRec) {
                     const isAll = st.lastRec.totalCourses > 0 && st.lastRec.passedCount === st.lastRec.totalCourses;
                     const txt = st.prevRec
-                        ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses}→${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`
+                        ? `${st.prevRec.passedCount}/${st.prevRec.totalCourses} → ${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`
                         : `${st.lastRec.passedCount}/${st.lastRec.totalCourses}${isAll ? ' ★' : ''}`;
                     ctx.fillStyle = isAll ? '#b45309' : '#334155';
                     ctx.fillText(txt, passX, midY);
@@ -1784,7 +2118,6 @@
 
         const blob = doc.output('blob');
         const outName = `${dormTitle ? dormTitle + ' - ' : ''}Sinif Gelisim Raporu (${model.examStats.length} Sinav).pdf`.replace(/[\\/:*?"<>|]/g, '');
-        const bridge = getBridge();
         if (bridge?.presentExportOutput) {
             bridge.presentExportOutput({
                 title: `Sınıf Gelişim Raporu (${rows.length} Öğrenci)`,
