@@ -2,7 +2,7 @@ const CACHE_NAME = 'selcuklu-akademi-aol-v54';
 const APP_SHELL = [
   './',
   './index.html',
-  './quiz.js?v=9',
+  './quiz.js?v=10',
   './progress.js?v=6',
   './logo.png',
   './logo-outline.png',

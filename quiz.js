@@ -436,7 +436,7 @@
         return detectedXs;
     }
 
-    function cropQuestionInkAware(srcCanvas, colMinX, colMaxX, bandTop, hardFloorY, textMaxBottomY, scale) {
+    function cropQuestionInkAware(srcCanvas, colMinX, colMaxX, bandTop, hardFloorY, textMaxBottomY, scale, padOpts = null) {
         const x0 = Math.max(0, Math.floor(colMinX));
         const x1 = Math.min(srcCanvas.width, Math.ceil(colMaxX));
         const y0 = Math.max(0, Math.floor(bandTop));
@@ -559,8 +559,8 @@
 
         const srcW = tightRight - tightLeft + 1;
         const srcH = tightBottom - tightTop + 1;
-        const padX = 14;
-        const padY = 12;
+        const padX = (padOpts && Number.isFinite(padOpts.padX)) ? padOpts.padX : 14;
+        const padY = (padOpts && Number.isFinite(padOpts.padY)) ? padOpts.padY : 12;
 
         const temp = document.createElement('canvas');
         temp.width = w0;
@@ -584,7 +584,9 @@
     async function cropCourseQuestions(course, termLabel, opts = {}) {
         if (!course) return [];
         const scale = (opts && Number(opts.scale) > 0) ? Number(opts.scale) : 2.4;
-        const cacheKey = `${course.uniqueId}@${scale.toFixed(2)}`;
+        const tightPad = !!(opts && opts.tightPad);
+        const padOpts = tightPad ? { padX: Math.max(2, Math.round(scale)), padY: Math.max(2, Math.round(scale)) } : null;
+        const cacheKey = `${course.uniqueId}@${scale.toFixed(2)}${tightPad ? ':tight' : ''}`;
         if (qState.cropCache.has(cacheKey)) {
             return qState.cropCache.get(cacheKey);
         }
@@ -921,7 +923,8 @@
                 bandTopPt * scaleY,
                 hardFloorPt * scaleY,
                 textMaxBottomPt * scaleY,
-                scale
+                scale,
+                padOpts
             );
 
             if (!imageDataUrl) continue;
@@ -940,7 +943,8 @@
                         Math.max(38, parentPassage.topY - 10) * prp.scaleY,
                         parentPassage.endY * prp.scaleY,
                         parentPassage.endY * prp.scaleY,
-                        scale
+                        scale,
+                        padOpts
                     );
                 }
             }

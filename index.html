@@ -4926,7 +4926,7 @@
                             statusEl.textContent = `Sorular kırpılıyor: ${grp.name} (${gi + 1}/${chosenGroups.length}) • ${item.termLabel}...`;
                         }
                         await new Promise(r => setTimeout(r, 0));
-                        const qs = await window.AOLQuiz.cropCourseQuestions(item.course, item.termLabel, { scale: state.exportScale || 3.0 });
+                        const qs = await window.AOLQuiz.cropCourseQuestions(item.course, item.termLabel, { scale: state.exportScale || 3.0, tightPad: true });
                         for (const q of (qs || [])) {
                             pool.push({
                                 ...q,
@@ -5059,14 +5059,14 @@
             const isForeignLang = /(İNGİLİZCE|INGILIZCE|ALMANCA|FRANSIZCA|YABANCI\s*DİL)/i.test(courseUpper);
             const pageW = Math.round(595 * scale);
             const pageH = Math.round(842 * scale);
-            const marginX = Math.round(20 * scale);
+            const marginX = Math.round(16 * scale);
             const topY = Math.round(48 * scale);
             const bottomY = Math.round(pageH - 34 * scale);
-            const colGap = Math.round(11 * scale);
+            const colGap = Math.round(10 * scale);
             const usableW = pageW - marginX * 2;
             const colW = Math.floor((usableW - colGap * 2) / 3);
             const colXs = [marginX, marginX + colW + colGap, marginX + (colW + colGap) * 2];
-            const qGapY = Math.round(7 * scale);
+            const firstPageHeaderH = Math.round(24 * scale) + Math.round(8 * scale) + (isForeignLang ? (Math.round(28 * scale) + Math.round(7 * scale)) : 0);
 
             const canvases = [];
             const createNewPage = (isFirstPageOfCourse) => {
@@ -5074,6 +5074,8 @@
                 cnv.width = pageW;
                 cnv.height = pageH;
                 const ctx = cnv.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, pageW, pageH);
                 drawDormitoryHeaderBanner(ctx, pageW, scale, studentNameOverride, { showBrand: false });
@@ -5115,7 +5117,7 @@
                     const clipped = titleTxt.length > 30 ? titleTxt.slice(0, 29) + '…' : titleTxt;
                     ctx.fillText(clipped, colXs[0] + colW / 2, topY + hdrH / 2);
                     ctx.restore();
-                    startCol0Y = topY + hdrH + Math.round(6 * scale);
+                    startCol0Y = topY + hdrH + Math.round(8 * scale);
 
                     // Yabancı dil derslerinde (İngilizce, Almanca, Fransızca) tek bir temiz genel yönerge notu
                     if (isForeignLang) {
@@ -5142,21 +5144,22 @@
                 }
 
                 canvases.push(cnv);
-                return { cnv, ctx, colIdx: 0, curY: startCol0Y };
+                return { cnv, ctx, colIdx: 0, curY: startCol0Y, startCol0Y };
             };
 
-            let pg = createNewPage(true);
             const qs = karmaCourse.pickedQuestions || [];
+            const numPadW = Math.round(2 * scale);
+            const imgTargetW = colW - numPadW * 2;
+            const maxSingleH = bottomY - topY - Math.round(4 * scale);
 
+            // 1. Tüm soruları önceden yükleyip 1:1 birebir MEB piksel boyutlarıyla ölç
+            const blocks = [];
             for (let qi = 0; qi < qs.length; qi++) {
                 const qObj = qs[qi];
                 const srcUrl = qObj && (qObj.imageDataUrl || qObj.imgDataUrl);
                 if (!srcUrl) continue;
                 const im = await loadImageFromDataUrl(srcUrl);
                 const passIm = (qObj.passageDataUrl) ? await loadImageFromDataUrl(qObj.passageDataUrl) : null;
-                // Orijinal MEB yazı boyutunu birebir koru (cropScale -> çıktı scale oranını eşle)
-                const numPadW = Math.round(4 * scale);
-                const imgTargetW = colW - numPadW * 2;
                 const cropScale = Number(qObj.cropScale) || 2.4;
                 const desiredScale = scale / cropScale;
                 const fitScale = Math.min(desiredScale, imgTargetW / Math.max(1, im.width));
@@ -5170,7 +5173,6 @@
                     passH = Math.round(passIm.height * pFit);
                 }
 
-                const maxSingleH = bottomY - topY - Math.round(4 * scale);
                 const totalNeededH = drawH + (passH > 0 ? passH + Math.round(3 * scale) : 0);
                 if (totalNeededH > maxSingleH) {
                     const shrink = maxSingleH / totalNeededH;
@@ -5182,44 +5184,152 @@
                     }
                 }
                 const finalBlockH = drawH + (passH > 0 ? passH + Math.round(3 * scale) : 0);
+                blocks.push({ qi, im, passIm, drawW, drawH, passW, passH, finalBlockH });
+            }
 
-                // Mevcut sütuna sığmıyorsa sonraki sütuna veya yeni sayfaya geç
-                if (pg.curY + finalBlockH > bottomY) {
-                    if (pg.colIdx < 2) {
-                        pg.colIdx += 1;
-                        pg.curY = topY;
-                    } else {
-                        pg = createNewPage(false);
+            // 2. Minimum sayfa sayısını koruyarak en ferah soru aralığını seç (asla fazladan sayfa açmaz)
+            const simulatePages = (items, gapY) => {
+                if (items.length === 0) return [[]];
+                const pages = [];
+                let curPage = [];
+                let colIdx = 0;
+                let curY = topY + firstPageHeaderH;
+                for (const b of items) {
+                    if (curY + b.finalBlockH > bottomY) {
+                        if (colIdx < 2) {
+                            colIdx += 1;
+                            curY = topY;
+                        } else {
+                            pages.push(curPage);
+                            curPage = [];
+                            colIdx = 0;
+                            curY = topY;
+                        }
+                    }
+                    curPage.push(b);
+                    curY += b.finalBlockH + gapY;
+                }
+                if (curPage.length > 0) pages.push(curPage);
+                return pages;
+            };
+
+            const minFallbackGap = Math.round(8 * scale);
+            const minPageCount = simulatePages(blocks, minFallbackGap).length;
+            const candidateGaps = [26, 22, 18, 15, 12, 10, 8].map(g => Math.round(g * scale));
+            let baseGapY = minFallbackGap;
+            for (const g of candidateGaps) {
+                if (simulatePages(blocks, g).length <= minPageCount) {
+                    baseGapY = g;
+                    break;
+                }
+            }
+
+            // 3. Her sayfadaki soruları 3 sütuna dengeli dağıt + her sorunun altına ferah çözüm/karalama boşluğu ver
+            const pageGroups = simulatePages(blocks, baseGapY);
+            const maxComfortGap = Math.round(38 * scale);
+            let pg = null;
+
+            for (let pIdx = 0; pIdx < pageGroups.length; pIdx++) {
+                const pageBlocks = pageGroups[pIdx];
+                pg = createNewPage(pIdx === 0);
+                if (pageBlocks.length === 0) continue;
+
+                const colStarts = [pg.startCol0Y, topY, topY];
+                const colAvails = [bottomY - colStarts[0], bottomY - colStarts[1], bottomY - colStarts[2]];
+                const minColGap = Math.min(baseGapY, Math.round(12 * scale));
+
+                const sumH = (arr) => arr.reduce((acc, b) => acc + b.finalBlockH, 0);
+                const colFits = (arr, avail, gap) => arr.length === 0 || (sumH(arr) + (arr.length - 1) * gap <= avail);
+
+                // Optimal 3 sütun bölünmesini bul (okuma sırasını %100 korur; 3. sütunu boş bırakmak yerine dengeler)
+                let bestCols = null;
+                if (pageBlocks.length >= 3) {
+                    let bestScore = Infinity;
+                    const n = pageBlocks.length;
+                    for (let s1 = 1; s1 <= n; s1++) {
+                        const c0 = pageBlocks.slice(0, s1);
+                        if (!colFits(c0, colAvails[0], minColGap)) break;
+                        const fill0 = (sumH(c0) + Math.max(0, c0.length - 1) * minColGap) / Math.max(1, colAvails[0]);
+                        for (let s2 = s1; s2 <= n; s2++) {
+                            const c1 = pageBlocks.slice(s1, s2);
+                            if (!colFits(c1, colAvails[1], minColGap)) break;
+                            const c2 = pageBlocks.slice(s2, n);
+                            if (!colFits(c2, colAvails[2], minColGap)) continue;
+
+                            const fill1 = c1.length > 0 ? (sumH(c1) + Math.max(0, c1.length - 1) * minColGap) / Math.max(1, colAvails[1]) : 0;
+                            const fill2 = c2.length > 0 ? (sumH(c2) + Math.max(0, c2.length - 1) * minColGap) / Math.max(1, colAvails[2]) : 0;
+                            const usedCols = (c0.length > 0 ? 1 : 0) + (c1.length > 0 ? 1 : 0) + (c2.length > 0 ? 1 : 0);
+                            const maxFill = Math.max(fill0, fill1, fill2);
+                            const emptyPenalty = (n >= 6 && usedCols < 3) ? 0.18 : 0;
+                            const score = maxFill + emptyPenalty;
+                            if (score < bestScore) {
+                                bestScore = score;
+                                bestCols = [c0, c1, c2];
+                            }
+                        }
                     }
                 }
 
-                const qx = colXs[pg.colIdx];
-                let qy = pg.curY;
+                // Yedek (çok az soru veya tek sütun): sıralı doldur
+                if (!bestCols) {
+                    bestCols = [[], [], []];
+                    let ci = 0;
+                    let cy = colStarts[0];
+                    for (const b of pageBlocks) {
+                        if (cy + b.finalBlockH > bottomY && ci < 2) {
+                            ci += 1;
+                            cy = colStarts[ci];
+                        }
+                        bestCols[ci].push(b);
+                        cy += b.finalBlockH + baseGapY;
+                    }
+                }
+
                 const ctx = pg.ctx;
+                for (let ci = 0; ci < 3; ci++) {
+                    const colBlocks = bestCols[ci];
+                    if (colBlocks.length === 0) continue;
 
-                if (passIm && passH > 0) {
-                    ctx.drawImage(passIm, qx + numPadW, qy, passW, passH);
-                    qy += passH + Math.round(3 * scale);
+                    const usedH = sumH(colBlocks);
+                    const extra = Math.max(0, colAvails[ci] - usedH);
+                    // Fazla boşluğu sorular arasına + son sorunun altına eşit paylaştır (MEB tarzı ferah çözüm alanı)
+                    const distributedGap = Math.floor(extra / Math.max(1, colBlocks.length));
+                    const colGapY = Math.max(minColGap, Math.min(maxComfortGap, distributedGap));
+
+                    let curY = colStarts[ci];
+                    const qx = colXs[ci];
+
+                    for (const b of colBlocks) {
+                        let qy = curY;
+                        if (b.passIm && b.passH > 0) {
+                            ctx.drawImage(b.passIm, qx + numPadW, qy, b.passW, b.passH);
+                            qy += b.passH + Math.round(3 * scale);
+                        }
+
+                        ctx.drawImage(b.im, qx + numPadW, qy, b.drawW, b.drawH);
+
+                        // Karma modda yeni 1..10 numarasını bas; Normal (Orijinal Dönem) temiz dizgide MEB'in orijinal soru numarasını koru
+                        if (!preserveOriginalNumbers) {
+                            ctx.save();
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(qx + numPadW, qy, Math.round(14 * scale), Math.round(13 * scale));
+                            ctx.fillStyle = '#0f172a';
+                            ctx.font = `800 ${Math.round(8.8 * scale)}px Inter, sans-serif`;
+                            ctx.textAlign = 'right';
+                            ctx.textBaseline = 'top';
+                            ctx.fillText(`${b.qi + 1}.`, qx + numPadW + Math.round(11 * scale), qy + Math.round(1.5 * scale));
+                            ctx.restore();
+                        }
+
+                        curY = qy + b.drawH + colGapY;
+                    }
+
+                    pg.colIdx = ci;
+                    pg.curY = curY;
                 }
-
-                // Kırpılmış soruyu çiz
-                ctx.drawImage(im, qx + numPadW, qy, drawW, drawH);
-
-                // Karma modda yeni 1..10 numarasını bas; Normal (Orijinal Dönem) temiz dizgide MEB'in orijinal soru numarasını koru
-                if (!preserveOriginalNumbers) {
-                    ctx.save();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(qx + numPadW, qy, Math.round(14 * scale), Math.round(13 * scale));
-                    ctx.fillStyle = '#0f172a';
-                    ctx.font = `800 ${Math.round(8.8 * scale)}px Inter, sans-serif`;
-                    ctx.textAlign = 'right';
-                    ctx.textBaseline = 'top';
-                    ctx.fillText(`${qi + 1}.`, qx + numPadW + Math.round(11 * scale), qy + Math.round(1.5 * scale));
-                    ctx.restore();
-                }
-
-                pg.curY = qy + drawH + qGapY;
             }
+
+            if (!pg) pg = createNewPage(true);
 
             // Kitapçığın en son dersinin son sorusunun altına MEB tarzı bitiş ikazı (Seçenek 2B)
             if (isLastCourse) {
@@ -5437,7 +5547,7 @@
                 const termLabel = firstPageMeta.examTermLabel || '';
                 let qs = [];
                 try {
-                    qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale: 2.0 });
+                    qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale: 2.0, tightPad: true });
                 } catch (_) { qs = []; }
                 if (myGen !== state.normalCleanPreviewGen || state.karmaMode || !state.normalCleanLayout) return;
                 if (qs && qs.length > 0) {
@@ -7426,7 +7536,7 @@
                         const termLabel = firstPageMeta.examTermLabel || '';
                         let qs = [];
                         try {
-                            qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale });
+                            qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale, tightPad: true });
                         } catch (_) { qs = []; }
 
                         if (qs && qs.length > 0) {
@@ -15700,7 +15810,7 @@
         }
 
     </script>
-    <script src="./quiz.js?v=9"></script>
+    <script src="./quiz.js?v=10"></script>
     <script src="./progress.js?v=6"></script>
 </body>
 </html>
