@@ -4634,16 +4634,16 @@
                 [/eylül|eylul/, 9], [/ekim/, 10], [/kasım|kasim/, 11], [/aralık|aralik/, 12]
             ];
 
-            // 1. Doğrudan "18 temmuz 2026" / "mart 2026" gibi ay + yıl eşleşmesi
+            // 1. Doğrudan "18 temmuz 2026" / "11 haziran 2016" / "mart 2026" gibi ay + yıl eşleşmesi
             for (const [rx, m] of months) {
-                const directRx = new RegExp(`(?:${rx.source})[\\s._\\-/]*(202[0-9])`, 'i');
+                const directRx = new RegExp(`(?:${rx.source})[\\s._\\-/]*(20[0-3][0-9])`, 'i');
                 const dm = t.match(directRx);
                 if (dm) return parseInt(dm[1], 10) * 100 + m;
             }
 
-            // 2. "2025-2026" gibi öğretim yılı aralığı:
+            // 2. "2025-2026" / "2015-2016" gibi öğretim yılı aralığı:
             //    1. Dönem (Eylül–Aralık) -> ilk yıl; 2. ve 3. Dönem / Ek Sınav (Ocak–Ağustos) -> ikinci yıl
-            const rangeMatch = t.match(/(202[0-9])\s*[\-–—\/]\s*(202[0-9])/);
+            const rangeMatch = t.match(/(20[0-3][0-9])\s*[\-–—\/]\s*(20[0-3][0-9])/);
             if (rangeMatch) {
                 const y1 = parseInt(rangeMatch[1], 10);
                 const y2 = parseInt(rangeMatch[2], 10);
@@ -4657,7 +4657,7 @@
             }
 
             // 3. Tek yıl + ay veya dönem
-            const yearMatch = t.match(/(202[0-9])/);
+            const yearMatch = t.match(/(20[0-3][0-9])/);
             if (!yearMatch) return null;
             const year = parseInt(yearMatch[1], 10);
             for (const [rx, m] of months) {
@@ -4672,7 +4672,7 @@
         function formatTermMonthYear(rawTermLabel, rawFileName = '') {
             const MONTH_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
             const ym = parseExamYearMonth(`${rawTermLabel || ''} ${rawFileName || ''}`);
-            if (ym && ym >= 202001) {
+            if (ym && ym >= 200001) {
                 const y = Math.floor(ym / 100);
                 const m = ym % 100;
                 if (m >= 1 && m <= 12) {
@@ -4690,6 +4690,10 @@
             if (!ym) return null;
 
             const name = String(course.name || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+            // 2018'de Türk Edebiyatı ile birleştirilerek kaldırılan Dil ve Anlatım dersleri (ortak & seçmeli)
+            if (/dil\s+ve\s+anla/i.test(name)) {
+                return { short: '⚠ Eski Ders', tip: 'Dil ve Anlatım dersi 2018\'de Türk Edebiyatı ile birleştirilerek Türk Dili ve Edebiyatı oldu.' };
+            }
             // Seçmeli dersler ve İnkılap 1-2 eski müfredatla devam ediyor
             if (/(^|\s)(seç\.?|sec\.?|seçmeli|secmeli)(?=\s|$)/i.test(name)) return null;
             if (/inkılap|inkilap/.test(name)) return null;
