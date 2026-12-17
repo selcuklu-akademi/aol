@@ -751,12 +751,12 @@
                 // Reject range instruction lines like "1-3. soruları..." or "8 - 10. sorularda..."
                 if (/^\d+\s*[\-–—]\s*\d+\.\s*soru/i.test(txt)) continue;
 
-                // Match "1.", "2.", ..., "15." at the very start of the row
+                // Match "1.", "2.", ..., "20." at the very start of the row
                 let qNum = null;
-                const m1 = txt.match(/^([1-9]|1[0-5])\.(?:\s|$)/);
+                const m1 = txt.match(/^([1-9]|1[0-9]|20)\.(?:\s|$)/);
                 if (m1) {
                     qNum = parseInt(m1[1], 10);
-                } else if (/^([1-9]|1[0-5])$/.test(row.first.str) && row.items[1] && row.items[1].str.startsWith('.')) {
+                } else if (/^([1-9]|1[0-9]|20)$/.test(row.first.str) && row.items[1] && row.items[1].str.startsWith('.')) {
                     qNum = parseInt(row.first.str, 10);
                 }
 
@@ -1217,6 +1217,7 @@
         let wrong = 0;
         let blank = 0;
         let cancelled = 0;
+        let unkeyed = 0;
 
         for (const q of questions) {
             const ans = answersMap[q.id] || null;
@@ -1224,21 +1225,24 @@
                 // MEB kuralı: iptal edilen soru tüm adaylara doğru sayılır
                 correct++;
                 cancelled++;
+            } else if (!q.correctAnswer) {
+                // Cevap anahtarı olmayan soru haksız yere yanlış sayılmaz
+                unkeyed++;
             } else if (!ans) {
                 blank++;
-            } else if (q.correctAnswer && ans === q.correctAnswer) {
+            } else if (ans === q.correctAnswer) {
                 correct++;
             } else {
                 wrong++;
             }
         }
 
-        const total = Math.max(1, questions.length);
-        // AÖL kuralı: Doğru yanlışı götürmez, her doğru eşit puan (10 soruda 10 puan), 50+ = GEÇTİ
-        const score = Math.round((correct / total) * 100);
+        const gradedTotal = Math.max(1, questions.length - unkeyed);
+        // AÖL kuralı: Doğru yanlışı götürmez, her doğru eşit puan (100 / soru sayısı), 50+ = GEÇTİ
+        const score = Math.round((correct / gradedTotal) * 100);
         const passed = score >= 50;
 
-        return { correct, wrong, blank, cancelled, total: questions.length, score, passed };
+        return { correct, wrong, blank, cancelled, unkeyed, total: questions.length, gradedTotal, score, passed };
     }
 
     function loadStatsStore() {
@@ -2269,6 +2273,15 @@
                     <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-white/80 border border-black/10">Genel Ort: ${evalRes.score} Puan</span>`;
             } else {
                 const pass = evalRes.passed;
+                const gradedN = evalRes.gradedTotal || evalRes.total || 10;
+                const minPassCnt = Math.ceil(gradedN * 0.5);
+                const ptsPerQ = (100 / Math.max(1, gradedN)).toFixed(1).replace('.', ',');
+                let ruleSub = (evalRes.total === 10 && !evalRes.unkeyed)
+                    ? 'AÖL Kuralı: 10 sorudan en az 5 doğru (50 puan) geçer • Doğru yanlışı götürmez.'
+                    : `${evalRes.total} soruluk dönem testi • Soru başı ~${ptsPerQ} puan • Güncel 50 puan barajı için en az ${minPassCnt} doğru gerekir.`;
+                if (evalRes.unkeyed > 0) {
+                    ruleSub += ` • ${evalRes.unkeyed} soru anahtarsız (hesap dışı).`;
+                }
                 qEls.resStatusBanner.className = `rounded-2xl p-4 border-2 flex flex-wrap items-center justify-between gap-3 ${pass ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`;
                 qEls.resStatusBanner.innerHTML = `
                     <div class="flex items-center gap-3">
@@ -2277,10 +2290,10 @@
                         </div>
                         <div>
                             <div class="font-extrabold text-sm sm:text-base">${pass ? 'Tebrikler! AÖL Geçme Barajını Aştınız ✅' : 'Geçme Barajının Altında Kaldınız (50 Puan Gerekli) ❌'}</div>
-                            <div class="text-xs opacity-80">AÖL Kuralı: 10 sorudan en az 5 doğru (50 puan) geçer • Doğru yanlışı götürmez.</div>
+                            <div class="text-xs opacity-80">${ruleSub}</div>
                         </div>
                     </div>
-                    <span class="text-xs font-extrabold px-3 py-1.5 rounded-full bg-white/90 border border-black/10">${evalRes.correct} / ${evalRes.total} Doğru • ${evalRes.score} Puan</span>`;
+                    <span class="text-xs font-extrabold px-3 py-1.5 rounded-full bg-white/90 border border-black/10">${evalRes.correct} / ${gradedN} Doğru • ${evalRes.score} Puan</span>`;
             }
         }
 
@@ -2357,8 +2370,9 @@
             const userAns = aq.answers[q.id] || null;
             let status = 'blank';
             if (q.correctAnswer === 'İPTAL') status = 'correct';
+            else if (!q.correctAnswer) status = 'unkeyed';
             else if (!userAns) status = 'blank';
-            else if (q.correctAnswer && userAns === q.correctAnswer) status = 'correct';
+            else if (userAns === q.correctAnswer) status = 'correct';
             else status = 'wrong';
             return { q, idx, userAns, status };
         }).filter(item => qState.reviewFilter === 'all' || item.status === qState.reviewFilter);
@@ -2372,7 +2386,8 @@
             const statusMap = {
                 correct: { cls: 'border-emerald-200 bg-emerald-50/40', badge: 'bg-emerald-100 text-emerald-700', label: 'Doğru ✓' },
                 wrong: { cls: 'border-rose-200 bg-rose-50/40', badge: 'bg-rose-100 text-rose-700', label: 'Yanlış ✗' },
-                blank: { cls: 'border-slate-200 bg-slate-50/60', badge: 'bg-slate-200 text-slate-700', label: 'Boş' }
+                blank: { cls: 'border-slate-200 bg-slate-50/60', badge: 'bg-slate-200 text-slate-700', label: 'Boş' },
+                unkeyed: { cls: 'border-amber-200 bg-amber-50/50', badge: 'bg-amber-100 text-amber-800', label: 'Anahtar Yok' }
             };
             const st = statusMap[status];
 

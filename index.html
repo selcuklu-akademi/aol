@@ -3574,10 +3574,13 @@
 
             let current = makePage(false);
             const boxW = pageW - marginX * 2;
-            const rowH = 44 * scale;
+            const baseRowH = 44 * scale;
 
             for (let idx = 0; idx < selectedCourses.length; idx++) {
                 const c = selectedCourses[idx];
+                const ansList = Array.isArray(c.answers) ? c.answers : [];
+                const isTwoLine = ansList.length > 12;
+                const rowH = isTwoLine ? 58 * scale : baseRowH;
                 if (current.curY + rowH > bottomLimit) {
                     canvases.push(current.cnv);
                     current = makePage(true);
@@ -3593,13 +3596,23 @@
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'top';
                 ctx.font = `800 ${Math.round(11 * scale)}px Inter, sans-serif`;
-                ctx.fillText(`${idx + 1}. ${c.name}`, marginX + 10 * scale, y + 6 * scale);
+                const countSuffix = ansList.length > 0 && ansList.length !== 10 ? ` (${ansList.length} Soru)` : '';
+                ctx.fillText(`${idx + 1}. ${c.name}${countSuffix}`, marginX + 10 * scale, y + 6 * scale, boxW - 20 * scale);
 
-                ctx.font = `700 ${Math.round(11.5 * scale)}px Inter, sans-serif`;
-                if (c.answers && c.answers.length > 0) {
-                    const ansLine = c.answers.map(a => `${a.q}-${a.ans}`).join('    ');
+                ctx.font = `700 ${Math.round((ansList.length > 10 ? 10.6 : 11.5) * scale)}px Inter, sans-serif`;
+                if (ansList.length > 0) {
                     ctx.fillStyle = '#1e293b';
-                    ctx.fillText(ansLine, marginX + 10 * scale, y + 22 * scale);
+                    const sep = ansList.length > 10 ? '   ' : '    ';
+                    if (isTwoLine) {
+                        const splitAt = Math.ceil(ansList.length / 2);
+                        const line1 = ansList.slice(0, splitAt).map(a => `${a.q}-${a.ans}`).join(sep);
+                        const line2 = ansList.slice(splitAt).map(a => `${a.q}-${a.ans}`).join(sep);
+                        ctx.fillText(line1, marginX + 10 * scale, y + 21 * scale, boxW - 20 * scale);
+                        ctx.fillText(line2, marginX + 10 * scale, y + 36 * scale, boxW - 20 * scale);
+                    } else {
+                        const ansLine = ansList.map(a => `${a.q}-${a.ans}`).join(sep);
+                        ctx.fillText(ansLine, marginX + 10 * scale, y + 22 * scale, boxW - 20 * scale);
+                    }
                 } else {
                     ctx.fillStyle = '#64748b';
                     ctx.font = `600 ${Math.round(10 * scale)}px Inter, sans-serif`;
@@ -4370,7 +4383,7 @@
                         .sort((a, b) => a.topY - b.topY)[0];
 
                     const minY = matchedHeader.topY + 6;
-                    const maxY = nextHeaderInCol ? (nextHeaderInCol.topY - 6) : (matchedHeader.topY + 195);
+                    const maxY = nextHeaderInCol ? (nextHeaderInCol.topY - 6) : (matchedHeader.topY + 320);
 
                     // Yalnızca bu dersin kesin kutusu içindeki elemanları al
                     const boxItems = pInfo.items.filter(it =>
@@ -4391,18 +4404,25 @@
                     }
 
                     const foundMap = {};
+                    let maxQFound = 0;
                     for (const row of rows) {
                         row.items.sort((a, b) => a.x - b.x);
                         const lineText = row.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
-                        const m = lineText.match(/^(10|[1-9])\s*[\.\)]?\s*([A-D])\b/);
+                        const m = lineText.match(/^(20|1[0-9]|[1-9])\s*[\.\)]?\s*(İPTAL|IPTAL|[A-D]|X)\b/i);
                         if (m) {
                             const qNum = parseInt(m[1], 10);
-                            if (!foundMap[qNum]) foundMap[qNum] = m[2];
+                            const rawVal = m[2].toLocaleUpperCase('tr-TR');
+                            const normVal = (rawVal === 'IPTAL' || rawVal === 'İPTAL' || rawVal === 'X') ? 'İPTAL' : rawVal;
+                            if (!foundMap[qNum]) {
+                                foundMap[qNum] = normVal;
+                                if (qNum > maxQFound) maxQFound = qNum;
+                            }
                         }
                     }
 
+                    const maxLoopQ = Math.max(10, Math.min(20, maxQFound));
                     const found = [];
-                    for (let q = 1; q <= 10; q++) {
+                    for (let q = 1; q <= maxLoopQ; q++) {
                         if (foundMap[q]) found.push({ q, ans: foundMap[q] });
                     }
 
@@ -15488,7 +15508,7 @@
         }
 
     </script>
-    <script src="./quiz.js?v=8"></script>
+    <script src="./quiz.js?v=9"></script>
     <script src="./progress.js?v=6"></script>
 </body>
 </html>
