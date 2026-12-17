@@ -5080,10 +5080,10 @@
                 ctx.fillRect(0, 0, pageW, pageH);
                 drawDormitoryHeaderBanner(ctx, pageW, scale, studentNameOverride, { showBrand: false });
 
-                // MEB orijinal ince dikey sütun ayırıcı çizgiler
+                // MEB orijinal net koyu dikey sütun ayırıcı çizgiler
                 ctx.save();
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = Math.max(1, 0.7 * scale);
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = Math.max(1, 0.85 * scale);
                 const d1 = Math.round(colXs[0] + colW + colGap / 2);
                 const d2 = Math.round(colXs[1] + colW + colGap / 2);
                 ctx.beginPath();
@@ -5098,24 +5098,30 @@
 
                 let startCol0Y = topY;
                 if (isFirstPageOfCourse) {
-                    // 1. sütun tepesine MEB tarzı ders başlık kutusu
+                    // 1. sütun tepesine MEB orijinal çift çerçeveli ders başlık kutusu
                     const hdrH = Math.round(22 * scale);
+                    const hdrPadX = Math.round(3 * scale);
+                    const hdrX = colXs[0] + hdrPadX;
+                    const hdrW = colW - hdrPadX * 2;
+                    const inset = Math.max(2, Math.round(2.1 * scale));
                     ctx.save();
-                    ctx.fillStyle = '#f1f5f9';
-                    ctx.strokeStyle = '#334155';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(hdrX, topY, hdrW, hdrH);
+                    ctx.strokeStyle = '#0f172a';
                     ctx.lineWidth = Math.max(1, 0.9 * scale);
-                    ctx.fillRect(colXs[0], topY, colW, hdrH);
-                    ctx.strokeRect(colXs[0], topY, colW, hdrH);
+                    ctx.strokeRect(hdrX, topY, hdrW, hdrH);
+                    ctx.lineWidth = Math.max(1, 0.75 * scale);
+                    ctx.strokeRect(hdrX + inset, topY + inset, hdrW - inset * 2, hdrH - inset * 2);
                     ctx.fillStyle = '#0f172a';
-                    ctx.font = `800 ${Math.round(8.2 * scale)}px Inter, sans-serif`;
+                    ctx.font = `800 ${Math.round(8.8 * scale)}px Inter, sans-serif`;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     const rawTitle = String(karmaCourse.name || '').toLocaleUpperCase('tr-TR');
                     const titleTxt = (showCourseCodeInHeader && karmaCourse.code)
                         ? `(${karmaCourse.code}) ${rawTitle}`
                         : rawTitle;
-                    const clipped = titleTxt.length > 30 ? titleTxt.slice(0, 29) + '…' : titleTxt;
-                    ctx.fillText(clipped, colXs[0] + colW / 2, topY + hdrH / 2);
+                    const clipped = titleTxt.length > 34 ? titleTxt.slice(0, 33) + '…' : titleTxt;
+                    ctx.fillText(clipped, hdrX + hdrW / 2, topY + hdrH / 2 + Math.round(0.4 * scale), hdrW - inset * 4);
                     ctx.restore();
                     startCol0Y = topY + hdrH + Math.round(10 * scale);
 
