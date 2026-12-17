@@ -1931,7 +1931,7 @@
                     <summary class="text-xs font-bold text-amber-800 cursor-pointer select-none">+ Listede olmayan bir ders varsa elle ekle (İsteğe bağlı)</summary>
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mt-2.5">
                         <input id="manual-qr-custom-name" type="text" placeholder="Ders Adı (örn: Kimya 3)" class="sm:col-span-5 text-xs px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white">
-                        <input id="manual-qr-custom-key" type="text" maxlength="10" placeholder="10'lu Cevap Anahtarı (örn: ABCDABCDAB)" class="sm:col-span-5 text-xs px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white uppercase font-mono">
+                        <input id="manual-qr-custom-key" type="text" maxlength="20" placeholder="Cevap Anahtarı (10-20 harf, İPTAL=X)" class="sm:col-span-5 text-xs px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white uppercase font-mono">
                         <button type="button" onclick="addCustomManualQrCourse()" class="sm:col-span-2 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer">Ekle</button>
                     </div>
                 </details>
@@ -2856,6 +2856,81 @@
             return null;
         }
 
+        function getCourseQuestionCount(c) {
+            if (!c) return 10;
+            if (typeof c.questionCount === 'number' && c.questionCount >= 10 && c.questionCount <= 20) {
+                return c.questionCount;
+            }
+            if (Array.isArray(c.answers) && c.answers.length > 0) {
+                let maxQ = 10;
+                for (const a of c.answers) {
+                    if (a && typeof a.q === 'number' && a.q > maxQ) maxQ = a.q;
+                }
+                return Math.min(20, Math.max(10, maxQ));
+            }
+            return 10;
+        }
+
+        function normalizeKeyChar(raw) {
+            const u = String(raw || '').trim().toLocaleUpperCase('tr-TR');
+            if (u === 'A' || u === 'B' || u === 'C' || u === 'D') return u;
+            if (u === 'İPTAL' || u === 'IPTAL' || u === 'X') return 'X';
+            return '-';
+        }
+
+        // Optik form çizimi (PDF/Önizleme) ve OMR kamera okuması için ortak, deterministik sayfa yerleşim metrikleri
+        function getOpticPageLayoutMetrics(maxQ, isV7, useCompact, scale, isV2 = true) {
+            const safeMaxQ = Math.min(20, Math.max(10, maxQ || 10));
+            const cols = 3;
+            const formMarginX = (isV7 ? 48 : 44) * scale;
+            const gapX = (isV7 ? 14 : 18) * scale;
+            const numColW = (isV7 ? 21 : 24) * scale;
+
+            // Standart 10 soruluk formlar mevcut v7/v2/v1 piksel düzeniyle %100 aynı kalır
+            if (safeMaxQ <= 10) {
+                const maxPerPage = useCompact ? 12 : 9;
+                const gapY = (isV7 ? (useCompact ? 4.5 : 10) : (isV2 ? (useCompact ? 8 : 12) : (useCompact ? 12 : 18))) * scale;
+                const optHeaderH = (isV7 ? (useCompact ? 20 : 26) : (isV2 ? (useCompact ? 20 : 24) : (useCompact ? 22 : 26))) * scale;
+                const optSubHeaderH = isV7 ? ((useCompact ? 8 : 9.5) * scale) : 0;
+                const optRowH = (isV7 ? (useCompact ? 13.8 : 17.8) : (isV2 ? (useCompact ? 13.5 : 18) : (useCompact ? 15 : 19))) * scale;
+                const startY = (isV7 ? (useCompact ? 46 : 52) : (isV2 ? 58 : 64)) * scale;
+                return {
+                    cols, maxPerPage, formMarginX, gapX, gapY, numColW,
+                    optHeaderH, optSubHeaderH, optRowH, startY,
+                    rowBoxH: optHeaderH + optRowH * 10
+                };
+            }
+
+            // 11-12 soruluk testler: 3x3 = 9 ders/sayfa, iri baloncuklar (~15.2-16.5pt satır yüksekliği)
+            if (safeMaxQ <= 12) {
+                const maxPerPage = 9;
+                const gapY = 8 * scale;
+                const optHeaderH = 23 * scale;
+                const optSubHeaderH = isV7 ? (8.5 * scale) : 0;
+                const optRowH = (safeMaxQ === 11 ? 16.5 : 15.2) * scale;
+                const startY = 50 * scale;
+                return {
+                    cols, maxPerPage, formMarginX, gapX, gapY, numColW,
+                    optHeaderH, optSubHeaderH, optRowH, startY,
+                    rowBoxH: optHeaderH + optRowH * safeMaxQ
+                };
+            }
+
+            // 13-20 soruluk eski AÖL dönem testleri: 2x3 = 6 ders/sayfa, geniş ve yüksek okunabilirlikli baloncuklar
+            const maxPerPage = 6;
+            const gapY = 12 * scale;
+            const optHeaderH = 24 * scale;
+            const optSubHeaderH = isV7 ? (8.5 * scale) : 0;
+            const rowPt = Math.min(17.8, Math.floor(((310 - 24) / safeMaxQ) * 10) / 10);
+            const optRowH = rowPt * scale;
+            const startY = 50 * scale;
+            return {
+                cols, maxPerPage, formMarginX, gapX, gapY, numColW,
+                optHeaderH, optSubHeaderH, optRowH, startY,
+                rowBoxH: optHeaderH + optRowH * safeMaxQ
+            };
+        }
+
         function drawInlineOMRQr(ctx, x, y, boxW, targetQrSize, scale, course, rectPt, overrideStudentName) {
             if (typeof qrcode === 'undefined') return;
             try {
@@ -2868,10 +2943,11 @@
                         .replace(/[|~]/g, ' ')
                         .trim()
                         .slice(0, 18);
+                    const qCount = getCourseQuestionCount(course);
                     let keyStr = '';
-                    for (let q = 1; q <= 10; q++) {
+                    for (let q = 1; q <= qCount; q++) {
                         const found = (course.answers || []).find(a => a.q === q);
-                        keyStr += found ? found.ans : '-';
+                        keyStr += found ? normalizeKeyChar(found.ans) : '-';
                     }
                     courseTok = `${shortName}~${keyStr}`;
                 }
@@ -2910,13 +2986,14 @@
             const usedRects = [];
             const opticW = 144 * scale;
             const optHeaderH = 24 * scale;
-            const optRowH = 18 * scale;
-            const opticH = optHeaderH + optRowH * 10; // 204 * scale
             const qrGap = 10 * scale;
             const qrTarget = 78 * scale;
-            const totalBlockH = opticH + qrGap + qrTarget;
 
             for (const course of coursesList) {
+                const qCount = getCourseQuestionCount(course);
+                const optRowH = (qCount > 12 ? Math.max(12.5, Math.floor((200 / qCount) * 10) / 10) : (qCount > 10 ? 16.5 : 18)) * scale;
+                const opticH = optHeaderH + optRowH * qCount;
+                const totalBlockH = opticH + qrGap + qrTarget;
                 const slot = findEmptySlotOnCanvas(ctx, canvasW, canvasH, scale, opticW, totalBlockH, usedRects);
                 if (slot) {
                     drawOpticAnswerFormOnCanvas(ctx, canvasW, canvasH, scale, {
@@ -2925,6 +3002,7 @@
                         boxW: opticW,
                         headerH: optHeaderH,
                         rowH: optRowH,
+                        questionCount: qCount,
                         title: getCourseOpticFormTitle(course),
                         filled: state.fillOpticForm,
                         answers: course ? (course.answers || []) : []
@@ -3066,7 +3144,14 @@
             const boxW = opts.boxW || (144 * scale);
             const headerH = opts.headerH || (28 * scale);
             const rowH = opts.rowH || (20 * scale);
-            const totalH = headerH + rowH * 10;
+            let qCount = typeof opts.questionCount === 'number' ? opts.questionCount : 10;
+            if ((!opts.questionCount) && Array.isArray(opts.answers) && opts.answers.length > 0) {
+                for (const a of opts.answers) {
+                    if (a && typeof a.q === 'number' && a.q > qCount) qCount = a.q;
+                }
+            }
+            qCount = Math.min(20, Math.max(10, qCount));
+            const totalH = headerH + rowH * qCount;
 
             const boxX = opts.customX !== undefined ? opts.customX : (canvasW - boxW - 28 * scale);
             const boxY = opts.customY !== undefined ? opts.customY : (canvasH - totalH - 46 * scale);
@@ -3168,7 +3253,7 @@
                 ctx.stroke();
             }
 
-            for (let q = 1; q <= 10; q++) {
+            for (let q = 1; q <= qCount; q++) {
                 const ry = boxY + headerH + (q - 1) * rowH;
 
                 if (!isV7Style) {
@@ -3177,8 +3262,8 @@
                     ctx.strokeStyle = '#cbd5e1';
                     ctx.lineWidth = 0.7 * scale;
                     ctx.strokeRect(boxX, ry, boxW, rowH);
-                } else if (q === 6) {
-                    // 5. ve 6. soru arasına satır atlamayı önleyen hafif ayırıcı çizgi
+                } else if (q > 1 && (q - 1) % 5 === 0) {
+                    // Her 5 soruda bir satır atlamayı önleyen hafif ayırıcı çizgi (5-6, 10-11, 15-16)
                     ctx.strokeStyle = '#cbd5e1';
                     ctx.lineWidth = 0.65 * scale;
                     ctx.beginPath();
@@ -3191,6 +3276,16 @@
                 ctx.font = `bold ${Math.round((isV7Style && rowH < 15 * scale ? 7.6 : 8.5) * scale)}px Inter, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.fillText(String(q), boxX + numColW / 2, ry + rowH / 2);
+
+                const isIptalRow = opts.filled && (answerMap[q] === 'İPTAL' || answerMap[q] === 'IPTAL' || answerMap[q] === 'X');
+                if (isIptalRow) {
+                    ctx.fillStyle = '#f1f5f9';
+                    ctx.fillRect(boxX + numColW + 2 * scale, ry + 1.5 * scale, optAreaW - 4 * scale, rowH - 3 * scale);
+                    ctx.fillStyle = '#475569';
+                    ctx.font = `800 ${Math.round((rowH < 15 * scale ? 6.6 : 7.4) * scale)}px Inter, sans-serif`;
+                    ctx.fillText('İPTAL (DOĞRU SAYILIR)', boxX + numColW + optAreaW / 2, ry + rowH / 2, optAreaW - 8 * scale);
+                    continue;
+                }
 
                 const radius = isV7Style
                     ? Math.min(6.4 * scale, rowH * 0.41)
@@ -3377,7 +3472,7 @@
 
             // Ders Listesi Kutusu
             const listY = 392 * scale;
-            const totalQ = (selectedCourses?.length || 0) * 10;
+            const totalQ = (selectedCourses || []).reduce((sum, c) => sum + getCourseQuestionCount(c), 0);
             ctx.fillStyle = '#0f172a';
             ctx.textAlign = 'left';
             ctx.font = `800 ${Math.round(10.5 * scale)}px Inter, sans-serif`;
@@ -3470,7 +3565,8 @@
                 const cy = startListY + row * rowStep;
                 if (cy < maxListY) {
                     if (cy > lastRenderedY) lastRenderedY = cy;
-                    const label = `${idx + 1}. ${c.name}`;
+                    const qCnt = getCourseQuestionCount(c);
+                    const label = `${idx + 1}. ${c.name}${qCnt !== 10 ? ` (${qCnt} Soru)` : ''}`;
                     const maxW = colW - colGapHalf - 8 * scale;
                     let disp = label;
                     while (disp.length > 8 && ctx.measureText(disp).width > maxW) disp = disp.slice(0, -1);
@@ -3503,8 +3599,16 @@
             ctx.font = `800 ${Math.round(9.5 * scale)}px Inter, sans-serif`;
             ctx.fillText('SINAV KURALLARI VE HATIRLATMALAR', m + 36 * scale, noteY + 17 * scale);
 
+            const qCountsSet = new Set((selectedCourses || []).map(c => getCourseQuestionCount(c)));
+            const allTenQ = qCountsSet.size === 0 || (qCountsSet.size === 1 && qCountsSet.has(10));
+            const firstRule = allTenQ
+                ? '• Her derste 10 soru bulunmaktadır; geçer not 50 puandır (en az 5 doğru).'
+                : (qCountsSet.size === 1
+                    ? `• Her derste ${[...qCountsSet][0]} soru bulunmaktadır; geçer not 50 puandır (en az ${Math.ceil([...qCountsSet][0] * 0.5)} doğru).`
+                    : '• Her dersin soru sayısı 100 puan üzerinden eşit ağırlıkla değerlendirilir; geçer not 50 puandır.');
+
             const rules = [
-                '• Her derste 10 soru bulunmaktadır; geçer not 50 puandır (en az 5 doğru).',
+                firstRule,
                 '• AÖL sınavlarında yanlış cevaplar doğru cevapları götürmez.',
                 '• Cevaplarınızı optik forma yumuşak uçlu kurşun kalemle, taşırmadan kodlayınız.',
                 '• Her soruda yalnızca tek bir şık işaretleyiniz; çift işaretleme geçersiz sayılır.'
@@ -6116,7 +6220,7 @@
             el.smartAnswerContent?.classList.remove('hidden');
 
             el.smartAnswerCards.innerHTML = '';
-            const optsCycle = ['A', 'B', 'C', 'D'];
+            const optsCycle = ['A', 'B', 'C', 'D', 'İPTAL'];
             for (const c of selected) {
                 // 1-10 soru dizisi eksikse düzenlenebilir 10 soru şablonu hazırla
                 if (!Array.isArray(c.answers) || c.answers.length === 0) {
@@ -6127,8 +6231,9 @@
 
                 const titleEl = document.createElement('div');
                 titleEl.className = 'text-xs font-bold text-slate-800 mb-2 truncate';
+                const qCnt = getCourseQuestionCount(c);
                 titleEl.title = c.name;
-                titleEl.textContent = c.name;
+                titleEl.textContent = qCnt !== 10 ? `${c.name} (${qCnt} Soru)` : c.name;
                 card.appendChild(titleEl);
 
                 const grid = document.createElement('div');
@@ -6137,19 +6242,23 @@
                 c.answers.forEach((a) => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.title = `${a.q}. sorunun cevabını değiştirmek için tıklayın (A → B → C → D)`;
-                    const isMissing = !optsCycle.includes(a.ans);
+                    btn.title = `${a.q}. sorunun cevabını değiştirmek için tıklayın (A → B → C → D → İPTAL)`;
+                    const isIptal = a.ans === 'İPTAL' || a.ans === 'IPTAL' || a.ans === 'X';
+                    const isMissing = !isIptal && !['A', 'B', 'C', 'D'].includes(a.ans);
                     btn.className = `rounded-lg p-1.5 text-center border transition cursor-pointer ${
-                        isMissing
-                            ? 'bg-amber-50 border-amber-300 hover:border-amber-500'
-                            : 'bg-slate-50 border-slate-200 hover:border-blue-400 hover:bg-blue-50/50'
+                        isIptal
+                            ? 'bg-emerald-50 border-emerald-300 hover:border-emerald-500'
+                            : (isMissing
+                                ? 'bg-amber-50 border-amber-300 hover:border-amber-500'
+                                : 'bg-slate-50 border-slate-200 hover:border-blue-400 hover:bg-blue-50/50')
                     }`;
                     btn.innerHTML = `
                         <div class="text-[10px] text-slate-500">${a.q}. Soru</div>
-                        <div class="text-sm font-bold ${isMissing ? 'text-amber-700' : 'text-blue-700'}">${a.ans}</div>
+                        <div class="${isIptal ? 'text-[11px] font-extrabold text-emerald-700' : `text-sm font-bold ${isMissing ? 'text-amber-700' : 'text-blue-700'}`}">${isIptal ? 'İPTAL' : a.ans}</div>
                     `;
                     btn.onclick = () => {
-                        const curIdx = optsCycle.indexOf(a.ans);
+                        const normCur = isIptal ? 'İPTAL' : a.ans;
+                        const curIdx = optsCycle.indexOf(normCur);
                         a.ans = optsCycle[(curIdx + 1) % optsCycle.length];
                         resetDownloadTracker();
                         updateSmartAnswerPreview();
@@ -6193,30 +6302,27 @@
             return a4Cnv;
         }
 
-        // Optik Form sayfası çizici (v7: 6 referans kareli, sıfır gri zemin, iri baloncuklu yüksek doğruluk düzeni)
+        // Optik Form sayfası çizici (v7: 6 referans kareli, sıfır gri zemin, iri baloncuklu yüksek doğruluk düzeni + 11-20 soru desteği)
         function appendOpticFormPagesToDoc(doc, coursesForForms, scale, overrideStudentName, pushExtraPage, createExtraPageCanvas, skipBlankBack = false) {
             if (!coursesForForms || coursesForForms.length === 0) return;
 
             const pageW = Math.round(595 * scale);
             const pageH = Math.round(842 * scale);
-            const useCompact = coursesForForms.length >= 10;
-            const cols = 3;
-            const maxPerPage = useCompact ? 12 : 9;
-            const gapX = 14 * scale;
-            const gapY = (useCompact ? 4.5 : 10) * scale;
-            const optHeaderH = (useCompact ? 20 : 26) * scale;
-            const optSubHeaderH = (useCompact ? 8 : 9.5) * scale;
-            const optRowH = (useCompact ? 13.8 : 17.8) * scale;
-            const numColW = 21 * scale;
-            const formMarginX = 48 * scale;
-            const boxW = Math.floor((pageW - formMarginX * 2 - gapX * (cols - 1)) / cols);
-            const boxH = optHeaderH + optRowH * 10;
-
+            const maxQAll = Math.max(10, ...coursesForForms.map(c => getCourseQuestionCount(c)));
+            const useCompactAll = maxQAll <= 10 && coursesForForms.length >= 10;
+            const globalMetrics = getOpticPageLayoutMetrics(maxQAll, true, useCompactAll, scale, true);
+            const maxPerPage = globalMetrics.maxPerPage;
             const totalOpticPages = Math.ceil(coursesForForms.length / maxPerPage);
 
             for (let pageStart = 0; pageStart < coursesForForms.length; pageStart += maxPerPage) {
                 const pageNum = Math.floor(pageStart / maxPerPage) + 1;
                 const pageCourses = coursesForForms.slice(pageStart, pageStart + maxPerPage);
+                const maxPageQ = Math.max(10, ...pageCourses.map(c => getCourseQuestionCount(c)));
+                const pageUseCompact = maxPageQ <= 10 && useCompactAll;
+                const m = getOpticPageLayoutMetrics(maxPageQ, true, pageUseCompact, scale, true);
+                const { cols, formMarginX, gapX, gapY, numColW, optHeaderH, optSubHeaderH, optRowH, startY, rowBoxH } = m;
+                const boxW = Math.floor((pageW - formMarginX * 2 - gapX * (cols - 1)) / cols);
+
                 let pageBannerName = overrideStudentName;
                 if (totalOpticPages > 1) {
                     const cleanBase = overrideStudentName
@@ -6229,7 +6335,7 @@
                         : `Optik Form • Sayfa ${pageNum}/${totalOpticPages}`;
                 }
                 const current = createExtraPageCanvas(pageBannerName);
-                let curY = (useCompact ? 46 : 52) * scale;
+                let curY = startY;
 
                 // 6 Referans Hizalama Karesi (v7)
                 drawOMRCornerMarkers(current.ctx, pageW, pageH, scale, true);
@@ -6237,6 +6343,7 @@
                 let colIdx = 0;
                 for (let idx = 0; idx < pageCourses.length; idx++) {
                     const c = pageCourses[idx];
+                    const qCount = getCourseQuestionCount(c);
                     const bx = formMarginX + colIdx * (boxW + gapX);
                     drawOpticAnswerFormOnCanvas(current.ctx, pageW, pageH, scale, {
                         customX: bx,
@@ -6246,6 +6353,7 @@
                         subHeaderH: optSubHeaderH,
                         rowH: optRowH,
                         numColW,
+                        questionCount: qCount,
                         v7Style: true,
                         title: getCourseOpticFormTitle(c),
                         filled: state.fillOpticForm,
@@ -6255,13 +6363,13 @@
                     colIdx++;
                     if (colIdx === cols || idx === pageCourses.length - 1) {
                         colIdx = 0;
-                        curY += boxH + gapY;
+                        curY += rowBoxH + gapY;
                     }
                 }
 
                 // Sayfa Altına İri QR Kod + Yan Boşluklara Kodlama Rehberi (SIFIR çakışma)
                 // QR payload içine daima saf öğrenci adı yazılır (Sayfa 1/2 birleştirmenin öğrenci bazlı eşleşmesi için)
-                drawOMRQrFooter(current.ctx, pageW, pageH, scale, pageCourses, useCompact, overrideStudentName, {
+                drawOMRQrFooter(current.ctx, pageW, pageH, scale, pageCourses, pageUseCompact, overrideStudentName, {
                     pageNum,
                     totalPages: totalOpticPages
                 });
@@ -6444,7 +6552,10 @@
                     drawAnswerKeyTitle(current.ctx, `${getFormattedExamDate()} TARİHLİ ${state.karmaMode ? 'KARMA DENEME' : 'DENEME'} — CEVAP ANAHTARI`);
 
                     for (const c of selectedCourses) {
-                        if (curY + 42 * scale > bottomLimit) {
+                        const ansList = Array.isArray(c.answers) ? c.answers : [];
+                        const isTwoLine = ansList.length > 12;
+                        const neededH = (isTwoLine ? 56 : 42) * scale;
+                        if (curY + neededH > bottomLimit) {
                             addA4CanvasToDoc(current.cnv);
                             current = createExtraPageCanvas(isBatchMode ? '' : state.studentName);
                             curY = 64 * scale;
@@ -6452,17 +6563,29 @@
                         }
 
                         const activeCtx = current.ctx;
+                        const maxLineW = pageW - marginX * 2;
                         activeCtx.fillStyle = '#0f172a';
                         activeCtx.textAlign = 'left';
                         activeCtx.textBaseline = 'alphabetic';
                         activeCtx.font = `bold ${Math.round(10.5 * scale)}px Inter, sans-serif`;
-                        activeCtx.fillText(c.name, marginX, curY);
+                        const countSuffix = ansList.length > 0 && ansList.length !== 10 ? ` (${ansList.length} Soru)` : '';
+                        activeCtx.fillText(`${c.name}${countSuffix}`, marginX, curY, maxLineW);
                         curY += 16 * scale;
 
-                        if (c.answers && c.answers.length > 0) {
-                            const ansLine = c.answers.map(a => `${a.q}-${a.ans}`).join('   ');
-                            activeCtx.font = `600 ${Math.round(10 * scale)}px Inter, sans-serif`;
-                            activeCtx.fillText(ansLine, marginX, curY);
+                        if (ansList.length > 0) {
+                            const sep = ansList.length > 10 ? '  ' : '   ';
+                            activeCtx.font = `600 ${Math.round((ansList.length > 10 ? 9.6 : 10) * scale)}px Inter, sans-serif`;
+                            if (isTwoLine) {
+                                const splitAt = Math.ceil(ansList.length / 2);
+                                const line1 = ansList.slice(0, splitAt).map(a => `${a.q}-${a.ans}`).join(sep);
+                                const line2 = ansList.slice(splitAt).map(a => `${a.q}-${a.ans}`).join(sep);
+                                activeCtx.fillText(line1, marginX, curY, maxLineW);
+                                curY += 14 * scale;
+                                activeCtx.fillText(line2, marginX, curY, maxLineW);
+                            } else {
+                                const ansLine = ansList.map(a => `${a.q}-${a.ans}`).join(sep);
+                                activeCtx.fillText(ansLine, marginX, curY, maxLineW);
+                            }
                         } else {
                             activeCtx.font = `normal ${Math.round(9.5 * scale)}px Inter, sans-serif`;
                             activeCtx.fillText('Cevap anahtarı otomatik ayrıştırılamadı.', marginX, curY);
@@ -7500,24 +7623,39 @@
             drawTitle(current.ctx, `${getFormattedExamDate()} TARİHLİ ${state.karmaMode ? 'KARMA DENEME' : 'DENEME'} — CEVAP ANAHTARI`);
 
             for (const c of selectedCourses) {
-                if (curY + 42 * scale > bottomLimit) {
+                const ansList = Array.isArray(c.answers) ? c.answers : [];
+                const isTwoLine = ansList.length > 12;
+                const neededH = (isTwoLine ? 56 : 42) * scale;
+                if (curY + neededH > bottomLimit) {
                     addA4CanvasToDoc(current.cnv);
                     current = createExtraPageCanvas(ansBannerLabel);
                     curY = 64 * scale;
                     drawTitle(current.ctx, 'CEVAP ANAHTARI (Devam)');
                 }
                 const activeCtx = current.ctx;
+                const maxLineW = pageW - marginX * 2;
                 activeCtx.fillStyle = '#0f172a';
                 activeCtx.textAlign = 'left';
                 activeCtx.textBaseline = 'alphabetic';
                 activeCtx.font = `bold ${Math.round(10.5 * scale)}px Inter, sans-serif`;
-                activeCtx.fillText(c.fullTitle, marginX, curY);
+                const countSuffix = ansList.length > 0 && ansList.length !== 10 ? ` (${ansList.length} Soru)` : '';
+                activeCtx.fillText(`${c.fullTitle}${countSuffix}`, marginX, curY, maxLineW);
                 curY += 16 * scale;
 
-                if (c.answers && c.answers.length > 0) {
-                    const ansLine = c.answers.map(a => `${a.q}-${a.ans}`).join('   ');
-                    activeCtx.font = `600 ${Math.round(10 * scale)}px Inter, sans-serif`;
-                    activeCtx.fillText(ansLine, marginX, curY);
+                if (ansList.length > 0) {
+                    const sep = ansList.length > 10 ? '  ' : '   ';
+                    activeCtx.font = `600 ${Math.round((ansList.length > 10 ? 9.6 : 10) * scale)}px Inter, sans-serif`;
+                    if (isTwoLine) {
+                        const splitAt = Math.ceil(ansList.length / 2);
+                        const line1 = ansList.slice(0, splitAt).map(a => `${a.q}-${a.ans}`).join(sep);
+                        const line2 = ansList.slice(splitAt).map(a => `${a.q}-${a.ans}`).join(sep);
+                        activeCtx.fillText(line1, marginX, curY, maxLineW);
+                        curY += 14 * scale;
+                        activeCtx.fillText(line2, marginX, curY, maxLineW);
+                    } else {
+                        const ansLine = ansList.map(a => `${a.q}-${a.ans}`).join(sep);
+                        activeCtx.fillText(ansLine, marginX, curY, maxLineW);
+                    }
                 } else {
                     activeCtx.font = `normal ${Math.round(9.5 * scale)}px Inter, sans-serif`;
                     activeCtx.fillText('Cevap anahtarı otomatik ayrıştırılamadı.', marginX, curY);
@@ -7719,28 +7857,46 @@
             const ansChars = ['A', 'B', 'C', 'D'];
             for (const c of pageCourses) {
                 const label = c ? formatCourseFooterLabel(c).replace(/^Seçmeli\s+/i, 'Seç. ').trim().slice(0, 18) : 'Genel';
+                const qCount = getCourseQuestionCount(c);
                 const codeNum = c && c.code ? parseInt(c.code, 10) : 0;
                 const dictLabel = AOL_COURSE_DICT[codeNum];
                 const dictMatches = !!(dictLabel && codeNum > 0 && codeNum < 1024 &&
                     normalizeCourseMatchKey(dictLabel).slice(0, 5) === normalizeCourseMatchKey(label).slice(0, 5));
 
-                let allValid = true;
+                let allValid = qCount === 10;
                 let ans20 = 0;
                 const nibs = [];
-                for (let q = 1; q <= 10; q++) {
+                for (let q = 1; q <= qCount; q++) {
                     const found = c && c.answers ? c.answers.find(a => a.q === q) : null;
-                    const idx = found ? ansChars.indexOf(found.ans) : -1;
+                    const normCh = found ? normalizeKeyChar(found.ans) : '-';
+                    const idx = ansChars.indexOf(normCh);
                     if (idx >= 0) {
-                        ans20 = (ans20 << 2) | idx;
+                        if (qCount === 10) ans20 = (ans20 << 2) | idx;
                         nibs.push(idx + 1);
+                    } else if (normCh === 'X') {
+                        allValid = false;
+                        if (qCount === 10) ans20 = (ans20 << 2);
+                        nibs.push(5); // 5 = İPTAL
                     } else {
                         allValid = false;
-                        ans20 = (ans20 << 2);
-                        nibs.push(0);
+                        if (qCount === 10) ans20 = (ans20 << 2);
+                        nibs.push(0); // 0 = eksik / '-'
                     }
                 }
 
-                if (dictMatches && allValid) {
+                if (qCount > 10) {
+                    // 0xC0: Değişken soru sayılı (11-20 soru) + İPTAL destekli blok
+                    let nBytes = enc.encode(label.slice(0, 14));
+                    if (nBytes.length > 24) nBytes = nBytes.slice(0, 24);
+                    raw.push(0xC0 | (nBytes.length & 0x3F));
+                    for (let i = 0; i < nBytes.length; i++) raw.push(nBytes[i]);
+                    raw.push(qCount & 0xFF);
+                    for (let k = 0; k < qCount; k += 2) {
+                        const hi = nibs[k] & 0x0F;
+                        const lo = (k + 1 < qCount) ? (nibs[k + 1] & 0x0F) : 0;
+                        raw.push((hi << 4) | lo);
+                    }
+                } else if (dictMatches && allValid) {
                     // 4 BAYT: [00 + code üst 6 bit][code alt 4 bit + ans üst 4 bit][ans orta 8 bit][ans alt 8 bit]
                     raw.push((codeNum >> 4) & 0x3F);
                     raw.push(((codeNum & 0x0F) << 4) | ((ans20 >> 16) & 0x0F));
@@ -7807,6 +7963,7 @@
                 }
 
                 const ansChars = ['A', 'B', 'C', 'D'];
+                const nibToChar = (n) => (n >= 1 && n <= 4) ? ansChars[n - 1] : (n === 5 ? 'X' : '-');
                 const courses = [];
 
                 for (let i = 0; i < count && pos < buf.length; i++) {
@@ -7832,16 +7989,28 @@
                         for (let q = 9; q >= 0; q--) {
                             keyStr += ansChars[(ans20 >> (q * 2)) & 0x03];
                         }
-                    } else {
+                    } else if (type === 0x80) {
                         const nLen = hdr & 0x3F;
                         name = dec.decode(buf.slice(pos, pos + nLen));
                         pos += nLen;
                         for (let k = 0; k < 5; k++) {
                             const bv = buf[pos++];
-                            const hi = (bv >> 4) & 0x0F;
-                            const lo = bv & 0x0F;
-                            keyStr += (hi >= 1 && hi <= 4) ? ansChars[hi - 1] : '-';
-                            keyStr += (lo >= 1 && lo <= 4) ? ansChars[lo - 1] : '-';
+                            keyStr += nibToChar((bv >> 4) & 0x0F);
+                            keyStr += nibToChar(bv & 0x0F);
+                        }
+                    } else {
+                        // 0xC0: Değişken soru sayılı (11-20 soru) + İPTAL destekli blok
+                        const nLen = hdr & 0x3F;
+                        name = dec.decode(buf.slice(pos, pos + nLen));
+                        pos += nLen;
+                        const qCount = Math.min(20, Math.max(1, buf[pos++] || 10));
+                        const byteCnt = Math.ceil(qCount / 2);
+                        for (let k = 0; k < byteCnt; k++) {
+                            const bv = buf[pos++];
+                            keyStr += nibToChar((bv >> 4) & 0x0F);
+                            if (keyStr.length < qCount) {
+                                keyStr += nibToChar(bv & 0x0F);
+                            }
                         }
                     }
                     courses.push([name, keyStr]);
@@ -9702,21 +9871,23 @@
                 warpImageToCanvas(shouldBeV7);
             }
 
-            // Şıkları Oku (v7 yüksek doğruluk düzeni + v4 tek sayfa içi form + v2/v3 A4 + v1 eski formlarla tam uyumlu)
+            // Şıkları Oku (v7 yüksek doğruluk düzeni + 11-20 soru desteği + v4 tek sayfa içi form + v2/v3 A4 + v1 eski formlarla tam uyumlu)
             const courses = omrState.qrData.d;
             const isInlineV4 = omrState.qrData.v === 4 && omrState.qrData.rect;
             const isV7 = shouldBeV7;
             const isV2 = (omrState.qrData.v || 1) >= 2;
             const useCompact = omrState.qrData.k === 1;
-            const cols = 3;
-            const gapX = (isV7 ? 14 : 18) * scale;
-            const gapY = (isV7 ? (useCompact ? 4.5 : 10) : (isV2 ? (useCompact ? 8 : 12) : (useCompact ? 12 : 18))) * scale;
-            const optHeaderH = isInlineV4 ? (omrState.qrData.rect.hh * scale) : ((isV7 ? (useCompact ? 20 : 26) : (isV2 ? (useCompact ? 20 : 24) : (useCompact ? 22 : 26))) * scale);
-            const optRowH = isInlineV4 ? (omrState.qrData.rect.rh * scale) : ((isV7 ? (useCompact ? 13.8 : 17.8) : (isV2 ? (useCompact ? 13.5 : 18) : (useCompact ? 15 : 19))) * scale);
-            const formMarginX = (isV7 ? 48 : 44) * scale;
+            const maxPageQ = Math.min(20, Math.max(10, ...courses.map(c => ((c && c[1]) ? String(c[1]).length : 10))));
+            const lay = getOpticPageLayoutMetrics(maxPageQ, isV7, useCompact, scale, isV2);
+            const cols = lay.cols;
+            const gapX = lay.gapX;
+            const gapY = lay.gapY;
+            const optHeaderH = isInlineV4 ? (omrState.qrData.rect.hh * scale) : lay.optHeaderH;
+            const optRowH = isInlineV4 ? (omrState.qrData.rect.rh * scale) : lay.optRowH;
+            const formMarginX = lay.formMarginX;
             const boxW = isInlineV4 ? (omrState.qrData.rect.w * scale) : Math.floor((W - formMarginX * 2 - gapX * (cols - 1)) / cols);
-            const boxH = optHeaderH + optRowH * 10;
-            const numColW = (isV7 ? 21 : 24) * scale;
+            const rowBoxH = isInlineV4 ? (optHeaderH + optRowH * maxPageQ) : lay.rowBoxH;
+            const numColW = lay.numColW;
             const optAreaW = boxW - numColW;
             const optStep = optAreaW / 4;
             const radius = isV7 ? Math.min(6.4 * scale, optRowH * 0.41) : Math.min(6.5 * scale, optRowH * 0.34);
@@ -9725,22 +9896,24 @@
             const threshRatio = omrState.threshold / 100;
 
             const results = [];
-            let curY = isInlineV4 ? (omrState.qrData.rect.y * scale) : ((isV7 ? (useCompact ? 46 : 52) : (isV2 ? 58 : 64)) * scale);
+            let curY = isInlineV4 ? (omrState.qrData.rect.y * scale) : lay.startY;
             let colIdx = 0;
 
             for (let idx = 0; idx < courses.length; idx++) {
                 const [courseName, keyStr] = courses[idx];
+                const qCount = Math.min(20, Math.max(10, (keyStr || '').length || 10));
+                const boxH = optHeaderH + optRowH * qCount;
                 const bx = isInlineV4 ? (omrState.qrData.rect.x * scale) : (formMarginX + colIdx * (boxW + gapX));
                 const microOff = snapCourseBoxOffset(outData, W, H, bx, curY, boxW, boxH);
                 const abx = bx + microOff.dx;
                 const aby = curY + microOff.dy;
-                let correct = 0, wrong = 0, empty = 0;
+                let correct = 0, wrong = 0, empty = 0, cancelled = 0, unkeyed = 0;
                 const details = [];
 
-                // 1. Önce bu dersin 10 sorusundaki tüm 40 şıkkın ham bağıl koyuluğunu ölç
+                // 1. Önce bu dersin tüm sorularındaki şıkların ham bağıl koyuluğunu ölç
                 const rowMeasurements = [];
-                const all40Darkness = [];
-                for (let q = 1; q <= 10; q++) {
+                const allBubbleDarkness = [];
+                for (let q = 1; q <= qCount; q++) {
                     const ry = aby + optHeaderH + (q - 1) * optRowH;
                     const cy = Math.round(ry + optRowH / 2);
 
@@ -9778,15 +9951,15 @@
                         const avgBubbleLum = count > 0 ? (sumLum / count) : rowBgLum;
                         const dVal = Math.max(0, (rowBgLum - avgBubbleLum) / safeBg);
                         relDarkness.push(dVal);
-                        all40Darkness.push(dVal);
+                        allBubbleDarkness.push(dVal);
                     }
                     rowMeasurements.push({ q, cy, relDarkness });
                 }
 
                 // 2. Bu formdaki BOŞ şıkların taban koyuluğunu (harf + daire çizgisi) otomatik bul
-                // (40 şıkkın en az 25-30'u boş olduğu için 35. yüzdelik tam boş şık tabanını verir)
-                const sorted40 = [...all40Darkness].sort((a, b) => a - b);
-                const emptyBaseline = sorted40.length > 0 ? Math.min(0.35, sorted40[Math.floor(sorted40.length * 0.35)]) : 0.12;
+                // (Tüm şıkların en az %65-75'i boş olduğu için 35. yüzdelik tam boş şık tabanını verir)
+                const sortedDark = [...allBubbleDarkness].sort((a, b) => a - b);
+                const emptyBaseline = sortedDark.length > 0 ? Math.min(0.35, sortedDark[Math.floor(sortedDark.length * 0.35)]) : 0.12;
 
                 // 3. Her soruyu boş şık tabanının ÜZERİNDEKİ gerçek kalem yoğunluğuna (netInk) göre değerlendir
                 for (const rm of rowMeasurements) {
@@ -9803,27 +9976,38 @@
                         }
                     }
 
-                    const trueAns = (keyStr && keyStr[q - 1]) ? keyStr[q - 1] : '-';
+                    const rawKeyCh = (keyStr && keyStr[q - 1]) ? keyStr[q - 1] : '-';
+                    const isCancelledQ = rawKeyCh === 'X';
+                    const trueAns = isCancelledQ ? 'İPTAL' : rawKeyCh;
                     let marked = '-';
                     let status = 'empty';
 
-                    if (markedIndices.length === 0) {
+                    if (markedIndices.length === 1) {
+                        marked = letters[markedIndices[0]];
+                    } else if (markedIndices.length >= 2) {
+                        marked = 'ÇİFT';
+                    }
+
+                    if (isCancelledQ) {
+                        // MEB kuralı: iptal edilen soru tüm adaylara doğru sayılır
+                        correct++;
+                        cancelled++;
+                        status = 'correct';
+                    } else if (rawKeyCh === '-') {
+                        unkeyed++;
+                        status = markedIndices.length === 0 ? 'empty' : 'unkeyed';
+                    } else if (markedIndices.length === 0) {
                         empty++;
-                        marked = '-';
                         status = 'empty';
                     } else if (markedIndices.length >= 2) {
                         wrong++;
-                        marked = 'ÇİFT';
                         status = 'invalid';
+                    } else if (marked === rawKeyCh) {
+                        correct++;
+                        status = 'correct';
                     } else {
-                        marked = letters[markedIndices[0]];
-                        if (marked === trueAns) {
-                            correct++;
-                            status = 'correct';
-                        } else {
-                            wrong++;
-                            status = 'wrong';
-                        }
+                        wrong++;
+                        status = 'wrong';
                     }
                     details.push({ q, marked, trueAns, status });
 
@@ -9838,16 +10022,16 @@
                             wCtx.strokeStyle = '#9333ea';
                             wCtx.stroke();
                         }
-                    } else if (marked !== '-') {
+                    } else if (marked !== '-' && marked !== 'ÇİFT') {
                         const mIdx = letters.indexOf(marked);
                         const mcx = abx + numColW + optStep * (mIdx + 0.5);
                         wCtx.beginPath();
                         wCtx.arc(mcx, cy, radius + 2, 0, Math.PI * 2);
-                        wCtx.strokeStyle = status === 'correct' ? '#16a34a' : '#dc2626';
+                        wCtx.strokeStyle = status === 'correct' ? '#16a34a' : (status === 'unkeyed' ? '#64748b' : '#dc2626');
                         wCtx.stroke();
                     }
-                    if (status !== 'correct' && trueAns !== '-') {
-                        const tIdx = letters.indexOf(trueAns);
+                    if (status !== 'correct' && !isCancelledQ && rawKeyCh !== '-') {
+                        const tIdx = letters.indexOf(rawKeyCh);
                         if (tIdx >= 0) {
                             const tcx = abx + numColW + optStep * (tIdx + 0.5);
                             wCtx.beginPath();
@@ -9859,12 +10043,14 @@
                     wCtx.restore();
                 }
 
-                results.push({ courseName, correct, wrong, empty, score: correct * 10, details });
+                const gradedTotal = Math.max(1, qCount - unkeyed);
+                const score = Math.round((correct / gradedTotal) * 100);
+                results.push({ courseName, correct, wrong, empty, cancelled, unkeyed, totalQuestions: qCount, score, details });
 
                 colIdx++;
                 if (colIdx === cols || idx === courses.length - 1) {
                     colIdx = 0;
-                    curY += boxH + gapY;
+                    curY += rowBoxH + gapY;
                 }
             }
 
@@ -10725,10 +10911,11 @@
             const byKey = new Map();
             const addCourse = (name, keyStr) => {
                 const cleanName = String(name || '').trim();
-                const cleanKey = String(keyStr || '').trim().toUpperCase().replace(/[^A-D-]/g, '');
+                const cleanKey = String(keyStr || '').trim().toUpperCase().replace(/[^A-DX-]/g, '');
                 if (!cleanName) return;
                 const norm = normalizeOmrCourseKey(cleanName);
-                const finalKey = cleanKey.length === 10 ? cleanKey : (cleanKey.padEnd(10, '-').slice(0, 10));
+                const targetLen = Math.min(20, Math.max(10, cleanKey.length));
+                const finalKey = cleanKey.length === targetLen ? cleanKey : (cleanKey.padEnd(targetLen, '-').slice(0, targetLen));
                 const prev = byKey.get(norm);
                 // Geçerli cevap anahtarı olan kaydı tercih et
                 if (!prev || (prev.key.includes('-') && !finalKey.includes('-'))) {
@@ -10741,7 +10928,7 @@
             for (const rec of (omrState.classRecords || [])) {
                 for (const r of (rec.results || [])) {
                     const keyStr = Array.isArray(r.details) && r.details.length > 0
-                        ? r.details.map(d => (d && d.trueAns && d.trueAns !== '-' ? d.trueAns : '-')).join('')
+                        ? r.details.map(d => (d && d.trueAns ? normalizeKeyChar(d.trueAns) : '-')).join('')
                         : '----------';
                     addCourse(r.courseName, keyStr);
                 }
@@ -11924,20 +12111,20 @@
             const nameEl = document.getElementById('manual-qr-custom-name');
             const keyEl = document.getElementById('manual-qr-custom-key');
             const name = (nameEl?.value || '').trim();
-            const key = (keyEl?.value || '').trim().toUpperCase().replace(/[^A-D]/g, '');
+            const key = (keyEl?.value || '').trim().toUpperCase().replace(/[^A-DX]/g, '');
             if (!name) {
                 showToast('Lütfen ders adını yazın.', 'warning');
                 return;
             }
-            if (key.length !== 10) {
-                showToast('Cevap anahtarı tam 10 harf (A, B, C, D) olmalıdır.', 'warning');
+            if (key.length < 10 || key.length > 20) {
+                showToast('Cevap anahtarı 10 ile 20 harf arası (A, B, C, D veya İPTAL için X) olmalıdır.', 'warning');
                 return;
             }
             manualQrState.customPool.push({ name, key });
             if (nameEl) nameEl.value = '';
             if (keyEl) keyEl.value = '';
             renderManualQrSlots(true);
-            showToast(`"${name}" ders listesine eklendi.`, 'success');
+            showToast(`"${name}" (${key.length} soru) ders listesine eklendi.`, 'success');
         };
 
         window.submitOmrManualQrScan = async function() {
@@ -13277,7 +13464,10 @@
                 const H = Math.round(ptH * scale);
                 const m = 30 * scale;
                 const contentW = W - m * 2;
-                const totalQPerStudent = courseNames.length * 10;
+                const sampleRec = recs[0];
+                const totalQPerStudent = (sampleRec && Array.isArray(sampleRec.results) && sampleRec.results.length > 0)
+                    ? sampleRec.results.reduce((s, r) => s + (r.totalQuestions || (Array.isArray(r.details) && r.details.length > 0 ? r.details.length : 10)), 0)
+                    : (courseNames.length * 10);
 
                 const classAvgNum = recs.reduce((s, r) => s + r.avgScore, 0) / recs.length;
                 const classAvgStr = classAvgNum.toFixed(1).replace('.', ',');
@@ -13988,7 +14178,9 @@
             const courseNames = getAllUniqueCoursesFromClass(recs);
             const dormTitle = (state.dormitoryName || '').trim().toLocaleUpperCase('tr-TR');
             const dateStr = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            const totalQPerStudent = recs[0]?.totalCourses ? recs[0].totalCourses * 10 : courseNames.length * 10;
+            const totalQPerStudent = (recs[0] && Array.isArray(recs[0].results) && recs[0].results.length > 0)
+                ? recs[0].results.reduce((s, r) => s + (r.totalQuestions || (Array.isArray(r.details) && r.details.length > 0 ? r.details.length : 10)), 0)
+                : (recs[0]?.totalCourses ? recs[0].totalCourses * 10 : courseNames.length * 10);
 
             const classAvgNum = Number((recs.reduce((s, r) => s + r.avgScore, 0) / recs.length).toFixed(1));
             const avgCorrectNum = Number((recs.reduce((s, r) => s + r.totalCorrect, 0) / recs.length).toFixed(1));
