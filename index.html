@@ -4926,7 +4926,7 @@
                             statusEl.textContent = `Sorular kırpılıyor: ${grp.name} (${gi + 1}/${chosenGroups.length}) • ${item.termLabel}...`;
                         }
                         await new Promise(r => setTimeout(r, 0));
-                        const qs = await window.AOLQuiz.cropCourseQuestions(item.course, item.termLabel, { scale: state.exportScale || 3.0, tightPad: true });
+                        const qs = await window.AOLQuiz.cropCourseQuestions(item.course, item.termLabel, { scale: state.exportScale || 3.0, tightPad: true, matchA4Scale: true });
                         for (const q of (qs || [])) {
                             pool.push({
                                 ...q,
@@ -5059,14 +5059,14 @@
             const isForeignLang = /(İNGİLİZCE|INGILIZCE|ALMANCA|FRANSIZCA|YABANCI\s*DİL)/i.test(courseUpper);
             const pageW = Math.round(595 * scale);
             const pageH = Math.round(842 * scale);
-            const marginX = Math.round(16 * scale);
+            const marginX = Math.round(14 * scale);
             const topY = Math.round(48 * scale);
             const bottomY = Math.round(pageH - 34 * scale);
-            const colGap = Math.round(10 * scale);
+            const colGap = Math.round(9 * scale);
             const usableW = pageW - marginX * 2;
             const colW = Math.floor((usableW - colGap * 2) / 3);
             const colXs = [marginX, marginX + colW + colGap, marginX + (colW + colGap) * 2];
-            const firstPageHeaderH = Math.round(24 * scale) + Math.round(8 * scale) + (isForeignLang ? (Math.round(28 * scale) + Math.round(7 * scale)) : 0);
+            const firstPageHeaderH = Math.round(22 * scale) + Math.round(10 * scale) + (isForeignLang ? (Math.round(28 * scale) + Math.round(7 * scale)) : 0);
 
             const canvases = [];
             const createNewPage = (isFirstPageOfCourse) => {
@@ -5099,7 +5099,7 @@
                 let startCol0Y = topY;
                 if (isFirstPageOfCourse) {
                     // 1. sütun tepesine MEB tarzı ders başlık kutusu
-                    const hdrH = Math.round(24 * scale);
+                    const hdrH = Math.round(22 * scale);
                     ctx.save();
                     ctx.fillStyle = '#f1f5f9';
                     ctx.strokeStyle = '#334155';
@@ -5117,7 +5117,7 @@
                     const clipped = titleTxt.length > 30 ? titleTxt.slice(0, 29) + '…' : titleTxt;
                     ctx.fillText(clipped, colXs[0] + colW / 2, topY + hdrH / 2);
                     ctx.restore();
-                    startCol0Y = topY + hdrH + Math.round(8 * scale);
+                    startCol0Y = topY + hdrH + Math.round(10 * scale);
 
                     // Yabancı dil derslerinde (İngilizce, Almanca, Fransızca) tek bir temiz genel yönerge notu
                     if (isForeignLang) {
@@ -5148,7 +5148,7 @@
             };
 
             const qs = karmaCourse.pickedQuestions || [];
-            const numPadW = Math.round(2 * scale);
+            const numPadW = Math.round(1.5 * scale);
             const imgTargetW = colW - numPadW * 2;
             const maxSingleH = bottomY - topY - Math.round(4 * scale);
 
@@ -5224,9 +5224,10 @@
                 }
             }
 
-            // 3. Her sayfadaki soruları 3 sütuna dengeli dağıt + her sorunun altına ferah çözüm/karalama boşluğu ver
+            // 3. Her sayfadaki soruları 3 sütuna dengeli dağıt + MEB tarzı dikey yaslama (alt boşluğu soruların arasına yay)
             const pageGroups = simulatePages(blocks, baseGapY);
-            const maxComfortGap = Math.round(38 * scale);
+            const maxJustifyGap = Math.round(96 * scale);
+            const bottomPad = Math.round(12 * scale);
             let pg = null;
 
             for (let pIdx = 0; pIdx < pageGroups.length; pIdx++) {
@@ -5291,10 +5292,12 @@
                     if (colBlocks.length === 0) continue;
 
                     const usedH = sumH(colBlocks);
-                    const extra = Math.max(0, colAvails[ci] - usedH);
-                    // Fazla boşluğu sorular arasına + son sorunun altına eşit paylaştır (MEB tarzı ferah çözüm alanı)
-                    const distributedGap = Math.floor(extra / Math.max(1, colBlocks.length));
-                    const colGapY = Math.max(minColGap, Math.min(maxComfortGap, distributedGap));
+                    const targetAvail = Math.max(usedH, colAvails[ci] - bottomPad);
+                    const extra = Math.max(0, targetAvail - usedH);
+                    // MEB algoritması: sütun altındaki fazla boşluğu tamamen soruların arasına eşit yay (space-between)
+                    const colGapY = colBlocks.length >= 2
+                        ? Math.max(minColGap, Math.min(maxJustifyGap, Math.floor(extra / (colBlocks.length - 1))))
+                        : baseGapY;
 
                     let curY = colStarts[ci];
                     const qx = colXs[ci];
@@ -5547,7 +5550,7 @@
                 const termLabel = firstPageMeta.examTermLabel || '';
                 let qs = [];
                 try {
-                    qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale: 2.0, tightPad: true });
+                    qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale: 2.0, tightPad: true, matchA4Scale: true });
                 } catch (_) { qs = []; }
                 if (myGen !== state.normalCleanPreviewGen || state.karmaMode || !state.normalCleanLayout) return;
                 if (qs && qs.length > 0) {
@@ -7536,7 +7539,7 @@
                         const termLabel = firstPageMeta.examTermLabel || '';
                         let qs = [];
                         try {
-                            qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale, tightPad: true });
+                            qs = await window.AOLQuiz.cropCourseQuestions(c, termLabel, { scale, tightPad: true, matchA4Scale: true });
                         } catch (_) { qs = []; }
 
                         if (qs && qs.length > 0) {
@@ -15810,7 +15813,7 @@
         }
 
     </script>
-    <script src="./quiz.js?v=10"></script>
+    <script src="./quiz.js?v=11"></script>
     <script src="./progress.js?v=6"></script>
 </body>
 </html>

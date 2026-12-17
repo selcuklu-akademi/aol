@@ -585,8 +585,8 @@
         if (!course) return [];
         const scale = (opts && Number(opts.scale) > 0) ? Number(opts.scale) : 2.4;
         const tightPad = !!(opts && opts.tightPad);
-        const padOpts = tightPad ? { padX: Math.max(2, Math.round(scale)), padY: Math.max(2, Math.round(scale)) } : null;
-        const cacheKey = `${course.uniqueId}@${scale.toFixed(2)}${tightPad ? ':tight' : ''}`;
+        const matchA4Scale = !!(opts && opts.matchA4Scale);
+        const cacheKey = `${course.uniqueId}@${scale.toFixed(2)}${tightPad ? ':tight' : ''}${matchA4Scale ? ':a4' : ''}`;
         if (qState.cropCache.has(cacheKey)) {
             return qState.cropCache.get(cacheKey);
         }
@@ -594,6 +594,19 @@
         const bridge = getBridge();
         if (!bridge) return [];
         const hostState = bridge.state;
+
+        // MEB orijinal PDF'leri 552.8pt (195mm) genişliğindedir; A4 (595pt) temiz dizgide birebir aynı punto için
+        // PDF.js'i doğrudan hedef piksel ölçeğinde (scale * 595 / pageW) vektörden render et (1:1 keskinlik, sıfır büyütme bulanıklığı)
+        let renderScale = scale;
+        let a4Boost = 1;
+        if (matchA4Scale && course.pages && course.pages.length > 0) {
+            const firstPInfo = hostState.pageTexts[course.pages[0] - 1];
+            if (firstPInfo && firstPInfo.width > 400 && firstPInfo.width < 580) {
+                a4Boost = Math.min(1.08, 595 / firstPInfo.width);
+                renderScale = scale * a4Boost;
+            }
+        }
+        const padOpts = tightPad ? { padX: Math.max(2, Math.round(renderScale)), padY: Math.max(2, Math.round(renderScale)) } : null;
 
         const getCol = (x, W) => {
             if (x < W * 0.342) return 0;
@@ -609,7 +622,7 @@
             const pdfPage = await bridge.getPdfPage(gp);
             if (!pInfo || !pdfPage) continue;
 
-            const viewport = pdfPage.getViewport({ scale });
+            const viewport = pdfPage.getViewport({ scale: renderScale });
             const canvas = document.createElement('canvas');
             canvas.width = Math.ceil(viewport.width);
             canvas.height = Math.ceil(viewport.height);
@@ -621,8 +634,8 @@
             cleanCanvasForQuiz(ctx, canvas.width, canvas.height, !!(pMeta && pMeta.watermarkStripped));
 
             // Wipe top header & bottom footer cleanly
-            const topWipe = Math.round(37 * scale);
-            const botWipe = Math.round(45 * scale);
+            const topWipe = Math.round(37 * renderScale);
+            const botWipe = Math.round(45 * renderScale);
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, topWipe);
             ctx.fillRect(0, canvas.height - botWipe, canvas.width, botWipe);
@@ -923,7 +936,7 @@
                 bandTopPt * scaleY,
                 hardFloorPt * scaleY,
                 textMaxBottomPt * scaleY,
-                scale,
+                renderScale,
                 padOpts
             );
 
@@ -943,7 +956,7 @@
                         Math.max(38, parentPassage.topY - 10) * prp.scaleY,
                         parentPassage.endY * prp.scaleY,
                         parentPassage.endY * prp.scaleY,
-                        scale,
+                        renderScale,
                         padOpts
                     );
                 }
@@ -964,6 +977,8 @@
                 imageDataUrl,
                 passageDataUrl,
                 cropScale: scale,
+                renderScale,
+                a4Boost,
                 stemText,
                 rawText
             });
