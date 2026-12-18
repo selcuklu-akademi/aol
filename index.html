@@ -233,12 +233,16 @@
             </div>
 
             <!-- Sağ Aksiyonlar -->
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <button id="btn-add-more-pdf" class="hidden text-xs font-medium text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-200 transition flex items-center gap-1.5 whitespace-nowrap">
                     <i data-lucide="file-plus" class="w-3.5 h-3.5"></i> PDF Ekle
                 </button>
                 <button id="btn-reset" class="hidden text-xs font-medium text-slate-600 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-slate-200 transition flex items-center gap-1.5 whitespace-nowrap">
                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Sıfırla
+                </button>
+                <button id="btn-app-refresh" type="button" title="Uygulamayı yenile ve yeni sürüm varsa güncelle" class="text-xs font-medium text-slate-600 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 hover:border-blue-200 transition flex items-center gap-1 whitespace-nowrap">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">Yenile</span>
                 </button>
             </div>
         </div>
@@ -5129,27 +5133,26 @@
                     ctx.restore();
                     startCol0Y = topY + hdrH + Math.round(10 * scale);
 
-                    // Yabancı dil derslerinde (İngilizce, Almanca, Fransızca) tek bir temiz genel yönerge notu
+                    // Yabancı dil derslerinde (İngilizce, Almanca, Fransızca) MEB soru puntosu (Arial 8.6pt) ile birebir uyumlu yönerge kutusu
                     if (isForeignLang) {
                         const instH = Math.round(28 * scale);
+                        const instX = colXs[0] + Math.round(3 * scale);
+                        const instW = colW - Math.round(6 * scale);
                         ctx.save();
-                        ctx.strokeStyle = '#64748b';
-                        ctx.lineWidth = Math.max(1, 0.75 * scale);
-                        ctx.beginPath();
-                        ctx.moveTo(colXs[0] + Math.round(4 * scale), startCol0Y);
-                        ctx.lineTo(colXs[0] + colW - Math.round(4 * scale), startCol0Y);
-                        ctx.moveTo(colXs[0] + Math.round(4 * scale), startCol0Y + instH);
-                        ctx.lineTo(colXs[0] + colW - Math.round(4 * scale), startCol0Y + instH);
-                        ctx.stroke();
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(instX, startCol0Y, instW, instH);
+                        ctx.strokeStyle = '#1e293b';
+                        ctx.lineWidth = Math.max(1, 0.85 * scale);
+                        ctx.strokeRect(instX, startCol0Y, instW, instH);
 
-                        ctx.fillStyle = '#0f172a';
-                        ctx.font = `700 ${Math.round(8.0 * scale)}px Inter, sans-serif`;
+                        ctx.fillStyle = '#000000';
+                        ctx.font = `700 ${Math.round(8.6 * scale)}px Arial, Helvetica, sans-serif`;
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
-                        ctx.fillText('Boşluklu sorularda uygun gelen', colXs[0] + colW / 2, startCol0Y + Math.round(9.2 * scale));
-                        ctx.fillText('kelime ya da ifadeyi işaretleyiniz.', colXs[0] + colW / 2, startCol0Y + Math.round(19.5 * scale));
+                        ctx.fillText('Boşluklu sorularda uygun gelen', instX + instW / 2, startCol0Y + Math.round(9.2 * scale), instW - Math.round(8 * scale));
+                        ctx.fillText('kelime ya da ifadeyi işaretleyiniz.', instX + instW / 2, startCol0Y + Math.round(19.2 * scale), instW - Math.round(8 * scale));
                         ctx.restore();
-                        startCol0Y += instH + Math.round(7 * scale);
+                        startCol0Y += instH + Math.round(8 * scale);
                     }
                 }
 
@@ -5320,6 +5323,8 @@
                 }
 
                 const ctx = pg.ctx;
+                const usedColsCount = (bestCols[0].length > 0 ? 1 : 0) + (bestCols[1].length > 0 ? 1 : 0) + (bestCols[2].length > 0 ? 1 : 0);
+                const maxFullJustifyGap = Math.round(150 * scale);
                 const maxSparseGap = Math.round(28 * scale);
                 for (let ci = 0; ci < 3; ci++) {
                     const colBlocks = bestCols[ci];
@@ -5329,9 +5334,13 @@
                     const targetAvail = Math.max(usedH, colAvails[ci] - bottomPad);
                     const extra = Math.max(0, targetAvail - usedH);
                     const fillRatio = usedH / Math.max(1, targetAvail);
-                    // Dolu sütunlarda MEB dikey yaslama (space-between), seyrek devam sütunlarında sakin 28pt aralık
-                    const shouldJustify = (colBlocks.length >= 3 && fillRatio >= 0.42) || (colBlocks.length === 2 && fillRatio >= 0.56);
-                    const capGap = shouldJustify ? maxJustifyGap : maxSparseGap;
+                    // 3 sütunu birden kullanan ana sayfalarda (İngilizce gibi kısa sorulu dersler dâhil) her sütunu
+                    // MEB gibi yukarıdan aşağı tam yasla; sadece devam sayfalarındaki seyrek sütunlarda 28pt sakin aralık kullan
+                    const isFullThreeColPage = (pIdx === 0 && usedColsCount === 3);
+                    const shouldJustify = isFullThreeColPage
+                        ? (colBlocks.length >= 2)
+                        : ((colBlocks.length >= 3 && fillRatio >= 0.42) || (colBlocks.length === 2 && fillRatio >= 0.56));
+                    const capGap = shouldJustify ? (isFullThreeColPage ? maxFullJustifyGap : maxJustifyGap) : maxSparseGap;
                     const colGapY = colBlocks.length >= 2
                         ? Math.max(minColGap, Math.min(capGap, Math.floor(extra / (colBlocks.length - 1))))
                         : baseGapY;
@@ -15859,10 +15868,35 @@
             setTimeout(() => restoreWorkspaceFromIdb(), 0);
         }
 
-        // PWA Service Worker Kaydı (Çevrimdışı Hızlı Çalışma & Uygulama Olarak Yükleme)
+        // Uygulama (PWA / Android) içi Yenile & Güncelle butonu + otomatik SW güncelleme algılama
+        const btnAppRefresh = document.getElementById('btn-app-refresh');
+        if (btnAppRefresh) {
+            btnAppRefresh.addEventListener('click', async () => {
+                const icon = btnAppRefresh.querySelector('svg, i');
+                if (icon) icon.classList.add('animate-spin');
+                try {
+                    if ('serviceWorker' in navigator) {
+                        const regs = await navigator.serviceWorker.getRegistrations();
+                        await Promise.all(regs.map(r => r.update().catch(() => {})));
+                    }
+                } catch (_) {}
+                window.location.reload();
+            });
+        }
+
+        // PWA Service Worker Kaydı (Çevrimdışı Hızlı Çalışma & Yeni Sürümde Otomatik Yenileme)
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            let swRefreshing = false;
+            const hadController = !!navigator.serviceWorker.controller;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (!hadController || swRefreshing) return;
+                swRefreshing = true;
+                window.location.reload();
+            });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
+                navigator.serviceWorker.register('./sw.js')
+                    .then((reg) => { reg.update().catch(() => {}); })
+                    .catch(() => {});
             });
         }
 
