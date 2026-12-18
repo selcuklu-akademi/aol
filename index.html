@@ -15504,6 +15504,7 @@
         function buildWorkspaceMetaPayload() {
             return {
                 version: 1,
+                answerParserVersion: 2,
                 updatedAt: Date.now(),
                 fileName: state.fileName || '',
                 totalPages: state.totalPages || 0,
@@ -15728,6 +15729,22 @@
                 state.activeSessionFilter = 'all';
                 aolWorkspaceSavedOffline = true;
                 aolWorkspaceTotalBytes = totalBytes;
+
+                // Eski sürümde (10 soru sınırı) kaydedilmiş oturumları sıfırlamaya gerek kalmadan 11-20 soru + İPTAL için otomatik güncelle
+                if ((meta.answerParserVersion || 1) < 2 && state.courses.length > 0 && state.answerPages.length > 0 && state.pageTexts.length > 0) {
+                    try {
+                        for (const d of restoredDocs) {
+                            const docCourses = state.courses.filter(c => c.docIndex === d.docIndex);
+                            const docAnsPages = state.answerPages.filter(ap => state.pageMap[ap - 1]?.docIndex === d.docIndex);
+                            if (docCourses.length > 0 && docAnsPages.length > 0) {
+                                extractAnswersForCourses(docCourses, docAnsPages);
+                            }
+                        }
+                        scheduleWorkspaceMetaSave();
+                    } catch (migErr) {
+                        console.warn('Cevap anahtarı otomatik sürüm göçü atlandı:', migErr);
+                    }
+                }
 
                 syncSelectedPagesFromCourses();
                 if (el.analyzingBox) el.analyzingBox.classList.add('hidden');
