@@ -10818,11 +10818,14 @@
             const minCr = creditGroupsDesc[creditGroupsDesc.length - 1]?.credit || 0;
 
             const chooseBestDynamicPartition = (groupsDesc, totalCount, isScoreMode = false) => {
-                const maxK = Math.min(6, groupsDesc.length, Math.max(1, Math.floor(totalCount / 6)));
+                // 6. kredi kulvarı (Yıldızlar ile 7 kart) yalnızca 72+ kişilik çok kalabalık sınıflarda açılır
+                const capBySize = totalCount >= 72 ? 6 : 5;
+                const maxK = Math.min(capBySize, groupsDesc.length, Math.max(1, Math.floor(totalCount / 7)));
                 if (maxK <= 1) return partitionCreditsBalanced(groupsDesc, 1);
 
                 const idealMin = 8;
-                const idealMax = 15;
+                const idealMax = 14;
+                const idealTarget = 10.5;
                 let bestBuckets = null;
                 let bestScore = Infinity;
 
@@ -10831,13 +10834,13 @@
                     const sizes = cand.map(b => b.reduce((s, g) => s + g.records.length, 0));
                     const meanSize = totalCount / k;
 
-                    // 1) Kişi sayısı dengesi ve ideal kulvar büyüklüğü (8–15 kişi)
-                    let sizePenalty = 0;
+                    // 1) Kişi sayısı dengesi ve ideal kulvar büyüklüğü (~9–12 kişi hedefi)
+                    let sizePenalty = Math.abs(meanSize - idealTarget) * 1.4;
                     for (const sz of sizes) {
                         if (sz < 5) sizePenalty += (5 - sz) * 18;
-                        else if (sz < idealMin) sizePenalty += (idealMin - sz) * 2.5;
-                        else if (sz > idealMax) sizePenalty += (sz - idealMax) * 3.0;
-                        sizePenalty += Math.pow((sz - meanSize) / Math.max(1, meanSize), 2) * 10;
+                        else if (sz < idealMin) sizePenalty += (idealMin - sz) * 2.0;
+                        else if (sz > idealMax) sizePenalty += (sz - idealMax) * 3.2;
+                        sizePenalty += Math.pow((sz - meanSize) / Math.max(1, meanSize), 2) * 8;
                     }
 
                     // 2) Kulvar içi darlık (kredi veya puan homojenliği)
@@ -10848,7 +10851,7 @@
                         spreadSum += (hi - lo);
                     }
                     const avgSpread = spreadSum / k;
-                    const spreadPenalty = avgSpread * (isScoreMode ? 0.55 : 2.2);
+                    const spreadPenalty = avgSpread * (isScoreMode ? 0.55 : 2.0);
 
                     // 3) Doğal boşluk (gap) bonusu — büyük boşluklardan kesmeyi ödüllendir
                     let gapBonus = 0;
@@ -10856,10 +10859,13 @@
                         const prevLo = cand[i][cand[i].length - 1].credit;
                         const nextHi = cand[i + 1][0].credit;
                         const gap = Math.max(0, prevLo - nextHi - 1);
-                        gapBonus += Math.min(4, gap) * 1.4;
+                        gapBonus += Math.min(4, gap) * 1.3;
                     }
 
-                    const totalCost = sizePenalty + spreadPenalty - gapBonus;
+                    // 4) Gereksiz parçalanmayı önleyen hafif sadelik dengesi
+                    const parsimonyPenalty = (k - 2) * 0.6;
+
+                    const totalCost = sizePenalty + spreadPenalty + parsimonyPenalty - gapBonus;
                     if (totalCost < bestScore) {
                         bestScore = totalCost;
                         bestBuckets = cand;
