@@ -740,6 +740,7 @@
                         <div class="text-[10.5px] text-slate-500">${ex.records.length} öğrenci • Ort: <strong class="text-slate-700">${avg}</strong></div>
                     </div>
                     <div class="flex items-center gap-0.5 ml-1 shrink-0">
+                        <button type="button" data-prog-open-omr="${ex.id}" title="Bu sınavı Optik Okuyucu'da aç (tekil karneleri ve Excel çıktısını yeniden al)" class="px-2 h-6 rounded-md bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-[10.5px] font-bold transition mr-0.5">Optik'te Aç</button>
                         ${idx > 0 ? `<button type="button" data-prog-move="${ex.id}" data-dir="-1" title="Sola al" class="w-6 h-6 rounded-md hover:bg-slate-100 text-slate-500 text-xs font-bold">‹</button>` : ''}
                         ${idx < pState.exams.length - 1 ? `<button type="button" data-prog-move="${ex.id}" data-dir="1" title="Sağa al" class="w-6 h-6 rounded-md hover:bg-slate-100 text-slate-500 text-xs font-bold">›</button>` : ''}
                         <button type="button" data-prog-rename="${ex.id}" title="Sınav adını düzenle" class="w-6 h-6 rounded-md hover:bg-blue-50 text-slate-500 hover:text-blue-600 text-xs">✎</button>
@@ -2622,8 +2623,18 @@
             });
         }
 
-        // Zaman çizelgesi işlemleri (toggle, taşı, adlandır, sil)
+        // Zaman çizelgesi işlemleri (Optik'te aç, toggle, taşı, adlandır, sil)
         pEls.examStrip?.addEventListener('click', (e) => {
+            const openOmrBtn = e.target.closest('[data-prog-open-omr]');
+            if (openOmrBtn) {
+                const id = openOmrBtn.getAttribute('data-prog-open-omr');
+                const ex = pState.exams.find(x => x.id === id);
+                const bridge = getBridge();
+                if (ex && bridge && typeof bridge.loadArchivedExamIntoOmr === 'function') {
+                    bridge.loadArchivedExamIntoOmr(ex);
+                }
+                return;
+            }
             const moveBtn = e.target.closest('[data-prog-move]');
             if (moveBtn) {
                 const id = moveBtn.getAttribute('data-prog-move');

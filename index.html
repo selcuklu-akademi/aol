@@ -15835,6 +15835,78 @@
             loadQuizStateFromIdb,
             getWorkspaceStorageInfo,
             getOmrClassRecords: () => omrState.classRecords || [],
+            loadArchivedExamIntoOmr: (exam) => {
+                if (!exam || !Array.isArray(exam.records) || exam.records.length === 0) {
+                    showToast('Bu arşiv sınavında yüklenecek öğrenci kaydı bulunamadı.', 'warning');
+                    return false;
+                }
+                if (omrState.classRecords && omrState.classRecords.length > 0) {
+                    const ok = window.confirm(
+                        `Optik Okuyucu'da şu an ${omrState.classRecords.length} öğrencilik aktif liste var.\n\n` +
+                        `"${exam.title}" sınavını (${exam.records.length} öğrenci) Optik Okuyucu'ya yükleyelim mi?\n` +
+                        `(Mevcut ekran yerine bu arşiv sınavı açılır.)`
+                    );
+                    if (!ok) return false;
+                }
+
+                // Sınav başlığındaki gerçek tarihi ("2. Deneme (08.12.2026)") varsa esas al
+                const titleDateM = String(exam.title || '').match(/(\d{2}\.\d{2}\.\d{4})/);
+                const examDateStr = titleDateM ? titleDateM[1] : (exam.dateStr || '');
+                const dormFallback = exam.dormitoryName || state.dormitoryName || '';
+
+                const loaded = exam.records.map((r, idx) => {
+                    const rec = {
+                        id: `arch_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+                        studentName: String(r.studentName || 'Öğrenci').trim(),
+                        dormitoryName: String(r.dormitoryName || dormFallback).trim(),
+                        dateStr: examDateStr || r.dateStr || '',
+                        pageSignatures: [],
+                        results: (Array.isArray(r.results) ? r.results : []).map((c) => {
+                            const correct = Number(c.correct) || 0;
+                            const wrong = Number(c.wrong) || 0;
+                            const empty = Number(c.empty) || 0;
+                            const score = Number(c.score) || 0;
+                            return {
+                                courseName: String(c.courseName || 'Ders').trim(),
+                                correct,
+                                wrong,
+                                empty,
+                                totalQ: Math.max(10, correct + wrong + empty),
+                                score,
+                                passed: score >= 50,
+                                details: []
+                            };
+                        })
+                    };
+                    recalcStudentRecordStats(rec);
+                    return rec;
+                });
+
+                omrState.studentMedia = {};
+                omrState.failedFiles = [];
+                omrState.activeFailedId = null;
+                omrState.activeGroupKey = 'all';
+                omrState.activeTierKey = 'all';
+                omrState.activeCourseFilter = '';
+                omrState.detectedExamDate = examDateStr || '';
+                omrState.classRecords = sortClassRecordsFair(loaded);
+                saveClassRecordsToStorage();
+
+                const omrWork = document.getElementById('omr-workspace');
+                if (omrWork) omrWork.classList.remove('hidden');
+                const omrUp = document.getElementById('omr-upload-card');
+                if (omrUp) omrUp.classList.add('hidden');
+
+                renderClassRankingTable();
+                renderStudentTabsBar();
+                if (omrState.classRecords.length > 0 && typeof window.selectOmrStudentRecord === 'function') {
+                    window.selectOmrStudentRecord(omrState.classRecords[0].id);
+                }
+
+                switchMainTab('omr');
+                showToast(`📋 "${exam.title}" Optik Okuyucu'ya yüklendi (${omrState.classRecords.length} öğrenci). Tekil karneleri ve Excel çıktısını alabilirsiniz.`, 'success');
+                return true;
+            },
             drawEmblem: (ctx, x, y, size) => {
                 ctx.save();
                 const cx = x + size / 2;
@@ -15902,6 +15974,6 @@
 
     </script>
     <script src="./quiz.js?v=11"></script>
-    <script src="./progress.js?v=6"></script>
+    <script src="./progress.js?v=7"></script>
 </body>
 </html>
