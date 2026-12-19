@@ -833,14 +833,26 @@
                                 <i data-lucide="camera" class="w-4 h-4"></i>
                                 <span>Kamera ile Fotoğraf Çek</span>
                             </button>
-                            <button type="button" id="btn-omr-merge-from-drop" class="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-xl transition flex items-center justify-center gap-2 text-xs" title="Farklı telefon/tabletlerde okutulan sonuç paketlerini (.txt / .json) tek sıralamada birleştir">
-                                <i data-lucide="git-merge" class="w-4 h-4"></i>
-                                <span>Başka Cihazdan Sonuç Birleştir</span>
-                            </button>
                             <div id="omr-batch-progress" class="hidden p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-semibold text-center"></div>
-                            <p class="text-[11px] text-slate-500 leading-relaxed">
-                                Birden fazla form fotoğrafı bırakırsanız hepsi sırayla okunur; 13+ dersli çok sayfalı formlarda aynı öğrencinin sayfaları otomatik birleşir. Farklı cihazlarda bölüşüp okutulan sonuçlar <strong>Paketi Paylaş / Birleştir</strong> ile tek listede toplanır.
-                            </p>
+                            <details class="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-[11px] text-slate-600">
+                                <summary class="cursor-pointer font-bold text-slate-700 flex items-center justify-between select-none">
+                                    <span class="flex items-center gap-1.5"><i data-lucide="git-merge" class="w-3.5 h-3.5 text-indigo-600"></i> Çoklu Cihaz / Paket Birleştir</span>
+                                    <span class="text-[10px] font-semibold text-slate-400">Opsiyonel</span>
+                                </summary>
+                                <div class="mt-2 space-y-1.5">
+                                    <button type="button" id="btn-omr-merge-from-drop" class="w-full py-1.5 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-lg transition flex items-center justify-center gap-1.5 text-[11px]" title="Farklı telefon/tabletlerde okutulan sonuç paketlerini (.txt / .json) tek sıralamada birleştir">
+                                        <i data-lucide="git-merge" class="w-3.5 h-3.5"></i>
+                                        <span>Başka Cihazdan Sonuç Birleştir</span>
+                                    </button>
+                                    <button type="button" id="btn-omr-export-pack" class="w-full py-1.5 px-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold rounded-lg transition flex items-center justify-center gap-1.5 text-[11px]" title="Okutulan sonuçları başka cihaza WhatsApp/dosya ile göndermek için paketle">
+                                        <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                                        <span>Bu Cihazın Paketini Paylaş</span>
+                                    </button>
+                                    <p class="text-[10.5px] text-slate-500 leading-snug pt-0.5">
+                                        Birden fazla telefonla bölüşüp okutma yaparsanız paketleri buradan paylaşıp birleştirebilirsiniz.
+                                    </p>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
@@ -1044,7 +1056,7 @@
 
                         <!-- Açık ve Renkli İndirme & Paylaşım Araç Çubuğu (Kesilmesiz, Seçili Derse Duyarlı) -->
                         <div class="px-4 py-3 bg-gradient-to-r from-slate-50 via-blue-50/40 to-indigo-50/40 border-b border-slate-200">
-                            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                 <button id="btn-omr-export-ranking-pdf" class="group text-left px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition flex items-center gap-2">
                                     <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                                         <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
@@ -1072,16 +1084,7 @@
                                         <div id="omr-excel-sub" class="text-[9.5px] text-emerald-100 truncate">Detaylı puan tablosu</div>
                                     </div>
                                 </button>
-                                <button id="btn-omr-export-pack" class="group text-left px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-2" title="Okutulan sonuçları başka cihaza WhatsApp/dosya ile göndermek için paketle">
-                                    <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                                        <i data-lucide="share-2" class="w-4 h-4 text-white"></i>
-                                    </div>
-                                    <div class="min-w-0 leading-tight">
-                                        <div class="text-[11px] font-extrabold">Paketi Paylaş</div>
-                                        <div class="text-[9.5px] text-indigo-100 truncate">Başka cihazla birleştir</div>
-                                    </div>
-                                </button>
-                                <button id="btn-omr-save-archive" class="group text-left px-2.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-sm transition flex items-center gap-2 col-span-2 sm:col-span-1" title="Bugünkü sınavı Gelişim & Kıyaslama arşivine kaydet">
+                                <button id="btn-omr-save-archive" class="group text-left px-2.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-sm transition flex items-center gap-2" title="Aktif sınavı Gelişim & Kıyaslama arşivine kaydet">
                                     <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                                         <i data-lucide="trending-up" class="w-4 h-4 text-white"></i>
                                     </div>
@@ -10748,7 +10751,7 @@
                     creditRange: 'Tüm Dersler • %100',
                     motto: 'Girdiği tüm dersleri geçenler',
                     fullTitle: '⭐ Yıldızlar Kulvarı — Tüm Derslerini Geçenler (%100 Başarı)',
-                    records: sortClassRecordsFair(stars)
+                    records: sortStarsRecords(stars)
                 });
             }
 
@@ -10807,7 +10810,7 @@
                     fullTitle: `${meta.icon} ${meta.name} (${creditRange}) — ${meta.motto}`,
                     min: lo,
                     max: hi,
-                    records: sortClassRecordsFair(matched)
+                    records: sortStarsRecords(matched)
                 });
             });
 
@@ -12712,7 +12715,12 @@
             if (omrState.activeGroupKey !== 'all' && !groups.some(g => g.key === omrState.activeGroupKey)) {
                 omrState.activeGroupKey = 'all';
             }
-            if (omrState.activeTierKey !== 'all' && !tiers.some(t => t.key === omrState.activeTierKey)) {
+            // Genel Sıralama kaldırıldı: kulvar varsa varsayılan olarak ilk kulvar (⭐ Yıldızlar veya ilk kredi kulvarı) açılır
+            if (tiers.length >= 1) {
+                if (!omrState.activeTierKey || omrState.activeTierKey === 'all' || !tiers.some(t => t.key === omrState.activeTierKey)) {
+                    omrState.activeTierKey = tiers[0].key;
+                }
+            } else {
                 omrState.activeTierKey = 'all';
             }
 
@@ -12723,28 +12731,30 @@
                     allCourseNames.map(cn => `<option value="${cn}" ${cn === prevVal ? 'selected' : ''}>${cn}</option>`).join('');
             }
 
-            // Dinamik Kulvar (⭐ Yıldızlar + Otomatik Kredi Dilimleri) Hap Butonları
+            // Dinamik Kulvar (⭐ Yıldızlar + Otomatik Kredi Dilimleri) Hap Butonları — İkonlar ön planda, tek satır sade tasarım
             if (pillsBox) {
-                const hasMultipleTiers = tiers.length >= 2;
-                if (!hasMultipleTiers) {
-                    const tierLbl = tiers.length === 1 ? ` • ${tiers[0].label}` : '';
-                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Tüm Sınıf (${allRecs.length} Öğrenci${tierLbl})</span>`;
+                if (tiers.length === 0) {
+                    pillsBox.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Sınıf (${allRecs.length} Öğrenci)</span>`;
                 } else {
-                    const allActive = omrState.activeTierKey === 'all' && !omrState.activeCourseFilter;
                     const tierHtml = tiers.map(t => {
                         const isAct = omrState.activeTierKey === t.key && !omrState.activeCourseFilter;
                         const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
+                        const shortLbl = t.shortName || t.label.replace(/\s*Kulvarı$/i, '');
                         const activeCls = t.isStars
-                            ? 'bg-amber-500 text-white border-amber-500 shadow-2xs'
-                            : 'bg-indigo-600 text-white border-indigo-600 shadow-2xs';
+                            ? 'bg-amber-500 text-white border-amber-500 shadow-sm ring-1 ring-amber-400/50'
+                            : 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-1 ring-indigo-400/50';
                         const idleCls = t.isStars
                             ? 'bg-amber-50 text-amber-900 border-amber-300 hover:border-amber-400 hover:bg-amber-100/80'
-                            : 'bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/70';
-                        return `<button type="button" onclick="setClassTierFilter('${t.key}')" title="${t.fullTitle}" class="px-2.5 py-1 rounded-lg font-bold border transition ${isAct ? activeCls : idleCls}">${icon} ${t.label} (${t.records.length})</button>`;
+                            : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/60';
+                        const iconWrapCls = isAct
+                            ? 'bg-white/25'
+                            : (t.isStars ? 'bg-amber-200/70' : 'bg-indigo-100/80');
+                        const cntCls = isAct
+                            ? 'bg-white/25 text-white'
+                            : 'bg-slate-100 text-slate-600';
+                        return `<button type="button" onclick="setClassTierFilter('${t.key}')" title="${t.fullTitle}" class="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-xl font-bold border transition ${isAct ? activeCls : idleCls}"><span class="w-6 h-6 rounded-lg ${iconWrapCls} flex items-center justify-center text-sm leading-none shrink-0">${icon}</span><span class="text-[11px] font-extrabold">${shortLbl}</span><span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${cntCls}">${t.records.length}</span></button>`;
                     }).join('');
-                    pillsBox.innerHTML =
-                        `<button type="button" onclick="setClassTierFilter('all')" class="px-2.5 py-1 rounded-lg font-bold border transition ${allActive ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'}">Genel Sıralama (${allRecs.length})</button>` +
-                        tierHtml;
+                    pillsBox.innerHTML = tierHtml;
                 }
             }
 
@@ -12796,9 +12806,9 @@
                 subtitle.textContent = `${selectedCourse} Dersi Sıralaması • ${activeRecs.length} Öğrenci • Ders Ortalaması: ${cAvg} Puan`;
             } else if (viewMode === 'tier' && activeTier) {
                 if (activeTier.isStars) {
-                    subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Yıldız Öğrenci • Tüm Derslerden %100 Tam Başarı (Onur Listesi)`;
+                    subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Yıldız Öğrenci • Sıralama: Başarı Ortalaması → Kazanılan Kredi`;
                 } else {
-                    subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Öğrenci • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Ortalama Puan`;
+                    subtitle.textContent = `${activeTier.fullTitle} • ${activeRecs.length} Öğrenci • Ort: ${classAvg} Puan • Sıralama: Başarı Ortalaması → Kazanılan Kredi`;
                 }
             } else if (viewMode === 'group') {
                 subtitle.textContent = `${activeRecs.length} Öğrenci (${groupCourses.length} Ortak Ders) • Ort. Kredi: ${classCreditAvg} • Sıralama: Kazanılan Kredi → Ortalama Puan`;
@@ -13164,10 +13174,26 @@
                 : 'Açık Lise Deneme Sınavı';
             ctx.fillText(karneSubTitle, m + 62 * scale, 64 * scale);
 
-            ctx.fillStyle = '#e0e7ff';
-            ctx.textAlign = 'right';
-            ctx.font = `600 ${Math.round(8.5 * scale)}px Inter, sans-serif`;
-            ctx.fillText(`Tarih: ${record.dateStr}`, W - m - 14 * scale, 53 * scale);
+            // Belirgin Deneme Tarihi Rozeti (Deneme numarası yerine geçtiği için ilk bakışta net okunur)
+            const dateBadgeW = 104 * scale;
+            const dateBadgeH = 34 * scale;
+            const dateBadgeX = W - m - dateBadgeW - 12 * scale;
+            const dateBadgeY = 37 * scale;
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.2 * scale;
+            ctx.fillRect(dateBadgeX, dateBadgeY, dateBadgeW, dateBadgeH);
+            ctx.strokeRect(dateBadgeX, dateBadgeY, dateBadgeW, dateBadgeH);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fde68a';
+            ctx.font = `700 ${Math.round(6.6 * scale)}px Inter, sans-serif`;
+            ctx.fillText('DENEME TARİHİ', dateBadgeX + dateBadgeW / 2, dateBadgeY + 10.5 * scale);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `800 ${Math.round(11.2 * scale)}px Inter, sans-serif`;
+            ctx.fillText(record.dateStr || '-', dateBadgeX + dateBadgeW / 2, dateBadgeY + 23.5 * scale);
+            ctx.restore();
 
             // 2. Öğrenci Bilgi Şeridi
             let curY = 94 * scale;
@@ -13476,23 +13502,27 @@
                 });
             };
 
-            curY += motH + (isExtraManyCourses ? 9 : (isManyCourses ? 12 : 16)) * scale;
-            ctx.fillStyle = '#334155';
-            ctx.font = `bold ${Math.round((isExtraManyCourses ? 7.8 : 8.2) * scale)}px Inter, sans-serif`;
-            ctx.fillText('SORU BAZLI CEVAP KONTROLÜ (Parantez içindekiler doğru şıktır)', m, curY);
-            curY += (isExtraManyCourses ? 10 : 12) * scale;
-
-            const detFontPx = Math.round((isExtraManyCourses ? 6.7 : (isManyCourses ? 7.1 : 7.8)) * scale);
-            const detLineH = (isExtraManyCourses ? 10.0 : (isManyCourses ? 11.5 : 14)) * scale;
+            const hasAnyDetails = (record.results || []).some(r => Array.isArray(r.details) && r.details.length > 0);
             const overflowDetails = [];
+            if (hasAnyDetails) {
+                curY += motH + (isExtraManyCourses ? 9 : (isManyCourses ? 12 : 16)) * scale;
+                ctx.fillStyle = '#334155';
+                ctx.font = `bold ${Math.round((isExtraManyCourses ? 7.8 : 8.2) * scale)}px Inter, sans-serif`;
+                ctx.fillText('SORU BAZLI CEVAP KONTROLÜ (Parantez içindekiler doğru şıktır)', m, curY);
+                curY += (isExtraManyCourses ? 10 : 12) * scale;
 
-            for (const r of record.results) {
-                if (curY + detLineH > H - 38 * scale) {
-                    overflowDetails.push(r);
-                    continue;
+                const detFontPx = Math.round((isExtraManyCourses ? 6.7 : (isManyCourses ? 7.1 : 7.8)) * scale);
+                const detLineH = (isExtraManyCourses ? 10.0 : (isManyCourses ? 11.5 : 14)) * scale;
+
+                for (const r of record.results) {
+                    if (!Array.isArray(r.details) || r.details.length === 0) continue;
+                    if (curY + detLineH > H - 38 * scale) {
+                        overflowDetails.push(r);
+                        continue;
+                    }
+                    drawDetailRow(ctx, r, curY, detFontPx);
+                    curY += detLineH;
                 }
-                drawDetailRow(ctx, r, curY, detFontPx);
-                curY += detLineH;
             }
 
             drawKarneFooter(ctx);
@@ -13595,7 +13625,7 @@
                 : groups;
 
             const scale = 2.5;
-            const dateStr = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const dateStr = omrState.detectedExamDate || omrState.classRecords[0]?.dateStr || new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const dormTitle = (omrState.classRecords[0]?.dormitoryName || state.dormitoryName || '').trim().toLocaleUpperCase('tr-TR');
 
             let doc = null;
@@ -14062,15 +14092,9 @@
                         const midY = curY + rowH / 2;
                         ctx.textBaseline = 'middle';
                         ctx.textAlign = 'center';
-                        if (isStarsPdf) {
-                            ctx.fillStyle = '#d97706';
-                            ctx.font = `bold ${Math.round(10 * scale)}px Inter, sans-serif`;
-                            ctx.fillText('★', colSira, midY);
-                        } else {
-                            ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
-                            ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
-                            ctx.fillText(String(globalRank), colSira, midY);
-                        }
+                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                        ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(String(globalRank), colSira, midY);
 
                         ctx.textAlign = 'left';
                         ctx.fillStyle = '#0f172a';
@@ -14236,15 +14260,9 @@
                         const midY = curY + rowH / 2;
                         ctx.textBaseline = 'middle';
                         ctx.textAlign = 'center';
-                        if (isStarsPdf) {
-                            ctx.fillStyle = '#d97706';
-                            ctx.font = `bold ${Math.round(10 * scale)}px Inter, sans-serif`;
-                            ctx.fillText('★', colSira, midY);
-                        } else {
-                            ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
-                            ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
-                            ctx.fillText(String(globalRank), colSira, midY);
-                        }
+                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                        ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
+                        ctx.fillText(String(globalRank), colSira, midY);
 
                         ctx.textAlign = 'left';
                         ctx.fillStyle = '#0f172a';
@@ -14283,11 +14301,11 @@
 
             const activeCourse = omrState.activeCourseFilter || '';
             const tiers = getCreditTiers(omrState.classRecords);
-            const activeTier = omrState.activeTierKey !== 'all' ? tiers.find(t => t.key === omrState.activeTierKey) : null;
-            let exportMode = 'overall';
-            let flatRecs = sortClassRecordsFair(omrState.classRecords);
+            const activeTier = (omrState.activeTierKey !== 'all' ? tiers.find(t => t.key === omrState.activeTierKey) : null) || tiers[0] || null;
+            let exportMode = 'tier';
+            let flatRecs = activeTier ? activeTier.records : sortStarsRecords(omrState.classRecords);
             let fileSuffix = '';
-            let toastMsg = 'Sınıf Başarı Sıralaması PDF olarak indirildi!';
+            let toastMsg = 'Kulvar Başarı Sıralaması PDF olarak indirildi!';
 
             if (activeCourse) {
                 exportMode = 'course';
@@ -14297,14 +14315,10 @@
                 toastMsg = `${activeCourse} dersi sıralaması (${flatRecs.length} öğrenci) PDF olarak indirildi!`;
             } else if (activeTier) {
                 exportMode = 'tier';
-                drawOverallSummaryPages(activeTier.records, { customTitle: activeTier.fullTitle });
+                drawOverallSummaryPages(activeTier.records, { customTitle: activeTier.fullTitle, isStars: !!activeTier.isStars });
                 flatRecs = activeTier.records;
                 fileSuffix = ` - ${activeTier.label}`;
-                toastMsg = `${activeTier.label} kulvarı sıralaması (${flatRecs.length} öğrenci) PDF olarak indirildi!`;
-            } else if (omrState.activeGroupKey === 'all' && groups.length > 1) {
-                exportMode = 'overall';
-                drawOverallSummaryPages(omrState.classRecords, { tierChampions: tiers });
-                toastMsg = `Tüm sınıf (${flatRecs.length} öğrenci) tek birleşik sıralama PDF'i olarak indirildi!`;
+                toastMsg = `${activeTier.label} sıralaması (${flatRecs.length} öğrenci) PDF olarak indirildi!`;
             } else {
                 exportMode = 'group';
                 selectedGroups.forEach((g, idx) => drawGroupPages(g, idx, selectedGroups.length));
@@ -15855,9 +15869,11 @@
                 const dormFallback = exam.dormitoryName || state.dormitoryName || '';
 
                 const loaded = exam.records.map((r, idx) => {
+                    const sName = String(r.studentName || `Öğrenci #${idx + 1}`).trim();
                     const rec = {
                         id: `arch_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-                        studentName: String(r.studentName || 'Öğrenci').trim(),
+                        studentName: sName,
+                        isNamed: !/^Öğrenci\s*#\d+$/i.test(sName),
                         dormitoryName: String(r.dormitoryName || dormFallback).trim(),
                         dateStr: examDateStr || r.dateStr || '',
                         pageSignatures: [],
@@ -15866,15 +15882,28 @@
                             const wrong = Number(c.wrong) || 0;
                             const empty = Number(c.empty) || 0;
                             const score = Number(c.score) || 0;
+                            let details = [];
+                            if (typeof c.ans === 'string' && c.ans.trim()) {
+                                const stMap = { c: 'correct', w: 'wrong', i: 'invalid', e: 'empty' };
+                                details = c.ans.split(',').map((tok, qi) => {
+                                    const parts = tok.split('/');
+                                    return {
+                                        q: qi + 1,
+                                        marked: parts[0] || '-',
+                                        trueAns: parts[1] || '-',
+                                        status: stMap[parts[2]] || 'empty'
+                                    };
+                                });
+                            }
                             return {
                                 courseName: String(c.courseName || 'Ders').trim(),
                                 correct,
                                 wrong,
                                 empty,
-                                totalQ: Math.max(10, correct + wrong + empty),
+                                totalQ: Math.max(10, details.length || (correct + wrong + empty)),
                                 score,
                                 passed: score >= 50,
-                                details: []
+                                details
                             };
                         })
                     };
@@ -15974,6 +16003,6 @@
 
     </script>
     <script src="./quiz.js?v=11"></script>
-    <script src="./progress.js?v=7"></script>
+    <script src="./progress.js?v=8"></script>
 </body>
 </html>

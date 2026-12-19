@@ -159,13 +159,24 @@
             if (!r || !Array.isArray(r.results) || r.results.length === 0) continue;
             const results = r.results
                 .filter(x => x && x.courseName)
-                .map(x => ({
-                    courseName: String(x.courseName).trim(),
-                    correct: Number(x.correct) || 0,
-                    wrong: Number(x.wrong) || 0,
-                    empty: Number(x.empty) || 0,
-                    score: Number(x.score) || 0
-                }));
+                .map(x => {
+                    const item = {
+                        courseName: String(x.courseName).trim(),
+                        correct: Number(x.correct) || 0,
+                        wrong: Number(x.wrong) || 0,
+                        empty: Number(x.empty) || 0,
+                        score: Number(x.score) || 0
+                    };
+                    if (typeof x.ans === 'string' && x.ans.trim()) {
+                        item.ans = x.ans.trim();
+                    } else if (Array.isArray(x.details) && x.details.length > 0) {
+                        item.ans = x.details.map(d => {
+                            const st = d.status === 'correct' ? 'c' : (d.status === 'wrong' ? 'w' : (d.status === 'invalid' ? 'i' : 'e'));
+                            return `${d.marked || '-'}/${d.trueAns || '-'}/${st}`;
+                        }).join(',');
+                    }
+                    return item;
+                });
             if (results.length === 0) continue;
             const studentName = String(r.studentName || `Öğrenci #${seq++}`).trim();
             const totalCorrect = results.reduce((s, x) => s + x.correct, 0);
