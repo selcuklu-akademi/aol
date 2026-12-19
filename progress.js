@@ -894,21 +894,24 @@
                 return `<td class="py-2 px-1.5 text-center ${cls}">${sc}</td>`;
             }).join('');
 
-            // Kulvar & derece rozeti (her kulvarın kendi sembolü + ilk 3'e madalya vurgusu)
+            // Kulvar & derece rozeti (her kulvarın kendi sembolü + 50+ barajı aşan ilk 3'e madalya vurgusu)
             let kulvarPill = '';
             if (st.lastTier) {
                 const t = st.lastTier;
                 const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
                 const sName = t.tierShortName || t.tierLabel || 'Kulvar';
-                const tip = t.creditRange ? `${t.tierLabel} (${t.creditRange}) • ${t.rank}./${t.total}` : t.tierLabel;
+                const hasBaraj = (st.lastScore || 0) >= 50;
+                const tip = t.creditRange ? `${t.tierLabel} (${t.creditRange}) • ${t.rank}./${t.total}${!t.isStars && t.rank <= 3 && !hasBaraj ? ' — Madalya için 50+ baraj gerekir' : ''}` : t.tierLabel;
                 if (t.isStars) {
                     kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300/80" title="${esc(tip)}">⭐ Yıldızlar</span>`;
-                } else if (t.rank === 1 && t.total >= 2) {
+                } else if (hasBaraj && t.rank === 1 && t.total >= 2) {
                     kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300" title="${esc(tip)}">🥇 ${icon} ${esc(sName)} 1.</span>`;
-                } else if (t.rank === 2 && t.total >= 3) {
+                } else if (hasBaraj && t.rank === 2 && t.total >= 3) {
                     kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200" title="${esc(tip)}">🥈 ${icon} ${esc(sName)} 2.</span>`;
-                } else if (t.rank === 3 && t.total >= 3) {
+                } else if (hasBaraj && t.rank === 3 && t.total >= 3) {
                     kulvarPill = `<span class="ml-1 inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-50 text-orange-800 border border-orange-200" title="${esc(tip)}">🥉 ${icon} ${esc(sName)} 3.</span>`;
+                } else if (!hasBaraj && t.rank <= 3 && t.total >= 2) {
+                    kulvarPill = `<span class="ml-1 inline-flex items-center text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-50/70 text-amber-800 border border-amber-200/80" title="${esc(tip)}">🎯 ${icon} ${esc(sName)} ${t.rank}. (50+)</span>`;
                 } else {
                     kulvarPill = `<span class="ml-1 inline-flex items-center text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/80" title="${esc(tip)}">${icon} ${esc(sName)}</span>`;
                 }
@@ -966,12 +969,13 @@
         }).sort((a, b) => (b.entries.length - a.entries.length) || ((b.delta ?? -999) - (a.delta ?? -999)) || (b.lastScore - a.lastScore));
     }
 
-    function formatTierShort(tier) {
+    function formatTierShort(tier, score = 50) {
         if (!tier) return '—';
         if (tier.isStars) return '⭐ Yıldızlar (%100)';
         const icon = tier.badgeIcon ? `${tier.badgeIcon} ` : '';
         const name = tier.tierLabel || tier.tierShortName || 'Kulvar';
-        const medal = tier.rank === 1 ? '🥇 ' : (tier.rank === 2 ? '🥈 ' : (tier.rank === 3 ? '🥉 ' : ''));
+        const hasBaraj = Number(score) >= 50;
+        const medal = hasBaraj ? (tier.rank === 1 ? '🥇 ' : (tier.rank === 2 ? '🥈 ' : (tier.rank === 3 ? '🥉 ' : ''))) : '';
         return `${medal}${icon}${name} (${tier.rank}./${tier.total})`;
     }
 
@@ -993,7 +997,7 @@
             const exName = splitExamTitleAndDate(activeExams[i]).name;
             if (t.isStars && !pastStarExam) {
                 pastStarExam = { examName: exName, tier: t, score: st.scoresByExam[i] };
-            } else if (!t.isStars && t.rank <= 3 && t.total >= 3 && (!pastTopRankExam || t.rank < pastTopRankExam.tier.rank)) {
+            } else if (!t.isStars && t.rank <= 3 && t.total >= 3 && (st.scoresByExam[i] || 0) >= 50 && (!pastTopRankExam || t.rank < pastTopRankExam.tier.rank)) {
                 pastTopRankExam = { examName: exName, tier: t, score: st.scoresByExam[i] };
             }
         }
@@ -1019,15 +1023,22 @@
         let body = '';
         let tone = 'blue'; // 'gold' | 'emerald' | 'blue' | 'amber'
 
+        const hasBaraj = (st.lastScore || 0) >= 50;
+        const missingBarajPts = Math.max(1, Math.round(50 - (st.lastScore || 0)));
+
         if (st.diffLast === null) {
             if (lastTier?.isStars) {
                 tone = 'gold';
                 headline = `★ Yıldızlar Onur Listesi'yle Güçlü Başlangıç!`;
                 body = `Tebrikler ${firstName}! Katıldığın bu denemede tüm derslerini geçerek (${st.lastScore} puan) ⭐ Yıldızlar Onur Listesi'ne girdin. Bu harika tempoyu bir sonraki denemede de koruyalım!`;
-            } else if (lastTier && lastTier.rank <= 3 && lastTier.total >= 3) {
+            } else if (lastTier && lastTier.rank <= 3 && lastTier.total >= 3 && hasBaraj) {
                 tone = 'emerald';
                 headline = `${lastTier.tierLabel} Kulvarında İlk 3'tesin!`;
                 body = `Harika başlangıç ${firstName}! ${lastTier.tierLabel} kulvarında ${lastTier.rank}. sırada yer aldın (${st.lastScore} puan). Bir sonraki deneme eklendiğinde puan grafiğin ve gelişim ivmen burada takip edilecek.`;
+            } else if (lastTier && lastTier.rank <= 3 && lastTier.total >= 2 && !hasBaraj) {
+                tone = 'amber';
+                headline = `🎯 ${lastTier.tierLabel} ${lastTier.rank}. Sırada — Baraja Çok Yakın!`;
+                body = `Güzel gayret ${firstName}! ${lastTier.tierLabel} içinde ${lastTier.rank}. sıraya yerleştin (${st.lastScore} puan). Kürsü madalyası için 50 geçme barajına yalnızca ${missingBarajPts} puan kaldı — bir sonraki denemede barajı aşıp madalyanı alabilirsin!`;
             } else {
                 tone = 'blue';
                 headline = `Gelişim Yolculuğun Başladı!`;
@@ -1045,8 +1056,8 @@
             headline = `★ Yıldızlar Onur Listesi'ne Hoş Geldin!`;
             const fromTxt = prevTier ? `Önceki denemede ${prevTier.tierLabel} kulvarında (${prevTier.rank}. sıra) yer alıyordun; ` : '';
             body = `Tebrikler ${firstName}! ${fromTxt}bu denemede puanını ${st.prevScore} → ${st.lastScore} (+${st.diffLast}) yükselterek tüm derslerini geçtin ve ⭐ Yıldızlar Onur Listesi'ne adını yazdırdın!`;
-        } else if (lastTier && !lastTier.isStars && lastTier.rank === 1 && lastTier.total >= 2) {
-            // Kulvar Birincisi — puanı düşmüş olsa bile ÖNCE birinciliğini kutla!
+        } else if (lastTier && !lastTier.isStars && lastTier.rank === 1 && lastTier.total >= 2 && hasBaraj) {
+            // Kulvar Birincisi (50+ barajı aşan) — puanı düşmüş olsa bile ÖNCE birinciliğini kutla!
             tone = 'gold';
             const rangeBit = lastTier.creditRange ? ` (${lastTier.creditRange})` : '';
             headline = `🥇 ${lastTier.tierLabel} Birincisi!`;
@@ -1058,13 +1069,21 @@
                 const pastBit = pastStarExam ? `${pastStarExam.examName} denemesinde ⭐ Yıldızlar Kulvarı'ndaydın ve ` : '';
                 body = `Tebrikler ${firstName}! ${pastBit}bu denemede ${lastTier.tierLabel}${rangeBit} 1.'si oldun! Puanında küçük bir dalgalanma olsa da (${st.prevScore} → ${st.lastScore}) liderliğini korudun — çok yakında yeniden ⭐ Yıldızlar Kulvarı'ndasın!`;
             }
+        } else if (lastTier && !lastTier.isStars && lastTier.rank === 1 && lastTier.total >= 2 && !hasBaraj) {
+            // Kulvarda 1. sırada ama 50 geçme barajı altında: dürüst + motive edici hedef
+            tone = 'amber';
+            const rangeBit = lastTier.creditRange ? ` (${lastTier.creditRange})` : '';
+            headline = `🎯 ${lastTier.tierLabel} 1. Sırada — Baraja Çok Yakın!`;
+            body = `Güzel gayret ${firstName}! ${lastTier.tierLabel}${rangeBit} içinde 1. sırada yer aldın (${st.lastScore} puan). Kürsü madalyası için 50 geçme barajına yalnızca ${missingBarajPts} puan kaldı — bir sonraki denemede barajı aşıp altın madalyanı alabilirsin!`;
         } else if (st.diffLast > 0) {
             tone = 'emerald';
             headline = st.crossedPass
                 ? `🎯 50 Barajını Aştın — Kendi Rekorunu Kırdın!`
                 : (isPersonalBest ? `📈 Kendi Rekorunu Tazeledin (+${st.diffLast} Puan)!` : `📈 Harika Yükseliş (+${st.diffLast} Puan)!`);
             const kulvarBit = (lastTier && lastTier.rank <= 3 && lastTier.total >= 3)
-                ? ` Bu performansla ${lastTier.tierLabel} içinde ${lastTier.rank}. sıraya yerleştin.`
+                ? (hasBaraj
+                    ? ` Bu performansla ${lastTier.tierLabel} içinde ${lastTier.rank}. sıraya yerleştin.`
+                    : ` ${lastTier.tierLabel} içinde ${lastTier.rank}. sıraya yükseldin; kürsü madalyası için 50 barajına yalnızca ${missingBarajPts} puan kaldı!`)
                 : '';
             const courseBit = topCourse ? ` Özellikle ${topCourse.courseName} dersindeki +${topCourse.delta} puanlık sıçraman dikkat çekiyor.` : '';
             body = `Tebrikler ${firstName}! Önceki denemeye göre puanını +${st.diffLast} artırarak ${st.prevScore} → ${st.lastScore} yaptın.${kulvarBit}${courseBit} Bu ivmeyle hedefine adım adım yaklaşıyorsun!`;
@@ -1078,10 +1097,13 @@
         } else {
             // Düşüş yaşayan öğrenciyi kırmadan, kulvar derecesini veya geçmiş başarısını hatırlatarak motive et!
             tone = 'amber';
-            if (lastTier && !lastTier.isStars && lastTier.rank <= 3 && lastTier.total >= 3) {
+            if (lastTier && !lastTier.isStars && lastTier.rank <= 3 && lastTier.total >= 3 && hasBaraj) {
                 const medal = lastTier.rank === 2 ? '🥈' : '🥉';
                 headline = `${medal} ${lastTier.tierLabel} ${lastTier.rank}.'si — Gücün Yerinde!`;
                 body = `Tebrikler ${firstName}! Puanında küçük bir dalgalanma olsa da (${st.prevScore} → ${st.lastScore}) ${lastTier.tierLabel} içinde ${lastTier.rank}. sırada yer aldın. Eksik 1-2 konuya göz atıp bir sonraki denemede rekorunu yeniden kırabilirsin!`;
+            } else if (lastTier && !lastTier.isStars && lastTier.rank <= 3 && lastTier.total >= 2 && !hasBaraj) {
+                headline = `🎯 ${lastTier.tierLabel} ${lastTier.rank}. Sırada — Hedef 50+ Barajı!`;
+                body = `${firstName}, ${lastTier.tierLabel} içinde ${lastTier.rank}. sırada yer aldın (${st.prevScore} → ${st.lastScore}). Kürsü madalyası için 50 geçme barajına yalnızca ${missingBarajPts} puan var — eksik 1-2 konuya kısa bir tekrarla bir sonraki denemede barajı aşabilirsin!`;
             } else if (pastStarExam) {
                 headline = `💪 Potansiyelini Kanıtladın — Yeniden Yıldızlar'a!`;
                 body = `Unutma ${firstName}: ${pastStarExam.examName} denemesinde ⭐ Yıldızlar Kulvarı'ndaydın! Bu denemede puanın biraz gerilese de (${st.prevScore} → ${st.lastScore}) o güce sahip olduğunu zaten gösterdin. Küçük bir tekrarla yeniden zirveye dönebilirsin.`;
@@ -1297,7 +1319,8 @@
 
         // Sağ tarafta yan yana rozetler: Kulvar / Yıldızlar + Puan Değişimi
         let rightCursor = W - m - 10 * scale;
-        const isTop3Kulvar = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 2);
+        const karneHasBaraj = (st.lastScore || 0) >= 50;
+        const isTop3Kulvar = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 2 && karneHasBaraj);
         if (st.diffLast !== null) {
             const softDip = st.diffLast < 0 && (st.lastTier?.isStars || isTop3Kulvar);
             const diffLbl = st.diffLast > 0
@@ -1322,8 +1345,9 @@
         }
 
         if (st.lastTier) {
-            const isFirst = !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2;
-            const isPodium = !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 3;
+            const isFirst = !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2 && karneHasBaraj;
+            const isPodium = !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 3 && karneHasBaraj;
+            const isBarajTarget = !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 2 && !karneHasBaraj;
             const kIcon = st.lastTier.badgeIcon ? `${st.lastTier.badgeIcon} ` : '';
             const tLbl = st.lastTier.isStars
                 ? '⭐ YILDIZLAR ONUR LİSTESİ (%100)'
@@ -1331,18 +1355,20 @@
                     ? `🥇 ${kIcon}${st.lastTier.tierLabel} 1.'si`
                     : (isPodium
                         ? `${st.lastTier.rank === 2 ? '🥈' : '🥉'} ${kIcon}${st.lastTier.tierLabel} ${st.lastTier.rank}.'si`
-                        : `${kIcon}${st.lastTier.tierLabel} • ${st.lastTier.rank}./${st.lastTier.total}`));
+                        : (isBarajTarget
+                            ? `🎯 ${kIcon}${st.lastTier.tierLabel} ${st.lastTier.rank}. (Hedef 50+)`
+                            : `${kIcon}${st.lastTier.tierLabel} • ${st.lastTier.rank}./${st.lastTier.total}`)));
             ctx.font = `800 ${Math.round(8.1 * scale)}px "Segoe UI", Arial, sans-serif`;
             const tw = ctx.measureText(tLbl).width + 18 * scale;
             const tx = rightCursor - tw;
             drawRoundedRect(ctx, tx, curY + 10 * scale, tw, 22 * scale, 11 * scale);
             const goldStyle = st.lastTier.isStars || isFirst;
-            ctx.fillStyle = goldStyle ? '#fef3c7' : (isPodium ? '#e0f2fe' : '#dbeafe');
+            ctx.fillStyle = goldStyle ? '#fef3c7' : (isBarajTarget ? '#fff7ed' : (isPodium ? '#e0f2fe' : '#dbeafe'));
             ctx.fill();
-            ctx.strokeStyle = goldStyle ? '#f59e0b' : (isPodium ? '#38bdf8' : '#93c5fd');
+            ctx.strokeStyle = goldStyle ? '#f59e0b' : (isBarajTarget ? '#fdba74' : (isPodium ? '#38bdf8' : '#93c5fd'));
             ctx.lineWidth = 1 * scale;
             ctx.stroke();
-            ctx.fillStyle = goldStyle ? '#92400e' : (isPodium ? '#0369a1' : '#1d4ed8');
+            ctx.fillStyle = goldStyle ? '#92400e' : (isBarajTarget ? '#9a3412' : (isPodium ? '#0369a1' : '#1d4ed8'));
             ctx.textAlign = 'center';
             ctx.fillText(tLbl, tx + tw / 2, curY + 21 * scale);
         }
@@ -1356,11 +1382,14 @@
         const tcNow = lastRec ? (lastRec.totalCredits || 0) : 0;
         const ecPrev = prevRec ? (prevRec.earnedCredits || 0) : null;
         const ecDelta = ecPrev !== null ? (ecNow - ecPrev) : null;
-        const isFirstPlace = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2);
+        const isFirstPlace = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank === 1 && st.lastTier.total >= 2 && karneHasBaraj);
+        const isTop3BarajTarget = !!(st.lastTier && !st.lastTier.isStars && st.lastTier.rank <= 3 && st.lastTier.total >= 2 && !karneHasBaraj);
         const kIconSub = st.lastTier?.badgeIcon ? `${st.lastTier.badgeIcon} ` : '';
         const kulvarSub = st.lastTier?.isStars
             ? 'Tüm dersler geçildi'
-            : `${kIconSub}${[st.lastTier?.tierShortName || st.lastTier?.tierLabel, st.lastTier?.creditRange].filter(Boolean).join(' • ') || 'Kredi kulvarı'}`;
+            : (isTop3BarajTarget
+                ? `Madalya için 50+ baraj hedefi`
+                : `${kIconSub}${[st.lastTier?.tierShortName || st.lastTier?.tierLabel, st.lastTier?.creditRange].filter(Boolean).join(' • ') || 'Kredi kulvarı'}`);
 
         const kpis = [
             {
@@ -1382,12 +1411,12 @@
                 bg: '#eef2ff', border: '#c7d2fe', color: '#3730a3'
             },
             {
-                label: isFirstPlace ? 'KULVAR BİRİNCİSİ' : 'GÜNCEL KULVAR',
-                val: st.lastTier?.isStars ? '★ Yıldızlar' : (st.lastTier ? `${isFirstPlace ? '🥇 ' : ''}${st.lastTier.rank}. / ${st.lastTier.total}` : '—'),
+                label: isFirstPlace ? 'KULVAR BİRİNCİSİ' : (isTop3BarajTarget ? 'BARAJ HEDEFİ (50+)' : 'GÜNCEL KULVAR'),
+                val: st.lastTier?.isStars ? '★ Yıldızlar' : (st.lastTier ? `${isFirstPlace ? '🥇 ' : (isTop3BarajTarget ? '🎯 ' : '')}${st.lastTier.rank}. / ${st.lastTier.total}` : '—'),
                 sub: kulvarSub,
-                bg: (st.lastTier?.isStars || isFirstPlace) ? '#fffbeb' : '#f8fafc',
-                border: (st.lastTier?.isStars || isFirstPlace) ? '#fcd34d' : '#cbd5e1',
-                color: (st.lastTier?.isStars || isFirstPlace) ? '#b45309' : '#0f172a'
+                bg: (st.lastTier?.isStars || isFirstPlace) ? '#fffbeb' : (isTop3BarajTarget ? '#fff7ed' : '#f8fafc'),
+                border: (st.lastTier?.isStars || isFirstPlace) ? '#fcd34d' : (isTop3BarajTarget ? '#fdba74' : '#cbd5e1'),
+                color: (st.lastTier?.isStars || isFirstPlace) ? '#b45309' : (isTop3BarajTarget ? '#9a3412' : '#0f172a')
             }
         ];
 
@@ -1546,11 +1575,12 @@
                 ctx.fillText(`${rec.earnedCredits || 0} / ${rec.totalCredits || 0}`, m + 266 * scale, midY);
 
                 const tierIcon = tier?.badgeIcon ? `${tier.badgeIcon} ` : '';
-                const tierMedal = !tier?.isStars && tier?.rank === 1 ? '🥇 ' : (!tier?.isStars && tier?.rank === 2 ? '🥈 ' : (!tier?.isStars && tier?.rank === 3 ? '🥉 ' : ''));
+                const rowHasBaraj = (rec.avgScore || 0) >= 50;
+                const tierMedal = (rowHasBaraj && !tier?.isStars) ? (tier?.rank === 1 ? '🥇 ' : (tier?.rank === 2 ? '🥈 ' : (tier?.rank === 3 ? '🥉 ' : ''))) : '';
                 const tierTxt = tier?.isStars
                     ? '⭐ Yıldızlar (%100)'
                     : (tier ? `${tierMedal}${tierIcon}${tier.tierShortName || tier.tierLabel} (${tier.rank}./${tier.total})` : '—');
-                ctx.fillStyle = (tier?.isStars || tier?.rank === 1) ? '#b45309' : '#1d4ed8';
+                ctx.fillStyle = (tier?.isStars || (rowHasBaraj && tier?.rank === 1)) ? '#b45309' : '#1d4ed8';
                 ctx.font = `700 ${Math.round(7.3 * scale)}px "Segoe UI", Arial, sans-serif`;
                 ctx.fillText(tierTxt.slice(0, 32), m + 384 * scale, midY);
 
@@ -1810,7 +1840,7 @@
                 return `• ${lbl}: *${st.scoresByExam[i] !== null ? st.scoresByExam[i] + ' Puan' : 'Katılmadı'}*`;
             }),
             st.diffLast !== null ? `\nSon Değişim: *${st.diffLast > 0 ? '▲ +' + st.diffLast : (st.diffLast < 0 ? '▼ ' + st.diffLast : 'Sabit')} Puan*` : '',
-            st.lastTier ? `Kulvar: *${formatTierShort(st.lastTier)}*` : '',
+            st.lastTier ? `Kulvar: *${formatTierShort(st.lastTier, st.lastScore)}*` : '',
             `\n💬 ${mot.body}`,
             mot.smallGoalNote ? `\n${mot.smallGoalNote}` : ''
         ].filter(Boolean).join('\n');
@@ -2143,6 +2173,7 @@
                     const t = st.lastTier;
                     const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
                     const sName = (t.tierShortName || t.tierLabel || 'Kulvar').slice(0, 11);
+                    const hasBaraj = (st.lastScore || 0) >= 50;
                     let kTxt = `${icon} ${sName}`;
                     let kBg = '#f1f5f9';
                     let kFg = '#475569';
@@ -2150,17 +2181,21 @@
                         kTxt = '⭐ Yıldızlar';
                         kBg = '#fef3c7';
                         kFg = '#92400e';
-                    } else if (t.rank === 1 && t.total >= 2) {
+                    } else if (hasBaraj && t.rank === 1 && t.total >= 2) {
                         kTxt = `🥇 ${icon} ${sName} 1.`;
                         kBg = '#fef3c7';
                         kFg = '#92400e';
-                    } else if (t.rank === 2 && t.total >= 3) {
+                    } else if (hasBaraj && t.rank === 2 && t.total >= 3) {
                         kTxt = `🥈 ${icon} ${sName} 2.`;
                         kBg = '#e0f2fe';
                         kFg = '#0369a1';
-                    } else if (t.rank === 3 && t.total >= 3) {
+                    } else if (hasBaraj && t.rank === 3 && t.total >= 3) {
                         kTxt = `🥉 ${icon} ${sName} 3.`;
                         kBg = '#ffedd5';
+                        kFg = '#9a3412';
+                    } else if (!hasBaraj && t.rank <= 3 && t.total >= 2) {
+                        kTxt = `🎯 ${icon} ${sName} ${t.rank}.`;
+                        kBg = '#fff7ed';
                         kFg = '#9a3412';
                     }
                     const kpW = Math.min(colKulvarW - 6 * scale, Math.max(54 * scale, (kTxt.length * 4.6 + 10) * scale));
@@ -2474,7 +2509,10 @@
             const avgK = sortedSt.length > 0 ? Number((sortedSt.reduce((s, x) => s + x.lastScore, 0) / sortedSt.length).toFixed(1)) : 0;
             const top3 = k.isStars
                 ? sortedSt.slice(0, 5).map(x => `${x.studentName} (${x.lastScore})`).join(', ')
-                : sortedSt.slice(0, 3).map((x, idx) => `${idx === 0 ? '🥇' : (idx === 1 ? '🥈' : '🥉')} ${x.studentName} (${x.lastScore})`).join(' • ');
+                : sortedSt.slice(0, 3).map((x, idx) => {
+                    const m = (x.lastScore || 0) >= 50 ? (idx === 0 ? '🥇' : (idx === 1 ? '🥈' : '🥉')) : `🎯 ${idx + 1}.`;
+                    return `${m} ${x.studentName} (${x.lastScore})`;
+                }).join(' • ');
             aoaK.push([`${k.icon} ${k.label}`, k.creditRange || '—', sortedSt.length, avgK, top3 || '—']);
         });
         const wsK = XLSX.utils.aoa_to_sheet(aoaK);
@@ -2735,7 +2773,7 @@
                     return `• ${lbl}: *${st.scoresByExam[i] !== null ? st.scoresByExam[i] + ' Puan' : 'Katılmadı'}*`;
                 }),
                 st.diffLast !== null ? `\nSon Değişim: *${st.diffLast > 0 ? '▲ +' + st.diffLast : (st.diffLast < 0 ? '▼ ' + st.diffLast : 'Sabit')} Puan*` : '',
-                st.lastTier ? `Kulvar: *${formatTierShort(st.lastTier)}*` : '',
+                st.lastTier ? `Kulvar: *${formatTierShort(st.lastTier, st.lastScore)}*` : '',
                 `\n💬 ${mot.body}`,
                 mot.smallGoalNote ? `\n${mot.smallGoalNote}` : ''
             ].filter(Boolean).join('\n');

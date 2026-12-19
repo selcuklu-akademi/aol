@@ -13119,17 +13119,24 @@
                         const crPct = champ.totalCredits > 0 ? Math.round((champ.earnedCredits / champ.totalCredits) * 100) : 0;
                         const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
                         const nextKey = t.key;
+                        const champEligible = (champ.avgScore || 0) >= 50;
                         const midHtml = t.isStars
                             ? `<div class="text-xs font-extrabold truncate flex items-center gap-1 text-amber-900"><span>★</span><span class="truncate">Onur Listesi • Tam Başarı</span></div>
                                <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
                                    <span>Tüm dersleri geçenler</span>
                                    <span class="font-extrabold">%100</span>
                                </div>`
-                            : `<div class="text-xs font-extrabold truncate flex items-center gap-1"><span>🥇</span><span class="truncate">${champ.studentName}</span></div>
-                               <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
-                                   <span>${champ.earnedCredits}/${champ.totalCredits} Kredi (%${crPct})</span>
-                                   <span class="font-extrabold">Ort: ${champ.avgScore}</span>
-                               </div>`;
+                            : (champEligible
+                                ? `<div class="text-xs font-extrabold truncate flex items-center gap-1"><span>🥇</span><span class="truncate">${champ.studentName}</span></div>
+                                   <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
+                                       <span>${champ.earnedCredits}/${champ.totalCredits} Kredi (%${crPct})</span>
+                                       <span class="font-extrabold">Ort: ${champ.avgScore}</span>
+                                   </div>`
+                                : `<div class="text-xs font-extrabold truncate flex items-center gap-1" title="Madalya için 50+ ortalama barajı gerekir"><span>🎯</span><span class="truncate">${champ.studentName}</span></div>
+                                   <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
+                                       <span>Baraja en yakın</span>
+                                       <span class="font-extrabold text-amber-700">Ort: ${champ.avgScore} • Hedef 50+</span>
+                                   </div>`);
                         return `<button type="button" onclick="setClassTierFilter('${nextKey}')" title="${t.fullTitle} (Filtrelemek için tıklayın)" class="text-left p-2.5 rounded-xl border bg-gradient-to-br ${st.wrap} ${isAct ? st.active : 'hover:shadow-xs'} transition flex flex-col justify-between gap-1">
                             <div class="flex items-center justify-between gap-1.5">
                                 <span class="text-[10.5px] font-extrabold tracking-tight truncate">${icon} ${t.label}</span>
@@ -13163,9 +13170,9 @@
                 `;
                 tbody.innerHTML = activeRecs.map((rec, i) => {
                     const rank = i + 1;
-                    const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`));
                     const cr = rec.results.find(r => r.courseName === selectedCourse);
                     const passed = cr.score >= 50;
+                    const medal = (passed && rank === 1) ? '🥇' : ((passed && rank === 2) ? '🥈' : ((passed && rank === 3) ? '🥉' : (rank <= 3 ? `<span title="Madalya için 50+ geçme barajı gerekir">${rank}.</span>` : `${rank}.`)));
                     const isUnnamed = !rec.isNamed || /^Öğrenci\s*#\d+$/i.test(rec.studentName || '');
                     const nameActionHtml = isUnnamed
                         ? `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Bu kağıt isimsiz okundu — tıklayıp öğrenci adını yazın" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition">✎ İsimsiz • Ad Girin</button>`
@@ -13207,9 +13214,10 @@
                 `;
                 tbody.innerHTML = activeRecs.map((rec, i) => {
                     const rank = i + 1;
+                    const medalEligible = (rec.avgScore || 0) >= 50;
                     const medal = isStarsView
                         ? `<span class="text-amber-500 text-base leading-none" title="Tam Başarı — Yıldızlar Onur Listesi">★</span>`
-                        : (rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`)));
+                        : (medalEligible && rank === 1 ? '🥇' : (medalEligible && rank === 2 ? '🥈' : (medalEligible && rank === 3 ? '🥉' : (rank <= 3 ? `<span title="Madalya için 50+ ortalama barajı gerekir">${rank}.</span>` : `${rank}.`))));
                     const scoreCls = rec.avgScore >= 60 ? 'text-emerald-700' : (rec.avgScore >= 50 ? 'text-blue-700' : 'text-rose-600');
                     const passPct = rec.totalCourses > 0 ? Math.round((rec.passedCount / rec.totalCourses) * 100) : 0;
                     const ec = rec.earnedCredits || 0;
@@ -13266,7 +13274,8 @@
                 `;
                 tbody.innerHTML = activeRecs.map((rec, i) => {
                     const rank = i + 1;
-                    const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}.`));
+                    const medalEligible = (rec.avgScore || 0) >= 50;
+                    const medal = (medalEligible && rank === 1) ? '🥇' : ((medalEligible && rank === 2) ? '🥈' : ((medalEligible && rank === 3) ? '🥉' : (rank <= 3 ? `<span title="Madalya için 50+ ortalama barajı gerekir">${rank}.</span>` : `${rank}.`)));
                     const scoreCls = rec.avgScore >= 60 ? 'text-emerald-700' : (rec.avgScore >= 50 ? 'text-blue-700' : 'text-rose-600');
                     const ec = rec.earnedCredits || 0;
                     const tc = rec.totalCredits || 0;
@@ -13459,20 +13468,33 @@
             ctx.font = `800 ${Math.round(13 * scale)}px Inter, sans-serif`;
             ctx.fillText(record.studentName, m + 12 * scale, curY + 29 * scale);
 
+            const recAvgNum = Number(record.avgScore) || 0;
+            const karneHasBaraj = recAvgNum >= 50;
             if (rankInfo && (rankInfo.isStars || rankInfo.total > 1)) {
-                const badgeText = rankInfo.isStars
-                    ? '★ YILDIZLAR ONUR LİSTESİ (%100)'
-                    : (rankInfo.tierLabel
-                        ? `${rankInfo.rank === 1 ? '🥇 ' : ''}${rankInfo.tierLabel}: ${rankInfo.rank} / ${rankInfo.total}`
-                        : `Sınıf Sıralaması: ${rankInfo.rank} / ${rankInfo.total}`);
-                ctx.font = `bold ${Math.round(9.2 * scale)}px Inter, sans-serif`;
+                let badgeText = '';
+                if (rankInfo.isStars) {
+                    badgeText = '★ YILDIZLAR ONUR LİSTESİ (%100)';
+                } else if (rankInfo.tierLabel) {
+                    if (rankInfo.rank <= 3 && karneHasBaraj) {
+                        const mIcon = rankInfo.rank === 1 ? '🥇 ' : (rankInfo.rank === 2 ? '🥈 ' : '🥉 ');
+                        badgeText = `${mIcon}${rankInfo.tierLabel}: ${rankInfo.rank} / ${rankInfo.total}`;
+                    } else if (rankInfo.rank <= 3 && !karneHasBaraj) {
+                        badgeText = `🎯 ${rankInfo.tierLabel}: ${rankInfo.rank} / ${rankInfo.total} (Hedef 50+)`;
+                    } else {
+                        badgeText = `${rankInfo.tierLabel}: ${rankInfo.rank} / ${rankInfo.total}`;
+                    }
+                } else {
+                    badgeText = `Sınıf Sıralaması: ${rankInfo.rank} / ${rankInfo.total}`;
+                }
+                ctx.font = `bold ${Math.round(9.0 * scale)}px Inter, sans-serif`;
                 const bw = ctx.measureText(badgeText).width + 20 * scale;
                 const bx = W - m - 12 * scale - bw;
-                ctx.fillStyle = rankInfo.isStars ? '#fef3c7' : '#dbeafe';
+                const isBarajTargetBadge = !rankInfo.isStars && rankInfo.rank <= 3 && !karneHasBaraj;
+                ctx.fillStyle = rankInfo.isStars ? '#fef3c7' : (isBarajTargetBadge ? '#fff7ed' : '#dbeafe');
                 ctx.fillRect(bx, curY + 10 * scale, bw, 22 * scale);
-                ctx.strokeStyle = rankInfo.isStars ? '#f59e0b' : '#93c5fd';
+                ctx.strokeStyle = rankInfo.isStars ? '#f59e0b' : (isBarajTargetBadge ? '#fdba74' : '#93c5fd');
                 ctx.strokeRect(bx, curY + 10 * scale, bw, 22 * scale);
-                ctx.fillStyle = rankInfo.isStars ? '#92400e' : '#1d4ed8';
+                ctx.fillStyle = rankInfo.isStars ? '#92400e' : (isBarajTargetBadge ? '#9a3412' : '#1d4ed8');
                 ctx.textAlign = 'center';
                 ctx.fillText(badgeText, bx + bw / 2, curY + 21 * scale);
             }
@@ -13674,11 +13696,17 @@
 
             // 6. Motive Edici Değerlendirme Kutusu (Dinamik yükseklik)
             curY += boxH + (isExtraManyCourses ? 8 : (isManyCourses ? 10 : 14)) * scale;
+            let karneMotivationText = analysis.motivation;
+            if (rankInfo && !rankInfo.isStars && rankInfo.rank <= 3 && recAvgNum < 50) {
+                const missingPts = Math.max(1, Math.round(50 - recAvgNum));
+                const tierNm = rankInfo.tierLabel || 'kulvarında';
+                karneMotivationText += ` ${tierNm} içinde ${rankInfo.rank}. sırada yer aldın; kürsü madalyası için 50 geçme barajına yalnızca ${missingPts} puan kaldı — bir sonraki denemede barajı aşıp madalyanı alabilirsin!`;
+            }
             const motBodyFont = `600 ${Math.round((isExtraManyCourses ? 8.0 : 8.6) * scale)}px Inter, sans-serif`;
             const motTextTopOff = (isExtraManyCourses ? 21 : 25) * scale;
             const motLineH = (isExtraManyCourses ? 11.2 : 12.6) * scale;
             ctx.font = motBodyFont;
-            const motLines = measureWrappedLines(ctx, analysis.motivation, contentW - 24 * scale);
+            const motLines = measureWrappedLines(ctx, karneMotivationText, contentW - 24 * scale);
             const minMotH = (isExtraManyCourses ? 44 : (isManyCourses ? 48 : 58)) * scale;
             const motH = Math.max(minMotH, motTextTopOff + motLines * motLineH + 9 * scale);
             ctx.fillStyle = '#eff6ff';
@@ -13691,7 +13719,7 @@
             ctx.fillText('DEĞERLENDİRME VE TAVSİYE', m + 12 * scale, curY + (isExtraManyCourses ? 8 : 9) * scale);
             ctx.fillStyle = '#1e3a8a';
             ctx.font = motBodyFont;
-            drawWrappedCanvasText(ctx, analysis.motivation, m + 12 * scale, curY + motTextTopOff, contentW - 24 * scale, motLineH);
+            drawWrappedCanvasText(ctx, karneMotivationText, m + 12 * scale, curY + motTextTopOff, contentW - 24 * scale, motLineH);
 
             // 7. Soru Bazlı Cevap Detayı (16 derse kadar tek A4'e sığar; taşan dersler otomatik 2. sayfaya devam eder)
             const drawKarneFooter = (fCtx) => {
@@ -14282,14 +14310,15 @@
                                     ctx.font = `700 ${Math.round((isDense ? 6.0 : 6.8) * scale)}px Inter, sans-serif`;
                                     ctx.fillText('Tüm Derslerden %100', tx + colW / 2, curY + 27 * scale);
                                 } else {
+                                    const champOk = (champ.avgScore || 0) >= 50;
                                     ctx.fillStyle = '#0f172a';
                                     ctx.font = `800 ${Math.round((isDense ? 7.2 : 8.2) * scale)}px Inter, sans-serif`;
                                     const maxCh = isDense ? 17 : 22;
                                     const cName = champ.studentName.length > maxCh ? champ.studentName.slice(0, maxCh - 1) + '…' : champ.studentName;
                                     ctx.fillText(cName, tx + colW / 2, curY + 16 * scale);
-                                    ctx.fillStyle = '#047857';
+                                    ctx.fillStyle = champOk ? '#047857' : '#b45309';
                                     ctx.font = `700 ${Math.round((isDense ? 6.0 : 6.8) * scale)}px Inter, sans-serif`;
-                                    ctx.fillText(`${champ.earnedCredits}/${champ.totalCredits} Kr • Ort: ${champ.avgScore}`, tx + colW / 2, curY + 27 * scale);
+                                    ctx.fillText(champOk ? `${champ.earnedCredits}/${champ.totalCredits} Kr • Ort: ${champ.avgScore}` : `Ort: ${champ.avgScore} • Hedef 50+`, tx + colW / 2, curY + 27 * scale);
                                 }
                             });
                             curY += bandH + 10 * scale;
@@ -14339,7 +14368,7 @@
                         const midY = curY + rowH / 2;
                         ctx.textBaseline = 'middle';
                         ctx.textAlign = 'center';
-                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                        ctx.fillStyle = (globalRank <= 3 && (rec.avgScore || 0) >= 50) ? '#b45309' : '#334155';
                         ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
                         ctx.fillText(String(globalRank), colSira, midY);
 
@@ -14618,7 +14647,7 @@
                         const midY = curY + rowH / 2;
                         ctx.textBaseline = 'middle';
                         ctx.textAlign = 'center';
-                        ctx.fillStyle = globalRank <= 3 ? '#b45309' : '#334155';
+                        ctx.fillStyle = (globalRank <= 3 && passed) ? '#b45309' : '#334155';
                         ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
                         ctx.fillText(String(globalRank), colSira, midY);
 
@@ -16373,6 +16402,6 @@
 
     </script>
     <script src="./quiz.js?v=11"></script>
-    <script src="./progress.js?v=9"></script>
+    <script src="./progress.js?v=10"></script>
 </body>
 </html>
