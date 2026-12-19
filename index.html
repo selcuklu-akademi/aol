@@ -1108,9 +1108,14 @@
                             <div id="omr-class-group-pills" class="flex flex-wrap items-center gap-1.5"></div>
                             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                                 <span class="text-slate-500 font-semibold">Derse Göre:</span>
-                                <select id="omr-course-filter-select" class="text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500">
-                                    <option value="">Tüm Dersler</option>
-                                </select>
+                                <div id="omr-course-combo" class="relative">
+                                    <div class="flex items-center bg-slate-50 border border-slate-200 focus-within:border-blue-500 focus-within:bg-white rounded-lg overflow-hidden transition">
+                                        <input type="text" id="omr-course-search-input" autocomplete="off" placeholder="Ders ara (örn. mat)..." class="w-40 sm:w-44 text-[11px] font-semibold text-slate-700 bg-transparent px-2 py-1 focus:outline-none">
+                                        <button type="button" id="btn-omr-course-clear" class="hidden px-1.5 py-1 text-slate-400 hover:text-rose-600 font-bold text-xs leading-none" title="Ders filtresini temizle">×</button>
+                                        <button type="button" id="btn-omr-course-toggle" class="px-1.5 py-1 text-slate-400 hover:text-slate-700 text-[10px] leading-none border-l border-slate-200" title="Tüm dersleri göster">▾</button>
+                                    </div>
+                                    <div id="omr-course-dropdown" class="hidden absolute right-0 top-full mt-1 w-60 max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1 text-[11px]"></div>
+                                </div>
                                 <button type="button" id="btn-omr-course-quick-pdf" class="hidden px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] transition flex items-center gap-1 shadow-2xs" title="Seçili dersin sıralamasını PDF olarak indir">
                                     <i data-lucide="download" class="w-3 h-3 text-amber-300"></i>
                                     <span id="omr-course-quick-pdf-lbl">Ders PDF</span>
@@ -10743,28 +10748,62 @@
             if (list.length === 0) return [];
             const out = [];
 
-            // 1. ⭐ Yıldızlar Kulvarı: Girdiği tüm dersleri geçenler (%100 Tam Başarı)
-            const stars = list.filter(r => (r.totalCourses || 0) > 0 && (r.passedCount || 0) === (r.totalCourses || 0));
-            const rest = list.filter(r => !((r.totalCourses || 0) > 0 && (r.passedCount || 0) === (r.totalCourses || 0)));
+            // 1. ⭐ Yıldızlar Kulvarı (%25 Zirve Korumalı Dinamik Eşik):
+            //    Normal sınavlarda tüm derslerini geçen herkes Yıldızlar'dadır.
+            //    Çok başarılı/kalabalık yurtlarda %100 geçenler sınıfın %25'ini aşarsa çıta otomatik (75/80/85/90/95+) yükselir;
+            //    altında kalan %100'lükler kendi kredi kulvarlarında ✓ %100 onur rozetiyle yarışır.
+            const allPassed = sortStarsRecords(list.filter(r => (r.totalCourses || 0) > 0 && (r.passedCount || 0) === (r.totalCourses || 0)));
+            const maxStarQuota = Math.max(8, Math.round(list.length * 0.25));
+            let stars = allPassed;
+            let starsCutoff = null;
+
+            if (allPassed.length > maxStarQuota && list.length >= 16) {
+                const thresholds = [75, 80, 85, 90, 95];
+                let picked = null;
+                for (const th of thresholds) {
+                    const cand = allPassed.filter(r => (r.avgScore || 0) >= th);
+                    if (cand.length <= maxStarQuota && cand.length >= 3) {
+                        picked = { list: cand, cutoff: th };
+                        break;
+                    }
+                }
+                if (picked) {
+                    stars = picked.list;
+                    starsCutoff = picked.cutoff;
+                } else {
+                    stars = allPassed.slice(0, maxStarQuota);
+                    starsCutoff = stars[stars.length - 1]?.avgScore || 90;
+                }
+            }
+
+            const starIds = new Set(stars.map(r => r.id || r.key || r.studentName));
+            const rest = list.filter(r => !starIds.has(r.id || r.key || r.studentName));
 
             if (stars.length > 0) {
+                const starRange = starsCutoff
+                    ? `%100 & ${starsCutoff}+ Puan`
+                    : 'Tüm Dersler • %100';
+                const starTitle = starsCutoff
+                    ? `⭐ Yıldızlar Kulvarı — %100 Geçme & ${starsCutoff}+ Üstün Başarı`
+                    : '⭐ Yıldızlar Kulvarı — Tüm Derslerini Geçenler (%100 Başarı)';
                 out.push({
                     key: 'tier_stars',
                     isStars: true,
+                    starsCutoff,
                     badgeIcon: '⭐',
                     theme: 'amber',
                     label: 'Yıldızlar Kulvarı',
                     shortName: 'Yıldızlar',
-                    creditRange: 'Tüm Dersler • %100',
-                    motto: 'Girdiği tüm dersleri geçenler',
-                    fullTitle: '⭐ Yıldızlar Kulvarı — Tüm Derslerini Geçenler (%100 Başarı)',
+                    creditRange: starRange,
+                    motto: starsCutoff ? `%100 geçen ${starsCutoff}+ üstün başarı` : 'Girdiği tüm dersleri geçenler',
+                    fullTitle: starTitle,
                     records: sortStarsRecords(stars)
                 });
             }
 
             if (rest.length === 0) return out;
 
-            // 2. Kalan öğrenciler için öğrenci sayısına ve kredi dağılımına göre dinamik dengeli kulvarlar (1–6 kulvar)
+            // 2. Gerçek Veri Odaklı Dinamik Kulvar Kümelemesi (sabit kişi eşiği yok; dağılıma göre en ideal K'yı seçer)
             const byCredit = new Map();
             for (const r of rest) {
                 const tc = Number(r.totalCredits) || 0;
@@ -10778,17 +10817,79 @@
             const maxCr = creditGroupsDesc[0]?.credit || 0;
             const minCr = creditGroupsDesc[creditGroupsDesc.length - 1]?.credit || 0;
 
-            let targetK = 1;
-            if (maxCr - minCr > 3) {
-                if (rest.length >= 85) targetK = 6;
-                else if (rest.length >= 45) targetK = 5;
-                else if (rest.length >= 32) targetK = 4;
-                else if (rest.length >= 20) targetK = 3;
-                else if (rest.length >= 10) targetK = 2;
-            }
-            targetK = Math.min(targetK, creditGroupsDesc.length);
+            const chooseBestDynamicPartition = (groupsDesc, totalCount, isScoreMode = false) => {
+                const maxK = Math.min(6, groupsDesc.length, Math.max(1, Math.floor(totalCount / 6)));
+                if (maxK <= 1) return partitionCreditsBalanced(groupsDesc, 1);
 
-            const buckets = partitionCreditsBalanced(creditGroupsDesc, targetK);
+                const idealMin = 8;
+                const idealMax = 15;
+                let bestBuckets = null;
+                let bestScore = Infinity;
+
+                for (let k = 2; k <= maxK; k++) {
+                    const cand = partitionCreditsBalanced(groupsDesc, k);
+                    const sizes = cand.map(b => b.reduce((s, g) => s + g.records.length, 0));
+                    const meanSize = totalCount / k;
+
+                    // 1) Kişi sayısı dengesi ve ideal kulvar büyüklüğü (8–15 kişi)
+                    let sizePenalty = 0;
+                    for (const sz of sizes) {
+                        if (sz < 5) sizePenalty += (5 - sz) * 18;
+                        else if (sz < idealMin) sizePenalty += (idealMin - sz) * 2.5;
+                        else if (sz > idealMax) sizePenalty += (sz - idealMax) * 3.0;
+                        sizePenalty += Math.pow((sz - meanSize) / Math.max(1, meanSize), 2) * 10;
+                    }
+
+                    // 2) Kulvar içi darlık (kredi veya puan homojenliği)
+                    let spreadSum = 0;
+                    for (const b of cand) {
+                        const hi = b[0].credit;
+                        const lo = b[b.length - 1].credit;
+                        spreadSum += (hi - lo);
+                    }
+                    const avgSpread = spreadSum / k;
+                    const spreadPenalty = avgSpread * (isScoreMode ? 0.55 : 2.2);
+
+                    // 3) Doğal boşluk (gap) bonusu — büyük boşluklardan kesmeyi ödüllendir
+                    let gapBonus = 0;
+                    for (let i = 0; i < cand.length - 1; i++) {
+                        const prevLo = cand[i][cand[i].length - 1].credit;
+                        const nextHi = cand[i + 1][0].credit;
+                        const gap = Math.max(0, prevLo - nextHi - 1);
+                        gapBonus += Math.min(4, gap) * 1.4;
+                    }
+
+                    const totalCost = sizePenalty + spreadPenalty - gapBonus;
+                    if (totalCost < bestScore) {
+                        bestScore = totalCost;
+                        bestBuckets = cand;
+                    }
+                }
+                return bestBuckets || partitionCreditsBalanced(groupsDesc, 1);
+            };
+
+            let buckets;
+            let isScoreFallback = false;
+            if (creditGroupsDesc.length >= 2 && (maxCr - minCr) >= 3 && rest.length >= 10) {
+                buckets = chooseBestDynamicPartition(creditGroupsDesc, rest.length, false);
+            } else if (rest.length >= 16) {
+                // Nadir homojen kredi tavanı durumu (tüm sınıf aynı kredideyse): başarı ortalamasına göre dinamik böl
+                isScoreFallback = true;
+                const byScore = new Map();
+                for (const r of rest) {
+                    const sc = Math.round(Number(r.avgScore) || 0);
+                    if (!byScore.has(sc)) byScore.set(sc, []);
+                    byScore.get(sc).push(r);
+                }
+                const scoreGroupsDesc = Array.from(byScore.entries())
+                    .sort((a, b) => b[0] - a[0])
+                    .map(([credit, records]) => ({ credit, records }));
+                buckets = chooseBestDynamicPartition(scoreGroupsDesc, rest.length, true);
+            } else {
+                buckets = partitionCreditsBalanced(creditGroupsDesc, 1);
+            }
+
+            const unit = isScoreFallback ? 'Puan' : 'Kredi';
             const metas = pickKulvarMetas(buckets.length);
             buckets.forEach((bGroups, idx) => {
                 const hi = bGroups[0].credit;
@@ -10796,13 +10897,13 @@
                 const matched = bGroups.flatMap(g => g.records);
                 let creditRange = '';
                 if (buckets.length === 1) {
-                    creditRange = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
+                    creditRange = lo === hi ? `${hi} ${unit}` : `${lo}–${hi} ${unit}`;
                 } else if (idx === 0) {
-                    creditRange = `${lo}+ Kredi`;
+                    creditRange = `${lo}+ ${unit}`;
                 } else if (idx === buckets.length - 1) {
-                    creditRange = `${hi} Kredi ve Altı`;
+                    creditRange = `${hi} ${unit} ve Altı`;
                 } else {
-                    creditRange = lo === hi ? `${hi} Kredi` : `${lo}–${hi} Kredi`;
+                    creditRange = lo === hi ? `${hi} ${unit}` : `${lo}–${hi} ${unit}`;
                 }
                 const meta = metas[idx] || DYNAMIC_KULVAR_CATALOG[DYNAMIC_KULVAR_CATALOG.length - 1];
                 out.push({
@@ -10825,13 +10926,48 @@
         }
 
         omrState.activeTierKey = 'all';
+        omrState.courseCountsMap = new Map();
+
+        function renderCourseSearchDropdown(queryStr = '') {
+            const dd = document.getElementById('omr-course-dropdown');
+            if (!dd) return;
+            const allCourses = getAllUniqueCoursesFromClass(omrState.classRecords || []);
+            const q = String(queryStr || '').trim().toLocaleLowerCase('tr-TR');
+            const filtered = q
+                ? allCourses.filter(cn => cn.toLocaleLowerCase('tr-TR').includes(q))
+                : allCourses;
+
+            const active = omrState.activeCourseFilter || '';
+            const itemsHtml = [
+                !q ? `<button type="button" data-omr-course-opt="" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center justify-between gap-2 ${!active ? 'bg-blue-50 text-blue-700 font-extrabold' : 'text-slate-600 font-semibold'}"><span>Tüm Dersler (Kulvar Görünümü)</span></button>` : '',
+                ...filtered.map(cn => {
+                    const cnt = omrState.courseCountsMap.get(cn) || 0;
+                    const isAct = active === cn;
+                    return `<button type="button" data-omr-course-opt="${cn.replace(/"/g, '&quot;')}" class="w-full text-left px-3 py-1.5 hover:bg-blue-50 flex items-center justify-between gap-2 ${isAct ? 'bg-blue-600 text-white font-extrabold hover:bg-blue-700' : 'text-slate-700 font-semibold'}"><span class="truncate">${cn}</span><span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${isAct ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500'}">${cnt}</span></button>`;
+                })
+            ].filter(Boolean).join('');
+
+            dd.innerHTML = itemsHtml || `<div class="px-3 py-2 text-slate-400 text-center">Eşleşen ders bulunamadı</div>`;
+        }
+
+        function syncCourseComboUI() {
+            const inp = document.getElementById('omr-course-search-input');
+            const clr = document.getElementById('btn-omr-course-clear');
+            if (inp && document.activeElement !== inp) {
+                inp.value = omrState.activeCourseFilter || '';
+            }
+            if (clr) {
+                clr.classList.toggle('hidden', !omrState.activeCourseFilter && !(inp && inp.value));
+            }
+        }
 
         window.setClassTierFilter = function(tierKey) {
             omrState.activeTierKey = tierKey || 'all';
             omrState.activeGroupKey = 'all';
             omrState.activeCourseFilter = '';
-            const sel = document.getElementById('omr-course-filter-select');
-            if (sel) sel.value = '';
+            const inp = document.getElementById('omr-course-search-input');
+            if (inp) inp.value = '';
+            document.getElementById('omr-course-dropdown')?.classList.add('hidden');
             renderClassRankingTable();
             // Küçük/dar ekranda sıralama tablosu alt kenarın dışında kaldıysa aşağıya yumuşakça kaydır
             const theadEl = document.getElementById('omr-class-ranking-thead');
@@ -10848,18 +10984,75 @@
             omrState.activeGroupKey = key;
             omrState.activeTierKey = 'all';
             omrState.activeCourseFilter = '';
-            const sel = document.getElementById('omr-course-filter-select');
-            if (sel) sel.value = '';
+            const inp = document.getElementById('omr-course-search-input');
+            if (inp) inp.value = '';
+            document.getElementById('omr-course-dropdown')?.classList.add('hidden');
             renderClassRankingTable();
         };
 
-        document.getElementById('omr-course-filter-select')?.addEventListener('change', (e) => {
-            omrState.activeCourseFilter = e.target.value || '';
-            if (omrState.activeCourseFilter) {
-                omrState.activeTierKey = 'all';
-            }
-            renderClassRankingTable();
-        });
+        (function bindCourseComboEvents() {
+            const inp = document.getElementById('omr-course-search-input');
+            const dd = document.getElementById('omr-course-dropdown');
+            const clr = document.getElementById('btn-omr-course-clear');
+            const tog = document.getElementById('btn-omr-course-toggle');
+            const wrap = document.getElementById('omr-course-combo');
+            if (!inp || !dd) return;
+
+            const selectCourse = (courseName) => {
+                omrState.activeCourseFilter = courseName || '';
+                if (omrState.activeCourseFilter) {
+                    omrState.activeTierKey = 'all';
+                }
+                inp.value = omrState.activeCourseFilter;
+                dd.classList.add('hidden');
+                renderClassRankingTable();
+            };
+
+            inp.addEventListener('focus', () => {
+                renderCourseSearchDropdown(inp.value === omrState.activeCourseFilter ? '' : inp.value);
+                dd.classList.remove('hidden');
+                inp.select();
+            });
+            inp.addEventListener('input', () => {
+                renderCourseSearchDropdown(inp.value);
+                dd.classList.remove('hidden');
+                if (clr) clr.classList.toggle('hidden', !inp.value && !omrState.activeCourseFilter);
+            });
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const firstOpt = dd.querySelector('[data-omr-course-opt]:not([data-omr-course-opt=""])') || dd.querySelector('[data-omr-course-opt]');
+                    if (firstOpt) selectCourse(firstOpt.getAttribute('data-omr-course-opt') || '');
+                } else if (e.key === 'Escape') {
+                    dd.classList.add('hidden');
+                    inp.value = omrState.activeCourseFilter || '';
+                    inp.blur();
+                }
+            });
+            tog?.addEventListener('click', () => {
+                if (dd.classList.contains('hidden')) {
+                    renderCourseSearchDropdown('');
+                    dd.classList.remove('hidden');
+                    inp.focus();
+                } else {
+                    dd.classList.add('hidden');
+                }
+            });
+            clr?.addEventListener('click', () => {
+                selectCourse('');
+            });
+            dd.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-omr-course-opt]');
+                if (!btn) return;
+                selectCourse(btn.getAttribute('data-omr-course-opt') || '');
+            });
+            document.addEventListener('click', (e) => {
+                if (wrap && !wrap.contains(e.target)) {
+                    dd.classList.add('hidden');
+                    syncCourseComboUI();
+                }
+            });
+        })();
 
         function upsertClassRecord(record, skipRender = false) {
             const idx = omrState.classRecords.findIndex(r => r.id === record.id);
@@ -10952,13 +11145,19 @@
         }
 
         function getAllUniqueCoursesFromClass(recs) {
-            const names = [];
-            for (const rec of recs) {
+            const counts = new Map();
+            for (const rec of (recs || [])) {
+                const seenInStudent = new Set();
                 for (const r of (rec.results || [])) {
-                    if (!names.includes(r.courseName)) names.push(r.courseName);
+                    if (!r || !r.courseName) continue;
+                    if (!seenInStudent.has(r.courseName)) {
+                        seenInStudent.add(r.courseName);
+                        counts.set(r.courseName, (counts.get(r.courseName) || 0) + 1);
+                    }
                 }
             }
-            return names;
+            omrState.courseCountsMap = counts;
+            return Array.from(counts.keys()).sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
         }
 
         function makeOmrImageThumb(img) {
@@ -12704,7 +12903,6 @@
             const subtitle = document.getElementById('omr-class-subtitle');
             const subjBox = document.getElementById('omr-class-subject-avgs');
             const pillsBox = document.getElementById('omr-class-group-pills');
-            const courseSelect = document.getElementById('omr-course-filter-select');
 
             if (!omrState.classRecords || omrState.classRecords.length === 0) {
                 card.classList.add('hidden');
@@ -12765,12 +12963,8 @@
                 }
             }
 
-            // Ders filtresi dropdown'ını güncelle
-            if (courseSelect) {
-                const prevVal = omrState.activeCourseFilter || '';
-                courseSelect.innerHTML = `<option value="">Tüm Dersler</option>` +
-                    allCourseNames.map(cn => `<option value="${cn}" ${cn === prevVal ? 'selected' : ''}>${cn}</option>`).join('');
-            }
+            // Aranabilir alfabetik ders seçiciyi güncelle
+            syncCourseComboUI();
 
             // Dinamik Kulvar (⭐ Yıldızlar + Otomatik Kredi Dilimleri) Hap Butonları — İkonlar ön planda, tek satır sade tasarım
             if (pillsBox) {
@@ -13021,10 +13215,13 @@
                     const hasBlankCourse = (rec.solvedCount || 0) > 0 && rec.solvedCount < rec.totalCourses;
                     const avgTitle = hasBlankCourse ? ` title="Çözülen ${rec.solvedCount} ders ortalaması: ${rec.solvedAvgScore}"` : '';
                     const avgSub = hasBlankCourse ? `<div class="text-[9px] font-medium text-slate-400 leading-none mt-0.5">Çöz:${rec.solvedAvgScore}</div>` : '';
+                    const isAllPassedBadge = (!isStarsView && rec.totalCourses > 0 && rec.passedCount === rec.totalCourses)
+                        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200" title="Girdiği tüm dersleri geçti">%100 ✓</span>`
+                        : '';
                     const isUnnamed = !rec.isNamed || /^Öğrenci\s*#\d+$/i.test(rec.studentName || '');
                     const nameActionHtml = isUnnamed
                         ? `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Bu kağıt isimsiz okundu — tıklayıp öğrenci adını yazın" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition">✎ İsimsiz • Ad Girin</button>`
-                        : `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>`;
+                        : `${isAllPassedBadge}<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>`;
                     return `
                         <tr class="${isUnnamed ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50/80'} transition">
                             <td class="py-2 pr-2 text-center font-bold text-sm">${medal}</td>
@@ -13075,10 +13272,13 @@
                         return `<td class="py-2 px-1.5 text-center ${cCls}">${found.score}</td>`;
                     }).join('');
 
+                    const isAllPassedBadge = (rec.totalCourses > 0 && rec.passedCount === rec.totalCourses)
+                        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200" title="Girdiği tüm dersleri geçti">%100 ✓</span>`
+                        : '';
                     const isUnnamed = !rec.isNamed || /^Öğrenci\s*#\d+$/i.test(rec.studentName || '');
                     const nameActionHtml = isUnnamed
                         ? `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Bu kağıt isimsiz okundu — tıklayıp öğrenci adını yazın" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition">✎ İsimsiz • Ad Girin</button>`
-                        : `<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>`;
+                        : `${isAllPassedBadge}<button type="button" onclick="renameClassRecordById('${rec.id}')" title="Öğrenci adını düzenle" class="text-[11px] text-slate-400 hover:text-indigo-600 px-1 rounded transition">✎</button>`;
 
                     return `
                         <tr class="${isUnnamed ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50/80'} transition">
