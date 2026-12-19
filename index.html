@@ -14478,8 +14478,8 @@
 
                 const fullCourseTitle = expandFullCourseName(courseName);
                 const passRatePct = recs.length > 0 ? Math.round((passCnt / recs.length) * 100) : 0;
-                const maxRowsFirstPage = 21;
-                const maxRowsContPage = 31;
+                const maxRowsFirstPage = 32;
+                const maxRowsContPage = 34;
                 const totalPages = recs.length <= maxRowsFirstPage
                     ? 1
                     : 1 + Math.ceil((recs.length - maxRowsFirstPage) / maxRowsContPage);
