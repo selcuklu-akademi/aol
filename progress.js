@@ -2763,10 +2763,27 @@
         renderAll();
     }
 
+    function getExams() {
+        if (!pState.initialized) init();
+        return pState.exams || [];
+    }
+
+    function openExamInOmrById(examId, opts = {}) {
+        if (!pState.initialized) init();
+        const ex = (pState.exams || []).find(x => x.id === examId);
+        const bridge = getBridge();
+        if (ex && bridge && typeof bridge.loadArchivedExamIntoOmr === 'function') {
+            return bridge.loadArchivedExamIntoOmr(ex, opts);
+        }
+        return false;
+    }
+
     window.AOLProgress = {
         init,
         onTabActivated,
-        saveCurrentOMRToArchive
+        saveCurrentOMRToArchive,
+        getExams,
+        openExamInOmrById
     };
 
     if (document.readyState === 'loading') {

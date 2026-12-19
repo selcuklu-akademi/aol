@@ -1038,20 +1038,27 @@
                     <!-- SINIF BAŞARI & SIRALAMA LİSTESİ (TOPLU HAVUZ) -->
                     <div id="omr-class-ranking-card" class="hidden bg-white rounded-2xl border-2 border-blue-200 shadow-sm overflow-hidden">
                         <!-- Selçuklu Lacivert Başlık Şeridi -->
-                        <div class="px-4 py-3.5 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="px-4 py-3 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white flex flex-wrap items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
                                 <div class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center shrink-0">
                                     <i data-lucide="trophy" class="w-5 h-5 text-amber-300"></i>
                                 </div>
                                 <div class="min-w-0">
-                                    <h3 class="font-extrabold text-sm sm:text-base text-white leading-tight">Sınıf Başarı &amp; Sıralama Listesi</h3>
-                                    <p class="text-[11.5px] text-blue-100/90 mt-0.5 truncate" id="omr-class-subtitle">Okutulan her öğrenci otomatik buraya eklenir ve puanına göre sıralanır.</p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="font-extrabold text-sm sm:text-base text-white leading-tight">Sınıf Başarı &amp; Sıralama Listesi</h3>
+                                        <span id="omr-active-exam-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-300/40 whitespace-nowrap"></span>
+                                    </div>
+                                    <p class="text-[11px] text-blue-100/90 mt-0.5 truncate" id="omr-class-subtitle">Okutulan her öğrenci otomatik buraya eklenir ve puanına göre sıralanır.</p>
                                 </div>
                             </div>
-                            <button id="btn-omr-clear-class" class="text-[11px] font-semibold bg-white/10 hover:bg-rose-600 text-white/90 hover:text-white border border-white/20 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shrink-0" title="Sınıf listesini temizle">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                <span class="hidden sm:inline">Temizle</span>
-                            </button>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <select id="omr-archive-exam-select" title="Kayıtlı arşiv denemeleri arasında hızlı geçiş yap" class="hidden text-[11px] font-bold bg-white/15 hover:bg-white/20 text-white border border-white/25 rounded-lg px-2 py-1.5 max-w-[190px] focus:outline-none focus:border-amber-300 cursor-pointer">
+                                </select>
+                                <button id="btn-omr-clear-class" class="text-[11px] font-semibold bg-white/10 hover:bg-rose-600 text-white/90 hover:text-white border border-white/20 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shrink-0" title="Sınıf listesini temizle">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    <span class="hidden sm:inline">Temizle</span>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Açık ve Renkli İndirme & Paylaşım Araç Çubuğu (Kesilmesiz, Seçili Derse Duyarlı) -->
@@ -10773,11 +10780,11 @@
 
             let targetK = 1;
             if (maxCr - minCr > 3) {
-                if (rest.length >= 115) targetK = 6;
-                else if (rest.length >= 80) targetK = 5;
-                else if (rest.length >= 48) targetK = 4;
-                else if (rest.length >= 26) targetK = 3;
-                else if (rest.length >= 12) targetK = 2;
+                if (rest.length >= 85) targetK = 6;
+                else if (rest.length >= 45) targetK = 5;
+                else if (rest.length >= 32) targetK = 4;
+                else if (rest.length >= 20) targetK = 3;
+                else if (rest.length >= 10) targetK = 2;
             }
             targetK = Math.min(targetK, creditGroupsDesc.length);
 
@@ -12724,6 +12731,40 @@
                 omrState.activeTierKey = 'all';
             }
 
+            // Üst lacivert başlıkta aktif deneme rozeti + arşivden hızlı deneme seçici
+            const activeExamBadge = document.getElementById('omr-active-exam-badge');
+            const archiveSelect = document.getElementById('omr-archive-exam-select');
+            const activeExamDate = omrState.detectedExamDate || allRecs[0]?.dateStr || '';
+            if (activeExamBadge) {
+                const badgeTxt = omrState.activeExamTitle
+                    ? `📅 ${omrState.activeExamTitle}`
+                    : (activeExamDate ? `📅 ${activeExamDate} • Aktif Okuma` : '');
+                if (badgeTxt) {
+                    activeExamBadge.textContent = badgeTxt;
+                    activeExamBadge.classList.remove('hidden');
+                } else {
+                    activeExamBadge.classList.add('hidden');
+                }
+            }
+            if (archiveSelect) {
+                const archExams = (window.AOLProgress && typeof window.AOLProgress.getExams === 'function')
+                    ? window.AOLProgress.getExams()
+                    : [];
+                if (archExams.length > 0) {
+                    const optsHtml = [
+                        `<option value="" class="text-slate-900 bg-white">${omrState.activeExamId ? '— Deneme Değiştir —' : '📂 Arşivden Deneme Seç...'}</option>`,
+                        ...archExams.map(ex => {
+                            const sel = omrState.activeExamId === ex.id ? 'selected' : '';
+                            return `<option value="${ex.id}" ${sel} class="text-slate-900 bg-white">${ex.title} (${ex.records.length})</option>`;
+                        })
+                    ].join('');
+                    archiveSelect.innerHTML = optsHtml;
+                    archiveSelect.classList.remove('hidden');
+                } else {
+                    archiveSelect.classList.add('hidden');
+                }
+            }
+
             // Ders filtresi dropdown'ını güncelle
             if (courseSelect) {
                 const prevVal = omrState.activeCourseFilter || '';
@@ -12869,7 +12910,7 @@
                 rose:    { wrap: 'from-rose-50 to-pink-50/70 border-rose-200 text-rose-950', active: 'ring-2 ring-rose-500 border-rose-500 shadow-sm', badge: 'bg-rose-200/70 text-rose-900', sub: 'text-rose-700' }
             };
             if ((viewMode === 'summary' || viewMode === 'tier') && tiers.length >= 2) {
-                const gridColsCls = tiers.length >= 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : (tiers.length === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3');
+                const gridColsCls = tiers.length >= 5 ? 'grid-cols-2 sm:grid-cols-3' : (tiers.length === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3');
                 subjBox.innerHTML = `<div class="w-full grid ${gridColsCls} gap-2">` +
                     tiers.map(t => {
                         const champ = t.records[0];
@@ -12877,7 +12918,7 @@
                         const isAct = omrState.activeTierKey === t.key && !omrState.activeCourseFilter;
                         const crPct = champ.totalCredits > 0 ? Math.round((champ.earnedCredits / champ.totalCredits) * 100) : 0;
                         const icon = t.badgeIcon || (t.isStars ? '⭐' : '🏆');
-                        const nextKey = isAct ? 'all' : t.key;
+                        const nextKey = t.key;
                         const midHtml = t.isStars
                             ? `<div class="text-xs font-extrabold truncate flex items-center gap-1 text-amber-900"><span>★</span><span class="truncate">Onur Listesi • Tam Başarı</span></div>
                                <div class="text-[10.5px] font-semibold ${st.sub} flex items-center justify-between gap-1">
@@ -14188,8 +14229,51 @@
                 const avgNum = recs.reduce((s, r) => s + (r.results.find(c => c.courseName === courseName)?.score || 0), 0) / recs.length;
                 const passCnt = recs.filter(r => (r.results.find(c => c.courseName === courseName)?.score || 0) >= 50).length;
 
-                const maxRowsFirstPage = 24;
-                const maxRowsContPage = 34;
+                const expandFullCourseName = (raw) => {
+                    let s = String(raw || '').trim();
+                    if (!s) return 'Ders';
+                    // Numarayı sondan koru (ör. "Seç. Türk Dili 4" -> num=" 4")
+                    const numM = s.match(/(\s*[\-–—]?\s*\d+)\s*$/);
+                    const numStr = numM ? numM[1].replace(/^[\s\-–—]+/, ' – ') : '';
+                    const base = numM ? s.slice(0, numM.index).trim() : s;
+                    const low = base.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+                    const isSec = /^(seç\.?|sec\.?|seçmeli|secmeli)\s+/i.test(base);
+                    const core = base.replace(/^(seç\.?|sec\.?|seçmeli|secmeli)\s+/i, '').trim();
+                    const coreLow = core.toLocaleLowerCase('tr-TR');
+
+                    let fullCore = core;
+                    if (/^t\.?c\.?\s*ink\.?\s*tar/i.test(coreLow) || /^t\.?c\.?\s*inkılap/i.test(coreLow)) {
+                        fullCore = 'T.C. İnkılap Tarihi ve Atatürkçülük';
+                    } else if (/^türk\s+dili(\s+ve\s+ed\.?)?$/i.test(coreLow)) {
+                        fullCore = 'Türk Dili ve Edebiyatı';
+                    } else if (/^din\s+kültürü|^din\s+kül\.?/i.test(coreLow)) {
+                        fullCore = 'Din Kültürü ve Ahlak Bilgisi';
+                    } else if (/^temel\s+dini\s+bilg\.?/i.test(coreLow)) {
+                        fullCore = 'Temel Dini Bilgiler';
+                    } else if (/^peygamber/i.test(coreLow)) {
+                        fullCore = 'Peygamberimizin Hayatı';
+                    } else if (/^çağdaş\s+tü/i.test(coreLow)) {
+                        fullCore = 'Çağdaş Türk ve Dünya Tarihi';
+                    } else if (/^girişimci/i.test(coreLow)) {
+                        fullCore = 'Girişimcilik';
+                    } else if (/^dem\.?\s*ve\s*i/i.test(coreLow)) {
+                        fullCore = 'Demokrasi ve İnsan Hakları';
+                    } else if (/^ortak\s+türk\s+tar\.?/i.test(coreLow)) {
+                        fullCore = 'Ortak Türk Tarihi';
+                    } else if (/^traf\.?\s*ve\s*ilk/i.test(coreLow)) {
+                        fullCore = 'Trafik ve İlk Yardım';
+                    } else if (/^karş\.?\s*din\.?\s*tar/i.test(coreLow)) {
+                        fullCore = 'Karşılaştırmalı Dinler Tarihi';
+                    } else if (/^dil\s+ve\s+anla/i.test(coreLow)) {
+                        fullCore = 'Dil ve Anlatım';
+                    }
+                    return `${isSec ? 'Seçmeli ' : ''}${fullCore}${numStr}`;
+                };
+
+                const fullCourseTitle = expandFullCourseName(courseName);
+                const passRatePct = recs.length > 0 ? Math.round((passCnt / recs.length) * 100) : 0;
+                const maxRowsFirstPage = 21;
+                const maxRowsContPage = 31;
                 const totalPages = recs.length <= maxRowsFirstPage
                     ? 1
                     : 1 + Math.ceil((recs.length - maxRowsFirstPage) / maxRowsContPage);
@@ -14205,24 +14289,92 @@
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, W, H);
 
-                    ctx.fillStyle = '#14304a';
-                    ctx.fillRect(m, 18 * scale, contentW, 4 * scale);
+                    // Kurumsal Lacivert + Altın Başlık Şeridi (Bireysel Karne ve Sınıf Raporu ile %100 uyumlu)
+                    const hdrY = 20 * scale;
+                    const hdrH = 62 * scale;
+                    const grad = ctx.createLinearGradient(m, hdrY, W - m, hdrY + hdrH);
+                    grad.addColorStop(0, '#0f2942');
+                    grad.addColorStop(0.55, '#1e3a8a');
+                    grad.addColorStop(1, '#1e40af');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(m, hdrY, contentW, hdrH);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(m, hdrY + hdrH, contentW, 2.5 * scale);
 
-                    ctx.fillStyle = '#9a7b3e';
+                    // Selçuklu Renkli Sembolü (Beyaz Daire Rozet)
+                    const badgeCx = m + 31 * scale;
+                    const badgeCy = hdrY + hdrH / 2;
+                    ctx.save();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(badgeCx, badgeCy, 21 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                    const isz = 36 * scale;
+                    drawSeljukColorLogo(ctx, badgeCx - isz / 2, badgeCy - isz / 2, isz);
+
+                    // Sol başlık metinleri (Tam Ders Adı + Kurum Alt Başlığı)
+                    const titleMaxW = contentW - 182 * scale;
                     ctx.textAlign = 'left';
-                    ctx.textBaseline = 'top';
-                    ctx.font = `bold ${Math.round(8 * scale)}px Inter, sans-serif`;
-                    ctx.fillText(dormTitle ? `${dormTitle} • DERS BAZLI BAŞARI SIRALAMASI` : 'DERS BAZLI BAŞARI SIRALAMASI', m, 28 * scale);
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#fde68a';
+                    ctx.font = `700 ${Math.round(7.4 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(dormTitle ? `${dormTitle}  •  DERS BAZLI BAŞARI SIRALAMASI` : 'DERS BAZLI BAŞARI SIRALAMASI', m + 60 * scale, hdrY + 20 * scale, titleMaxW);
 
-                    ctx.fillStyle = '#0f2942';
-                    ctx.font = `800 ${Math.round(15 * scale)}px Georgia, serif`;
-                    ctx.fillText(`${courseName}${part > 1 ? ' (Devam)' : ''}`, m, 41 * scale);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `800 ${Math.round((fullCourseTitle.length > 34 ? 11.2 : 13.0) * scale)}px Inter, sans-serif`;
+                    ctx.fillText(`${fullCourseTitle}${part > 1 ? ' (Devam)' : ''}`, m + 60 * scale, hdrY + 41 * scale, titleMaxW);
 
-                    ctx.fillStyle = '#475569';
-                    ctx.font = `600 ${Math.round(7.6 * scale)}px Inter, sans-serif`;
-                    ctx.fillText(`Tarih: ${dateStr}  |  Katılımcı: ${recs.length} Öğrenci  |  Ders Ortalaması: ${avgNum.toFixed(1).replace('.', ',')}  |  Geçen: ${passCnt}/${recs.length}`, m, 62 * scale);
+                    // Sağ üst belirgin Altın Çerçeveli Deneme Tarihi Rozeti
+                    const dbW = 98 * scale;
+                    const dbH = 34 * scale;
+                    const dbX = W - m - dbW - 12 * scale;
+                    const dbY = hdrY + (hdrH - dbH) / 2;
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 1.1 * scale;
+                    ctx.fillRect(dbX, dbY, dbW, dbH);
+                    ctx.strokeRect(dbX, dbY, dbW, dbH);
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#fde68a';
+                    ctx.font = `700 ${Math.round(6.4 * scale)}px Inter, sans-serif`;
+                    ctx.fillText('DENEME TARİHİ', dbX + dbW / 2, dbY + 10.5 * scale);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `800 ${Math.round(10.8 * scale)}px Inter, sans-serif`;
+                    ctx.fillText(dateStr || '-', dbX + dbW / 2, dbY + 23.5 * scale);
+                    ctx.restore();
 
-                    let curY = 82 * scale;
+                    let curY = hdrY + hdrH + 12 * scale;
+                    // İlk sayfada 3'lü KPI özet şeridi
+                    if (part === 1) {
+                        const kpiGap = 8 * scale;
+                        const kpiW = (contentW - kpiGap * 2) / 3;
+                        const kpiH = 34 * scale;
+                        const kpis = [
+                            { lbl: 'KATILIMCI ÖĞRENCİ', val: `${recs.length} Öğrenci`, bg: '#f8fafc', brd: '#cbd5e1', vc: '#0f172a' },
+                            { lbl: 'DERS ORTALAMASI', val: `${avgNum.toFixed(1).replace('.', ',')} / 100`, bg: '#eff6ff', brd: '#bfdbfe', vc: '#1d4ed8' },
+                            { lbl: 'DERSİ GEÇENLER (50+)', val: `${passCnt} / ${recs.length} (%${passRatePct})`, bg: '#ecfdf5', brd: '#a7f3d0', vc: '#047857' }
+                        ];
+                        kpis.forEach((kp, ki) => {
+                            const kx = m + ki * (kpiW + kpiGap);
+                            ctx.fillStyle = kp.bg;
+                            ctx.strokeStyle = kp.brd;
+                            ctx.lineWidth = 0.9 * scale;
+                            ctx.fillRect(kx, curY, kpiW, kpiH);
+                            ctx.strokeRect(kx, curY, kpiW, kpiH);
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillStyle = '#64748b';
+                            ctx.font = `700 ${Math.round(6.5 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(kp.lbl, kx + kpiW / 2, curY + 10.5 * scale);
+                            ctx.fillStyle = kp.vc;
+                            ctx.font = `800 ${Math.round(10.5 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(kp.val, kx + kpiW / 2, curY + 23.5 * scale);
+                        });
+                        curY += kpiH + 10 * scale;
+                    }
+
                     const thH = 24 * scale;
                     ctx.fillStyle = '#14304a';
                     ctx.fillRect(m, curY, contentW, thH);
@@ -15103,6 +15255,8 @@
             omrState.failedPages = [];
             omrState.activeFailedId = null;
             omrState.detectedExamDate = '';
+            omrState.activeExamId = '';
+            omrState.activeExamTitle = '';
             omrState.dateOcrAttempts = 0;
             renderStudentMediaPagesBar(null);
             renderFailedPagesStrip();
@@ -15122,6 +15276,13 @@
         });
 
         document.getElementById('btn-omr-course-quick-pdf')?.addEventListener('click', exportClassRankingPDF);
+        document.getElementById('omr-archive-exam-select')?.addEventListener('change', (e) => {
+            const examId = e.target.value;
+            if (!examId) return;
+            if (window.AOLProgress && typeof window.AOLProgress.openExamInOmrById === 'function') {
+                window.AOLProgress.openExamInOmrById(examId, { skipConfirm: !!omrState.activeExamId });
+            }
+        });
 
         // Optik Okuyucu Önizleme Büyüt / Küçült & Gizle / Göster Kontrolleri
         omrState.previewExpanded = false;
@@ -15849,12 +16010,13 @@
             loadQuizStateFromIdb,
             getWorkspaceStorageInfo,
             getOmrClassRecords: () => omrState.classRecords || [],
-            loadArchivedExamIntoOmr: (exam) => {
+            loadArchivedExamIntoOmr: (exam, opts = {}) => {
                 if (!exam || !Array.isArray(exam.records) || exam.records.length === 0) {
                     showToast('Bu arşiv sınavında yüklenecek öğrenci kaydı bulunamadı.', 'warning');
                     return false;
                 }
-                if (omrState.classRecords && omrState.classRecords.length > 0) {
+                const skipConfirm = !!(opts && opts.skipConfirm);
+                if (!skipConfirm && omrState.classRecords && omrState.classRecords.length > 0 && !omrState.activeExamId) {
                     const ok = window.confirm(
                         `Optik Okuyucu'da şu an ${omrState.classRecords.length} öğrencilik aktif liste var.\n\n` +
                         `"${exam.title}" sınavını (${exam.records.length} öğrenci) Optik Okuyucu'ya yükleyelim mi?\n` +
@@ -15918,6 +16080,8 @@
                 omrState.activeTierKey = 'all';
                 omrState.activeCourseFilter = '';
                 omrState.detectedExamDate = examDateStr || '';
+                omrState.activeExamId = exam.id || '';
+                omrState.activeExamTitle = exam.title || '';
                 omrState.classRecords = sortClassRecordsFair(loaded);
                 saveClassRecordsToStorage();
 
@@ -16003,6 +16167,6 @@
 
     </script>
     <script src="./quiz.js?v=11"></script>
-    <script src="./progress.js?v=8"></script>
+    <script src="./progress.js?v=9"></script>
 </body>
 </html>
